@@ -2061,6 +2061,28 @@ test (each embedding at a cosine of at least 0.999 to the reference's, on
 minutes per hour of sound are measured as the transcription's and CLAP's
 are, one after the other.
 
+**A cost condition, added before any of part B's tuning numbers was
+computed.** With the machine to itself (PE core L/14's extraction paused
+for 5 minutes), the reference implementation embedded 660 of UnAV-100's
+windows in 300 seconds for 1,131 CPU seconds: 0.45 seconds and 1.71 CPU
+seconds (four threads) a window, about 41 CPU minutes per hour of sound.
+The 2.0 CPU seconds for 10 seconds written above were measured on one
+clip, on one thread. The current model indexes an hour of video for about
+22 CPU minutes with what it hears (its two image towers 9.4, CLAP 4.7, the
+transcription 8.1: the eleventh, fourth and third rounds' measures), so
+criterion 48's limit is about 67, and EmbeddingGemma 2 alone could take
+the large model past it. So the rule gains a condition: EmbeddingGemma 2
+is kept for a set only if that set's tuning metric is higher with it and
+the large model's indexing, with what it then hears, stays within
+criterion 48's limit, its cost measured on the OpenVINO export before the
+test. If keeping it for both sets goes past the limit, it is kept only for
+the set where its tuning gain, in points of that set's metric, is larger,
+if that stays within the limit; otherwise for neither, and the large model
+keeps CLAP and the transcription. Its tuning numbers are reported in every
+case. From here on its embeddings are computed on one PyTorch thread
+(scripts/hear.py `--threads 1`), which changes nothing but the time they
+take.
+
 ### Test and criteria
 
 Once, on the four tests, with the four primary metrics and the sign test of

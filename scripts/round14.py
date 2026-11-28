@@ -52,7 +52,9 @@ Part B, on the tuning sets, over the current model's frames (its text towers in 
 with its weight chosen over the fourth round's grid, and YouCook2's tuning steps with the transcript's full-text
 scores (the third round's grid) and with EmbeddingGemma 2's in their place (the third round's speech weights). A
 frame takes the best cosine of the windows around its middle, standardised over the library's frames as CLAP's are
-(whenframe.sounds). EmbeddingGemma 2 is kept for a set only if that set's tuning metric is higher with it.
+(whenframe.sounds). EmbeddingGemma 2 is kept for a set only if that set's tuning metric is higher with it
+(`higher` in results/round14_heard.json) and the large model, with what it then hears, stays within criterion
+48's limit, its OpenVINO export's cost measured before the test (docs/PROTOCOL.md, the cost condition).
 """
 
 from __future__ import annotations
@@ -356,15 +358,15 @@ def hear_tune(args) -> None:
     for k in res:
         for v in res[k].values():
             v.pop("items", None)
-    res["kept"] = {"unav": res["unav"]["eg2"]["value"] > res["unav"]["clap"]["value"],
-                   "youcook2": res["youcook2"]["eg2"]["value"] > res["youcook2"]["transcript"]["value"]}  # fmt: skip
+    res["higher"] = {"unav": res["unav"]["eg2"]["value"] > res["unav"]["clap"]["value"],
+                     "youcook2": res["youcook2"]["eg2"]["value"] > res["youcook2"]["transcript"]["value"]}  # fmt: skip
     res["hours_of_sound"] = {k: float(z["seconds"].sum() / 3600) for k, z in (("unav", zu), ("youcook2", zy))}
     HEARD.write_text(json.dumps(res, indent=1))
     u, y = res["unav"], res["youcook2"]
     print(f"UnAV-100 tuning P@10: CLAP {100 * u['clap']['value']:.1f} (weight {u['clap']['sound_weight']:g}), "
           f"EmbeddingGemma 2 {100 * u['eg2']['value']:.1f} (weight {u['eg2']['sound_weight']:g}); YouCook2 tuning "
           f"R@5: transcript {100 * y['transcript']['value']:.1f}, EmbeddingGemma 2 {100 * y['eg2']['value']:.1f} "
-          f"(weight {y['eg2']['heard_weight']:g}); kept: {res['kept']}")  # fmt: skip
+          f"(weight {y['eg2']['heard_weight']:g}); higher with it: {res['higher']}")  # fmt: skip
 
 
 def main() -> None:
