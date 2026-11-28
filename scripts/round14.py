@@ -55,6 +55,25 @@ frame takes the best cosine of the windows around its middle, standardised over 
 (whenframe.sounds). EmbeddingGemma 2 is kept for a set only if that set's tuning metric is higher with it
 (`higher` in results/round14_heard.json) and the large model, with what it then hears, stays within criterion
 48's limit, its OpenVINO export's cost measured before the test (docs/PROTOCOL.md, the cost condition).
+
+Part B's choices for the large model, after stage 2 and once DiDeMo's and Charades-STA's test frames are embedded
+(whenframe's model is timed over DiDeMo's, as the thirteenth round timed it):
+
+    python scripts/round14.py hear-choose ARGS   # results/round14_partb.json
+
+`hear-choose` applies the rule's cost condition. Where EmbeddingGemma 2 was higher, the large model's weight for its
+scores is chosen on that set's tuning videos over the same grid. The large model's indexing (its two image towers as
+stage 1 measured them, decoding included, v3 and v6, and what it hears) must stay within three times the current
+model's (its two image towers, v3 and v4, CLAP and the transcription). What is heard costs what
+results/round14_hearing.json measured, one after the other, if EmbeddingGemma 2 was higher for either set; otherwise
+what the earlier rounds measured for CLAP (results/unav_test.json) and the transcription (results/youcook2_test.json).
+
+The test, once, after stage 2 and part B's choices are recorded in docs/PROTOCOL.md:
+
+    python scripts/round14.py test ARGS   # results/round14_test.json: criteria 48 to 50
+
+It measures the large model with what part B kept and the current model (the twelfth round's test again), and beside
+them PE core L/14 alone, the large model without part B's choices, and each left-out run on the test it left out.
 """
 
 from __future__ import annotations
@@ -314,27 +333,21 @@ def heard_frames(times, ranges, video_of_window, starts, audio, text) -> np.ndar
                      for j in range(text.shape[0])], axis=1)  # fmt: skip
 
 
-def hear_tune(args) -> None:
-    import compare
-    import round12
+def eg2_heard():
+    """EmbeddingGemma 2's standardised scores of a set's frames, as Benchmarks.unav_score and youcook2_score take them
+    (`heard`): UnAV-100's in place of CLAP's, YouCook2's in place of the transcript's. Every video of both sets is
+    embedded (scripts/hear.py), so the same scores serve the tuning videos and the test's."""
     import unav
-    from compare import Benchmarks, Words
 
     said = json.loads(TEXTS.read_text())
     texts = np.load(TEXTS.with_suffix(".npz"))
-    round12.register_eight()
-    compare.WORDS = Words("text8", towers=dict(round12.EIGHT))
-    current = round12.fusion()[0]
-    b = Benchmarks(args)
-    zu = np.load(CACHE / "unav_eg2.npz")
+    zu, zy = dict(np.load(CACHE / "unav_eg2.npz")), dict(np.load(CACHE / "youcook2_eg2.npz"))
 
     def heard_unav(z, keep, labels):  # the windows CLAP's scores were computed on, embedded by EmbeddingGemma 2
         assert [str(n) for n in zu["names"]] == z["names"].tolist() and list(labels) == said["unav_labels"]
         assert np.array_equal(zu["wcounts"], z["wcounts_5"]) and np.allclose(zu["wstarts"], z["wstarts_5"])
         zz = {k: z[k] for k in z.files} | {"audio_5": zu["audio"]}
         return unav.standardise(unav.Library(zz, keep).sound(texts["unav_labels"], 5.0))
-
-    zy = np.load(CACHE / "youcook2_eg2.npz")
 
     def heard_youcook2(g, queries, which):
         assert [q["text"] for q in queries] == said["youcook2"]
@@ -352,6 +365,20 @@ def hear_tune(args) -> None:
                                      texts["youcook2"][which])  # fmt: skip
         return out
 
+    return {"unav": heard_unav, "youcook2": heard_youcook2}, {"unav": zu, "youcook2": zy}
+
+
+def hear_tune(args) -> None:
+    import compare
+    import round12
+    from compare import Benchmarks
+
+    heard, eg2 = eg2_heard()
+    heard_unav, heard_youcook2 = heard["unav"], heard["youcook2"]
+    round12.register_eight()
+    compare.WORDS = compare.Words("text8", towers=dict(round12.EIGHT))
+    current = round12.fusion()[0]
+    b = Benchmarks(args)
     res = {"unav": {"clap": b.unav_score(current, "tuning"), "eg2": b.unav_score(current, "tuning", heard=heard_unav)},
            "youcook2": {"transcript": b.youcook2_score(current, "tuning"),
                         "eg2": b.youcook2_score(current, "tuning", heard=heard_youcook2)}}  # fmt: skip
@@ -360,7 +387,7 @@ def hear_tune(args) -> None:
             v.pop("items", None)
     res["higher"] = {"unav": res["unav"]["eg2"]["value"] > res["unav"]["clap"]["value"],
                      "youcook2": res["youcook2"]["eg2"]["value"] > res["youcook2"]["transcript"]["value"]}  # fmt: skip
-    res["hours_of_sound"] = {k: float(z["seconds"].sum() / 3600) for k, z in (("unav", zu), ("youcook2", zy))}
+    res["hours_of_sound"] = {k: float(z["seconds"].sum() / 3600) for k, z in eg2.items()}
     HEARD.write_text(json.dumps(res, indent=1))
     u, y = res["unav"], res["youcook2"]
     print(f"UnAV-100 tuning P@10: CLAP {100 * u['clap']['value']:.1f} (weight {u['clap']['sound_weight']:g}), "
@@ -369,9 +396,214 @@ def hear_tune(args) -> None:
           f"(weight {y['eg2']['heard_weight']:g}); higher with it: {res['higher']}")  # fmt: skip
 
 
+# ---------------------------------------------------------------- part B's choices for the large model
+PARTB = ROOT / "results" / "round14_partb.json"
+HEARING = ROOT / "results" / "round14_hearing.json"  # what is heard, its cost measured one after the other
+REPLACES = {"unav": "clap", "youcook2": "transcript"}  # what EmbeddingGemma 2 is measured in place of, for each set
+EIGHT_SIGLIP = "siglip2-base"  # the tower stage 2 measured the large model with in 8 bits (PE core L/14's already is)
+
+
+def earlier_hearing() -> dict:
+    """CPU minutes per hour of video as the earlier rounds measured what the current model hears: CLAP (its sound
+    decoded and its 5-second windows embedded: the fourth round, results/unav_test.json) and the transcription (the
+    third round, results/youcook2_test.json)."""
+    u = json.loads((ROOT / "results" / "unav_test.json").read_text())["cost"]
+    y = json.loads((ROOT / "results" / "youcook2_test.json").read_text())["cost"]
+    return {"clap": u["sound_cpu_min_per_hour"] + u["clap_cpu_5_min_per_hour"],
+            "transcript": y["transcribe_cpu_min_per_hour"]}  # fmt: skip
+
+
+def indexing(encoders: float, adapters: float, hearing: dict, heard_by_eg2: set) -> float:
+    """CPU minutes per hour of video: the image towers (decoding included), whenframe's model, and what is heard:
+    EmbeddingGemma 2 once if it is kept for either set (its windows serve both), CLAP and the transcription where it
+    is not."""
+    rest = sum(hearing[REPLACES[s]] for s in REPLACES if s not in heard_by_eg2)
+    return encoders + adapters + rest + (hearing["eg2"] if heard_by_eg2 else 0.0)
+
+
+def eight_for_large() -> None:
+    import compare
+    import round12
+
+    round12.register_eight()
+    compare.WORDS = compare.Words("text8", towers={EIGHT_SIGLIP: round12.EIGHT[EIGHT_SIGLIP]})
+
+
+def hear_choose(args) -> None:
+    """Part B's rule with its cost condition, for the large model (docs/PROTOCOL.md): results/round14_partb.json."""
+    import compare
+    import round12
+    from compare import Benchmarks, adapter_cost, candidate
+
+    kept()
+    heard, s2, tuned, costs = (json.loads(p.read_text()) for p in (HEARD, STAGE2, TUNED, COST))
+    higher = [s for s in REPLACES if heard["higher"][s]]
+    if higher:
+        assert HEARING.exists(), f"measure what is heard first: {rel(HEARING)}"
+        hearing, source = json.loads(HEARING.read_text())["cpu_min_per_hour"], rel(HEARING)
+    else:
+        hearing, source = earlier_hearing(), "results/unav_test.json, results/youcook2_test.json"
+    with_banks()
+    b = Benchmarks(args)
+    eight_for_large()
+    large = candidate(tuned[s2["large"]]["spec"])
+    current = round12.fusion()[0]
+    # whenframe's model over DiDeMo's test frames, as the thirteenth round timed it (no description is searched)
+    adapters = {"v3": adapter_cost(b, large), "v6": adapter_cost(b, large.fuse[0]),
+                "v4": adapter_cost(b, current.fuse[0])}  # fmt: skip
+    assert current.weights == large.weights, "v3 is in both models"
+    a_large = adapters["v3"]["cpu_min_per_hour"] + adapters["v6"]["cpu_min_per_hour"]
+    a_current = adapters["v3"]["cpu_min_per_hour"] + adapters["v4"]["cpu_min_per_hour"]
+    current_cost = indexing(costs[CURRENT]["cpu_min_per_hour"], a_current, hearing, set())
+    limit = MAX_COST * current_cost
+
+    def cost_of(sets) -> float:
+        return indexing(costs[LARGE]["cpu_min_per_hour"], a_large, hearing, set(sets))
+
+    # its tuning gain on each set, in points of that set's metric (over the current model's frames)
+    gains = {s: 100 * (heard[s]["eg2"]["value"] - heard[s][REPLACES[s]]["value"]) for s in higher}
+    options = [higher]
+    if len(higher) == 2:  # the set with the larger gain only (UnAV-100 on a tie)
+        options.append([max(higher, key=lambda s: gains[s])])
+    options.append([])
+    chosen = next(o for o in options if cost_of(o) <= limit)
+    # the large model's weight for EmbeddingGemma 2's scores, on each set where they were higher: the same grid
+    found = {}
+    if higher:
+        fns, _ = eg2_heard()
+        if "unav" in higher:
+            u = b.unav_score(large, "tuning", heard=fns["unav"])
+            found["unav"] = {"value": u["value"], "weight": u["sound_weight"]}
+        if "youcook2" in higher:
+            y = b.youcook2_score(large, "tuning", heard=fns["youcook2"])
+            found["youcook2"] = {"value": y["value"], "weight": y["heard_weight"]}
+    compare.WORDS = compare.Words()
+    record = {
+        "higher": higher, "gains_points": gains, "kept": {s: s in chosen for s in REPLACES},
+        "weights": {s: found[s]["weight"] for s in chosen},
+        "large_tuning": {"with_eg2": found, "without": {s: tuned[s2["large"]][s] for s in REPLACES}},
+        "hearing": {"cpu_min_per_hour": hearing, "from": source},
+        "adapters": adapters,
+        "cost": {"large": cost_of(chosen), "current": current_cost, "limit": limit,
+                 "ratio": cost_of(chosen) / current_cost,
+                 "encoders": {LARGE: costs[LARGE]["cpu_min_per_hour"], CURRENT: costs[CURRENT]["cpu_min_per_hour"]},
+                 "options": {"+".join(o) or "neither": cost_of(o) for o in options}},
+    }  # fmt: skip
+    PARTB.write_text(json.dumps(record, indent=1))
+    log(f"EmbeddingGemma 2 higher for {higher or 'neither set'}, kept for {chosen or 'neither'}; the large model "
+        f"indexes for {cost_of(chosen):.2f} CPU min per hour against {current_cost:.2f} (at most {limit:.2f}); "
+        f"wrote {rel(PARTB)}")  # fmt: skip
+
+
+# ---------------------------------------------------------------- the test, once
+TEST = ROOT / "results" / "round14_test.json"
+PARTIAL = TEST.with_name("round14_test.partial.json")  # the four tests' numbers, kept if a later step stops
+BENCHES = ("didemo", "charades", "youcook2", "unav")
+GAIN, LOSS, DEFAULT = 0.01, 0.01, 0.03  # criteria 49 and 50 (1 point each), and the default's margin (3 points)
+EPS = 1e-12  # floating point's rounding only, in "at least"
+LEFT_OUT = {"charades": "large-no-charades", "youcook2": "large-no-youcook2"}
+
+
+def four(b, c, t: dict, heard: dict | None = None) -> dict:
+    """A candidate's scores on the four tests, its weights as chosen on the tuning sets (`t`, its entry in
+    results/round14_tuned.json), and EmbeddingGemma 2's scores in place of what they replace where part B kept them
+    (`heard`: set -> (its scores, the large model's weight for them))."""
+    import round13
+
+    speech, sound = round13.chosen_for(t)
+    heard = heard or {}
+    if "youcook2" in heard:
+        y = b.youcook2_score(c, "test", heard=heard["youcook2"][0], heard_weight=heard["youcook2"][1])
+    else:
+        y = b.youcook2_score(c, "test", speech)
+    if "unav" in heard:
+        u = b.unav_score(c, "test", heard["unav"][1], heard=heard["unav"][0])
+    else:
+        u = b.unav_score(c, "test", sound)
+    return {"didemo": b.didemo_score(c, "test"), "charades": b.charades_score(c), "youcook2": y, "unav": u}
+
+
+def test(args) -> None:
+    import compare
+    import round12
+    import round13
+    from compare import Benchmarks, Words, candidate, paired
+
+    assert not TEST.exists(), f"{rel(TEST)} exists: the test is run once"
+    kept()
+    s2, partb, tuned = (json.loads(p.read_text()) for p in (STAGE2, PARTB, TUNED))
+    large = s2["large"]
+    missing = [n for n in (large, CANDIDATE, *LEFT_OUT.values()) if n not in tuned]
+    assert not missing, f"not measured on the tuning sets: {missing}"
+    need = [f"{d}_{CANDIDATE}_openvino.npz" for d in ("didemo_test", "charades_test", "youcook2", "unav")]
+    absent = [f for f in need if not (CACHE / f).exists()]
+    assert not absent, f"embed these first (scripts/compare.py extract): {absent}"
+    by_eg2 = [s for s in REPLACES if partb["kept"][s]]
+    with_banks()
+    b = Benchmarks(args)
+
+    if PARTIAL.exists():  # the four tests' numbers, measured once already
+        res = json.loads(PARTIAL.read_text())
+    else:
+        items = {}
+        # the reference: the current model, its text towers in 8 bits, as the twelfth round tested it
+        round12.register_eight()
+        compare.WORDS = Words("text8", towers=dict(round12.EIGHT))
+        current, speech, sound = round12.fusion()
+        items["current"] = round13.four(b, current, speech, sound)
+        # the large model as stage 2 measured it on the tuning sets, with what part B kept
+        eight_for_large()
+        c = candidate(tuned[large]["spec"])
+        if by_eg2:
+            fns, _ = eg2_heard()
+            items["large"] = four(b, c, tuned[large], {s: (fns[s], partb["weights"][s]) for s in by_eg2})
+            items["large-without-b"] = four(b, c, tuned[large])
+        else:
+            items["large"] = four(b, c, tuned[large])
+        plain = "large-without-b" if by_eg2 else "large"  # what the left-out runs hear: CLAP and the transcription
+        left = {}
+        for bench, n in LEFT_OUT.items():  # each left-out run on the test it left out
+            run, (sp, _) = candidate(tuned[n]["spec"]), round13.chosen_for(tuned[n])
+            s = b.charades_score(run) if bench == "charades" else b.youcook2_score(run, "test", sp)
+            left[n] = {"test": bench, "value": s["value"], plain: items[plain][bench]["value"]}
+        compare.WORDS = Words()
+        items[CANDIDATE] = four(b, candidate(tuned[CANDIDATE]["spec"]), tuned[CANDIDATE])  # PE core L/14 alone
+        res = {n: {k: {"value": v["value"], "full": v["full"]} for k, v in s.items()} for n, s in items.items()}
+        for n in items:
+            res[n]["mean"] = float(np.mean([res[n][k]["value"] for k in BENCHES]))
+            log(f"{n}: " + ", ".join(f"{k} {100 * res[n][k]['value']:.1f}" for k in BENCHES)
+                + f"; mean {100 * res[n]['mean']:.2f}")  # fmt: skip
+        res["pairs"] = {"large vs current": paired(items["large"], items["current"])}
+        if by_eg2:
+            res["pairs"]["large vs large-without-b"] = paired(items["large"], items["large-without-b"])
+        twelfth = json.loads(round12.TEST2.read_text())["runs"]["8bit"]
+        res["twelfth_round_unchanged"] = all(res["current"][k]["value"] == twelfth[k] for k in BENCHES)
+        res["left_out"] = left
+        PARTIAL.write_text(json.dumps(res, indent=1))
+
+    big, now = res["large"], res["current"]
+    res |= {"part_b": {k: partb[k] for k in ("kept", "weights")}, "cost": partb["cost"]}
+    res["criteria"] = {
+        "48": partb["cost"]["large"] <= partb["cost"]["limit"],
+        "49": big["mean"] - now["mean"] >= GAIN - EPS and res["pairs"]["large vs current"]["p"] < 0.05,
+        "50": all(big[k]["value"] - now[k]["value"] >= -LOSS - EPS for k in BENCHES),
+    }
+    res["ships"] = all(res["criteria"].values())
+    res["default"] = res["ships"] and big["mean"] - now["mean"] >= DEFAULT - EPS
+    TEST.write_text(json.dumps(res, indent=1))
+    PARTIAL.unlink()
+    p = res["pairs"]["large vs current"]
+    log(f"the large model: mean {100 * big['mean']:.2f} against {100 * now['mean']:.2f} (the twelfth round's again: "
+        f"{res['twelfth_round_unchanged']}), {p['wins']} items better and {p['losses']} worse (p = {p['p']:.2g}); "
+        f"indexing {partb['cost']['large']:.2f} CPU min per hour against {partb['cost']['current']:.2f}")  # fmt: skip
+    log(f"criteria {res['criteria']}; ships as --model large: {res['ships']}, the default: {res['default']}; wrote "
+        f"{rel(TEST)}")  # fmt: skip
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["bank", "tune", "cost", "stage1", "texts", "stage2", "hear-texts", "hear-tune"])
+    ap.add_argument("stage", choices=["bank", "tune", "cost", "stage1", "texts", "stage2", "hear-texts", "hear-tune",
+                                      "hear-choose", "test"])  # fmt: skip
     ap.add_argument("--annotations", help="DiDeMo's didemo_train.json")
     ap.add_argument("--test-annotations")
     ap.add_argument("--charades-annotations")
@@ -383,7 +615,7 @@ def main() -> None:
     ap.add_argument("--parallel", type=int, default=2, help="stage2: runs trained at once")
     args = ap.parse_args()
     stages = {"bank": bank, "tune": tune, "cost": cost, "stage1": stage1, "texts": texts, "stage2": stage2,
-              "hear-texts": hear_texts, "hear-tune": hear_tune}  # fmt: skip
+              "hear-texts": hear_texts, "hear-tune": hear_tune, "hear-choose": hear_choose, "test": test}  # fmt: skip
     stages[args.stage](args)
 
 

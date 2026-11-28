@@ -564,10 +564,10 @@ class Benchmarks:
                  "test": [i for i, q in enumerate(queries) if q["name"] not in tuning]}  # fmt: skip
         return g, queries, text, db, parts
 
-    def youcook2_score(self, c: Candidate, part: str, cfg=None, heard=None) -> dict:
+    def youcook2_score(self, c: Candidate, part: str, cfg=None, heard=None, heard_weight=None) -> dict:
         """R@5 with speech and spans; cfg None: the best of the third round's grid on these steps. `heard` (the
         fourteenth round's part B): another model's standardised scores of the frames (frames x steps), added in
-        place of the transcript's with the best of the third round's speech weights."""
+        place of the transcript's with `heard_weight`, or with the best of the third round's speech weights."""
         import youcook2
         from benchmark import frame_scores
 
@@ -584,7 +584,7 @@ class Benchmarks:
         best = None
         if heard is not None:
             scores = heard(g, queries, which)
-            for w in sorted({x.weight for x in youcook2.GRID}):
+            for w in [heard_weight] if heard_weight is not None else sorted({x.weight for x in youcook2.GRID}):
                 r = youcook2.measure(g, queries, visual + w * scores, "whenframe_bank", params, which)
                 if best is None or r["corpus"]["R@5 IoU>=0.5"] > best[1]["corpus"]["R@5 IoU>=0.5"]:
                     best = (w, r)
