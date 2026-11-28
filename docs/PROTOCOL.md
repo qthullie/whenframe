@@ -1843,8 +1843,8 @@ about 35 % longer, the candidates as the current model, and the rule
 compares numbers measured one after the other on the same machine.
 Decoding takes 2.7 to 3.1 of these minutes whatever the encoder.
 
-**The rule.** S/16 at 384 costs more than the current model itself and T/16
-at 384 just over the limit (6.4537 against 6.4530); both weigh less than
+**The rule.** S/16 at 384 costs 1.6 times the limit (10.38) and T/16 at
+384 just over it (6.4537 against 6.4530); both weigh less than
 150 MB. Among the two within the limits, **S/16 at 224 is kept** (mean
 31.02, against 27.49 for T/16 at 224). T/16 at 384 within them would not
 have changed it (30.74). Stage 2 runs on S/16 at 224's frames.
@@ -2173,3 +2173,81 @@ UnAV-100's: UnAV-100's 392 videos are done (3.83 hours of sound, 5,316
 windows), YouCook2's 252 are being embedded, on one thread. Only the tuning
 videos are scored before the test, and none of part B's tuning numbers has
 been computed.
+
+## Fifteenth round: the small model again, taught by the large one
+
+Written before any of its numbers was computed, and before the fourteenth
+round's test.
+
+**The question.** The thirteenth round's small model, PE core S/16 at 224
+pixels taught by the current model, found 36.14 on the four tests: 82.7 %
+of the current model's 43.70, where 85 % was asked (37.15). Does it reach
+85 % with its frames read at 256 pixels and the fourteenth round's large
+model as its teacher?
+
+**The encoder.** PE core S/16, exported as the thirteenth round exported
+it (`scripts/small.py`, open_clip's weights at the same revision), its
+image tower read at 256 pixels: 256 patches, 1.31 times as many as at 224,
+its positions computed for that size as open_clip computes them. Both
+towers' weights are in 8 bits, as there (NNCF, INT8_ASYM, data-free).
+**Checked before any benchmark number** the same way: the token ids equal
+to open_clip's, and each embedding of the export in float32 at a cosine of
+at least 0.999 to the reference's, on the ninth round's 16 frames read at
+256 pixels and their descriptions. On the tuning sets the thirteenth round
+measured S/16 alone at 224 (mean 31.02, 4.93 CPU minutes per hour of
+video) and at 384 (34.69, 10.38: over the limit below).
+
+**Stage 1, on the tuning sets.** The four tuning sets at the standard
+mode's instants, read again at 256 pixels; its own settings chosen there as
+the thirteenth round chose its candidates' (the query bank's beta and
+strength, the spans' strength, the speech and sound weights). Measured
+beside: its files, its text tower's time per description, and its
+indexing cost against the current model's, one after the other as in the
+eleventh round. **The rule:** stage 2 only if it weighs at most 150 MB and
+indexes at most at half the current model's cost, the thirteenth round's
+limits.
+
+**Stage 2.** S/16 at 256 embeds the frames of the four collections and of
+the four tests at v4's instants, as the thirteenth round's S/16 at 224
+did, and its text tower the collections' descriptions. The teacher is the
+fourteenth round's large model, whatever that round's test decides: v3 and
+v6 fused at the weight its stage 2 chose, over every training frame, as
+the eleventh and thirteenth rounds taught with the current model. Four
+runs of v4's recipe on its dimensions, unchanged: without a teacher, and
+taught at weights 1, 3 and 10 (the thirteenth round's best weight, 3, was
+its grid's largest). The run with the highest tuning mean is kept (alpha
+1), exported as the package would ship it and measured again as exported;
+its speech and sound weights are chosen on the tuning sets. Its two
+left-out runs (without Charades-STA's videos, without YouCook2's) are
+trained with its recipe, taught, if it is, by v3's and v6's own left-out
+runs fused at the same weight.
+
+### Test and criteria
+
+Once, on the four tests, with the four primary metrics, after stage 1's
+numbers and stage 2's training are recorded here. Candidates: the small
+model, its encoder alone, and as the reference, whatever the fourteenth
+round decides, the current model (SigLIP 2 B/16 and PE core B/16 through
+v3 and v4, their text towers in 8 bits: the twelfth round's test, mean
+43.70). The criteria are the thirteenth round's, read as it read them:
+
+51. The small model's files to download weigh at most 150 MB.
+52. Its mean of the four primary metrics is at least 85 % of the current
+    model's: at least 37.15.
+53. On DiDeMo's test, it puts the right video among its first five more
+    often than the best published system (EventFormer, 25.4 %).
+54. Indexing with it costs at most half of what the current model costs.
+55. A search of the demo's library holds at most 0.5 GB of memory (the
+    process's peak).
+
+Reported beside, deciding nothing: the thirteenth round's small model on
+the same tests (36.14, its numbers as tested then), the small model's text
+tower's median time per description in a browser, and each left-out run on
+the test it left out.
+
+If 51 to 55 hold, whenframe ships the small model as `whenframe index
+--model small`: a library built with it is indexed and searched with it,
+and the demo site searches its library with it in the browser, a
+description of the visitor's own embedded there without a server. The
+default stays the model the fourteenth round leaves as the default. The
+test is run once.
