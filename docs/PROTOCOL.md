@@ -2167,6 +2167,9 @@ tuning sets while the tests' frames are embedded. Stage 1's extraction
 embedded about 4.5 frames a second with part B's embedding beside it, so
 this takes about two days.
 
-**Part B so far.** UnAV-100's tuning videos are embedded (392 videos, 3.83
-hours of sound, 5,316 windows); YouCook2's are being embedded, on one
-thread. None of part B's tuning numbers has been computed.
+**Part B so far.** EmbeddingGemma 2 embeds the sound of every video of the
+two sets, tuning and test alike, as CLAP's windows were computed for all of
+UnAV-100's: UnAV-100's 392 videos are done (3.83 hours of sound, 5,316
+windows), YouCook2's 252 are being embedded, on one thread. Only the tuning
+videos are scored before the test, and none of part B's tuning numbers has
+been computed.
