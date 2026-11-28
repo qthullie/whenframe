@@ -163,11 +163,13 @@ MODELS = {
     # License 2.0), exported here from timm's weights with its image tower at 224 pixels in float, one frame at a time
     # as PE core B/16's, and its text tower's weights in 8 bits; measured from files in whenframe's cache, which no
     # release serves yet; its logit scale open_clip's (scripts/small.py export), the bias at even odds for a cosine
-    # of 0.2 as PE core B/16's. Its query bank and spans' strength: the defaults until chosen on the tuning sets
+    # of 0.2 as PE core B/16's. Its query bank and spans' strength as chosen on the tuning sets
+    # (results/round14_bank.json)
     "pe-core-l14-224": ModelSpec(
         "whenframe/pe-core-l14-224", 224, 99.8857, -19.9771, vision_file="onnx/vision_model_one.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, clean="none", text_openvino=True,
+        bank_beta=10.0, bank_lambda=1.0, spans_lambda=0.5,
     ),
 }  # fmt: skip
 DEFAULT_MODEL = "siglip2-base"  # the encoder of a text alone (the demo's server) and of the first model's scores

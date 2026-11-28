@@ -2104,3 +2104,69 @@ If 48 to 50 hold, whenframe ships it as `whenframe index --model large`. It
 becomes the default for new libraries only if its mean is at least 3 points
 higher than the current model's (at least 46.70); otherwise the current model
 stays the default. Libraries already indexed keep their model.
+
+### Recorded before stage 2
+
+**The check, before any benchmark number** (`scripts/small.py export` and
+`check`; `results/round14_export.json`). The token ids are equal to
+open_clip's, and the embeddings of the export in float32 are at a cosine of
+0.9999998 at worst to open_clip's, image and text towers alike, as is the
+image tower as OpenVINO reads it, one frame at a time (1,270 MB). The text
+tower in 8 bits is at 0.99973 at worst (358 MB). With the tokenizer, PE
+core L/14's files weigh 1,631 MB.
+
+**Stage 1's numbers** (`scripts/round14.py`; `results/round14_bank.json`,
+`results/round14_tuned.json`, `results/round14_cost.json`,
+`results/round14_stage1.json`). Two restarts of the machine stopped the
+extraction of the tuning sets' frames, during YouCook2's and during
+UnAV-100's; each time it resumed where it stopped, each video's frames being
+written once they are all embedded.
+
+Each encoder's own settings on the tuning sets (PE core L/14's chosen here,
+over the earlier rounds' grids; PE core B/16's bank and spans are the ninth
+round's, its speech and sound weights chosen again with its text tower in 8
+bits):
+
+| encoder | bank's beta | bank's strength | spans' strength | speech | sound |
+|---|---|---|---|---|---|
+| PE core L/14 | 10 | 1 | 0.5 | 0.005 | 1.5 |
+| PE core B/16 | 50 | 1 | 0.5 | 0.05 | 1.5 |
+
+PE core L/14's beta is the grid's smallest (10, 20, 50, 100) and its bank's
+strength the grid's largest (0.25, 0.5, 1); the grids stay the earlier
+rounds'.
+
+| the encoders alone, on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
+|---|---|---|---|---|---|
+| PE core L/14 | 38.8 | 53.5 | 34.1 | 44.6 | 42.74 |
+| PE core B/16, its text tower in 8 bits | 34.7 | 47.2 | 29.7 | 43.3 | 38.76 |
+| difference | +4.04 | +6.25 | +4.36 | +1.28 | +3.98 |
+
+| the two encoders, measured one after the other on 100 of DiDeMo's test videos (1.52 hours, 4,748 frames) | decoding | SigLIP 2 B/16 | PE core | CPU min per hour | per frame embedded |
+|---|---|---|---|---|---|
+| SigLIP 2 B/16 and PE core L/14 | 2.58 | 4.00 | 19.15 | 25.74 | 445 ms |
+| SigLIP 2 B/16 and PE core B/16 (the current model) | 2.44 | 3.64 | 4.04 | 10.11 | 147 ms |
+
+The eleventh round measured the current model at 9.36 CPU minutes per
+hour, the thirteenth at 12.91; the rule compares numbers measured one after
+the other on the same machine. A description takes 41.6 ms with PE core
+L/14's text tower in 8 bits.
+
+**The rule.** PE core L/14 alone has a tuning mean 3.98 points higher than
+PE core B/16 alone (42.74 against 38.76), higher on each of the four sets,
+and the two encoders together cost 2.54 times what the current model costs,
+within 3. **Stage 2 runs**, on PE core L/14 at 224 pixels with the settings
+above (whenframe/encoder.py).
+
+**Stage 2's frames.** 807,217 frames of the four collections (DiDeMo's
+224,416, MSR-VTT's 142,426, Charades-STA's 149,374, YouCook2's 291,001), at
+the instants v4 trained on, then 67,870 of the two tests not embedded yet
+(DiDeMo's 28,456 and Charades-STA's 39,414). The collections come first so
+that v6, its left-out runs and the fusion's weight are measured on the
+tuning sets while the tests' frames are embedded. Stage 1's extraction
+embedded about 4.5 frames a second with part B's embedding beside it, so
+this takes about two days.
+
+**Part B so far.** UnAV-100's tuning videos are embedded (392 videos, 3.83
+hours of sound, 5,316 windows); YouCook2's are being embedded, on one
+thread. None of part B's tuning numbers has been computed.

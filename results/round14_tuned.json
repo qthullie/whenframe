@@ -1,0 +1,42 @@
+{
+ "pe-core-l14-224": {
+  "spec": "pe-core-l14-224=pe-core-l14-224:",
+  "model": "pe-core-l14-224",
+  "weights": null,
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.3878385283597343,
+  "youcook2": 0.3408723747980614,
+  "unav": 0.44615384615384623,
+  "charades": 0.5347222222222222,
+  "mean": 0.4273967428834661,
+  "speech": {
+   "weight": 0.005,
+   "pad": 0.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
+ },
+ "pe-core-b16": {
+  "spec": "pe-core-b16=pe-core-b16:",
+  "model": "pe-core-b16",
+  "weights": null,
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.34747061829330605,
+  "youcook2": 0.2972536348949919,
+  "unav": 0.4333333333333333,
+  "charades": 0.4722222222222222,
+  "mean": 0.38756995218596335,
+  "speech": {
+   "weight": 0.05,
+   "pad": 0.0,
+   "normalise": "best"
+  },
+  "sound_weight": 1.5
+ }
+}

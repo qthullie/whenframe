@@ -1,0 +1,28 @@
+{
+ "siglip2-base+pe-core-l14-224": {
+  "videos": 100,
+  "hours": 1.5198605494444437,
+  "frames": 4748,
+  "decode_cpu_min_per_hour": 2.5832975278127863,
+  "encode_cpu_min_per_hour": 23.15383235621842,
+  "cpu_min_per_hour": 25.737129884031205,
+  "encode_ms_per_frame": 444.70003833192925,
+  "encode_cpu_min_per_hour_each": {
+   "siglip2-base": 3.9990006334605335,
+   "pe-core-l14-224": 19.154766892248666
+  }
+ },
+ "siglip2-base+pe-core-b16": {
+  "videos": 100,
+  "hours": 1.5198605494444437,
+  "frames": 4748,
+  "decode_cpu_min_per_hour": 2.4351090859527686,
+  "encode_cpu_min_per_hour": 7.6779289856113175,
+  "cpu_min_per_hour": 10.113038071564086,
+  "encode_ms_per_frame": 147.46480244313358,
+  "encode_cpu_min_per_hour_each": {
+   "siglip2-base": 3.638585484276675,
+   "pe-core-b16": 4.039280776281773
+  }
+ }
+}
