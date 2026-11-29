@@ -733,6 +733,9 @@ COST13 = ROOT / "results" / "round13_cost.json"
 # the fourteenth round's: PE core L/14 and PE core B/16, each alone, on the tuning sets; then the large model's
 TUNED14 = ROOT / "results" / "round14_tuned.json"
 COST14 = ROOT / "results" / "round14_cost.json"
+# the fifteenth round's: PE core S/16 at 256 pixels on the tuning sets, and its indexing cost
+TUNED15 = ROOT / "results" / "round15_tuned.json"
+COST15 = ROOT / "results" / "round15_cost.json"
 TEST11 = ROOT / "results" / "round11_test.json"
 TEST11_V5 = ROOT / "results" / "round11_test_v5.json"
 COST11 = ROOT / "results" / "round11_cost.json"
@@ -783,7 +786,8 @@ def tune(args) -> None:
     and the mean of the primary metrics: DiDeMo, YouCook2 and UnAV-100 (sixth round; Charades-STA had none), and
     Charades-STA's 500 held-out training videos (seventh round, --round 7)."""
     b = Benchmarks(args)
-    path = {7: TUNED7, 8: TUNED8, 9: TUNED9, 10: TUNED10, 11: TUNED11, 13: TUNED13, 14: TUNED14}.get(args.round, TUNED)
+    path = {7: TUNED7, 8: TUNED8, 9: TUNED9, 10: TUNED10, 11: TUNED11, 13: TUNED13, 14: TUNED14,
+            15: TUNED15}.get(args.round, TUNED)  # fmt: skip
     out = json.loads(path.read_text()) if path.exists() else {}
     for spec in args.candidates.split(","):
         c = candidate(spec)
@@ -950,7 +954,7 @@ def cost(args) -> None:
     names = sorted(str(n) for n in np.load(CACHE / f"{BASE['didemo-test']}.npz")["names"])[: args.cost_videos]
     # the ninth round's: both encoders measured again, one after the other; the eleventh's: SigLIP 2 B/16 again,
     # then SigLIP 2 B/16 and PE core B/16 together (A+B), each frame decoded once and embedded by both
-    dest = {9: COST9, 11: COST11, 13: COST13, 14: COST14}.get(args.round, COST)
+    dest = {9: COST9, 11: COST11, 13: COST13, 14: COST14, 15: COST15}.get(args.round, COST)
     out = json.loads(dest.read_text()) if dest.exists() else {}
     for m in args.models.split(","):
         encs = [Encoder(x, backend="openvino") for x in m.split("+")]
