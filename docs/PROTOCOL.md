@@ -2167,12 +2167,32 @@ tuning sets while the tests' frames are embedded. Stage 1's extraction
 embedded about 4.5 frames a second with part B's embedding beside it, so
 this takes about two days.
 
-**Part B so far.** EmbeddingGemma 2 embeds the sound of every video of the
-two sets, tuning and test alike, as CLAP's windows were computed for all of
-UnAV-100's: UnAV-100's 392 videos are done (3.83 hours of sound, 5,316
-windows), YouCook2's 252 are being embedded, on one thread. Only the tuning
-videos are scored before the test, and none of part B's tuning numbers has
-been computed.
+A stop of the machine during MSR-VTT's frames cost about 75 minutes; the
+extraction resumed where it stopped.
+
+**Part B's tuning numbers** (`scripts/round14.py hear-tune`;
+`results/round14_heard.json`). EmbeddingGemma 2 embedded the sound of every
+video of the two sets, tuning and test alike, as CLAP's windows were
+computed for all of UnAV-100's: UnAV-100's 392 videos (3.83 hours of sound,
+5,316 windows) and YouCook2's 252 (21.68 hours, 31,086 windows), on one
+thread. Only the tuning videos are scored, over the current model's frames
+with its text towers in 8 bits:
+
+| on the tuning sets | UnAV-100, P@10 | YouCook2, R@5 |
+|---|---|---|
+| what the current model hears (CLAP; the transcript) | 43.85 (weight 1.5) | 32.15 (weight 0.005) |
+| EmbeddingGemma 2 in its place | 38.21 (weight 1) | 28.27 (weight 0.005) |
+| difference | −5.64 | −3.88 |
+
+On YouCook2, EmbeddingGemma 2's best weight is the smallest of the third
+round's speech weights.
+
+**The rule.** EmbeddingGemma 2 is lower on both tuning sets, so it is kept
+for neither and the cost condition is not reached: the large model hears
+what the current model hears, CLAP and the transcript, and EmbeddingGemma 2
+is neither exported for OpenVINO nor measured. Criterion 48 counts CLAP's
+and the transcription's costs as the earlier rounds measured them
+(`earlier_hearing` in `scripts/round14.py`).
 
 ## Fifteenth round: the small model again, taught by the large one
 
