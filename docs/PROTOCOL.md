@@ -2316,3 +2316,80 @@ as the thirteenth round's T/16 at 384 pixels ended there (6.4537 against
 6.4530). The thirteenth round measured the current model at 12.91 CPU
 minutes per hour, this round at 10.40: each round's shares are measured one
 after the other, never across rounds.
+
+## Sixteenth round: the small model at 240 pixels
+
+Written before any of its numbers was computed, and before the fourteenth
+round's test.
+
+**The question.** The fifteenth round's PE core S/16 read at 256 pixels was
+2.40 points higher than at 224 on the tuning sets (33.42 against 31.02),
+but indexed at 0.03 % over half the current model's cost. Read at 240
+pixels (225 patches: 1.15 times as many as at 224, 0.88 times as many as at
+256), does it stay within the limit and, taught by the fourteenth round's
+large model, reach 85 % of the current model's mean on the four tests
+(37.15)?
+
+**The candidates.** PE core S/16 read at 240 pixels, exported and checked
+as the fifteenth round's S/16 at 256 (`scripts/small.py`, the same sample's
+16 frames read at 240 pixels too, each embedding of the export in float32
+at a cosine of at least 0.999 to open_clip's, both towers' weights in 8
+bits), and, should it not be within the limits, S/16 at 224 pixels, the
+thirteenth round's encoder as installed then. S/16 at 256 pixels is not a
+candidate: the fifteenth round's measure stands. The text tower is the same
+file for all three sizes, so the collections' descriptions embedded by it
+in the thirteenth round serve as they are.
+
+**Stage 1, on the tuning sets.** As the fifteenth round's, for each
+candidate: its frames of the four tuning sets at the standard mode's
+instants, read at its size; its settings chosen there (the query bank's
+beta and strength, the spans' strength, the speech and sound weights); its
+files and its text tower's time per description; and the indexing cost of
+each candidate and of the current model, one after the other on an idle
+machine. **The rule:** of the candidates that weigh at most 150 MB and index
+at most at half the current model's cost, the thirteenth round's limits,
+the one with the highest tuning mean goes to stage 2; if neither does, the
+round ends.
+
+**Stage 2.** As the fifteenth round's, on the kept candidate: it embeds the
+frames of the four collections and of the four tests at v4's instants; the
+teacher is the fourteenth round's large model whatever that round's test
+decides, v3 and v6 fused at the weight its stage 2 chose, over every
+training frame; four runs of v4's recipe on its dimensions, unchanged,
+without a teacher and taught at weights 1, 3 and 10; the run with the
+highest tuning mean is kept (alpha 1), exported as the package would ship
+it and measured again as exported, its speech and sound weights chosen on
+the tuning sets; its two left-out runs (without Charades-STA's videos,
+without YouCook2's) trained with its recipe, taught, if it is, by v3's and
+v6's own left-out runs fused at the same weight.
+
+### Test and criteria
+
+Once, on the four tests, with the four primary metrics, after stage 1's
+numbers and stage 2's training are recorded here. Candidates: the small
+model, its encoder alone, and as the reference, whatever the fourteenth
+round decides, the current model (SigLIP 2 B/16 and PE core B/16 through
+v3 and v4, their text towers in 8 bits: the twelfth round's test, mean
+43.70). The criteria are the fifteenth round's, read as the thirteenth read
+them:
+
+56. The small model's files to download weigh at most 150 MB.
+57. Its mean of the four primary metrics is at least 85 % of the current
+    model's: at least 37.15.
+58. On DiDeMo's test, it puts the right video among its first five more
+    often than the best published system (EventFormer, 25.4 %).
+59. Indexing with it costs at most half of what the current model costs.
+60. A search of the demo's library holds at most 0.5 GB of memory (the
+    process's peak).
+
+Reported beside, deciding nothing: the thirteenth round's small model on
+the same tests (36.14, its numbers as tested then), the small model's text
+tower's median time per description in a browser, and each left-out run on
+the test it left out.
+
+If 56 to 60 hold, whenframe ships the small model as `whenframe index
+--model small`: a library built with it is indexed and searched with it,
+and the demo site searches its library with it in the browser, a
+description of the visitor's own embedded there without a server. The
+default stays the model the fourteenth round leaves as the default. The
+test is run once.
