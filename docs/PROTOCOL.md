@@ -2393,3 +2393,18 @@ and the demo site searches its library with it in the browser, a
 description of the visitor's own embedded there without a server. The
 default stays the model the fourteenth round leaves as the default. The
 test is run once.
+
+### Recorded before stage 1's numbers
+
+**The check, before any benchmark number** (`scripts/small.py sample`,
+`export`, `check`, `compress` and `web`). The sample's 16 frames and their
+descriptions are the thirteenth and fifteenth rounds': at 224, 256 and 384
+pixels the same arrays, read at 240 pixels too. The token ids are equal to
+open_clip's, and the embeddings of the export in float32 are at a cosine of
+0.9999999 at worst to open_clip's, image and text towers alike. With both
+towers' weights in 8 bits, its files weigh 94.4 MB (the image tower 25.9 MB,
+the text tower 64.9 MB, and the tokenizer). S/16 at 224 is the thirteenth
+round's export as installed then (94.4 MB).
+
+Stage 1 runs beside the fourteenth round's extraction of stage 2's frames,
+which waits, paused, while the indexing costs are measured.
