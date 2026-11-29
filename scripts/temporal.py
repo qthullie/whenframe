@@ -87,11 +87,13 @@ TEACHER_BANK = CACHE / "didemo_bank_text_siglip2-so400m_lower.npy"
 FUSION_B, FUSION_LAM = "pe-core-b16", (1.0, 1.0)
 # the image encoder the model is trained for (--encoder): SigLIP 2 base, or the ninth round's PE core B/16, whose
 # frames and descriptions scripts/compare.py and scripts/pe_core.py embedded again at the same instants, or one of
-# the thirteenth round's small PE cores (scripts/round13.py), embedded the same way; each encoder's own logit scale
-# and bias (CLIP's PE has none), which the losses use as the search does
+# the thirteenth round's small PE cores (scripts/round13.py), the fourteenth round's PE core L/14 or the fifteenth
+# and sixteenth rounds' S/16 at 256 and 240 pixels, embedded the same way; each encoder's own logit scale and bias
+# (CLIP's PE has none), which the losses use as the search does (whenframe/encoder.py's scales)
 ENCODER = "siglip2-base"
-SCALES = {"siglip2-base": (112.6689, -16.7717), "pe-core-b16": (99.9263, 0.0),
-          **{f"pe-core-{s}-{px}": (100.0, 0.0) for s in ("s16", "t16") for px in (224, 384)}}  # fmt: skip
+SCALES = {"siglip2-base": (112.6689, -16.7717), "pe-core-b16": (99.9263, 0.0), "pe-core-l14-224": (99.8857, 0.0),
+          **{f"pe-core-{s}-{px}": (100.0, 0.0) for s in ("s16", "t16") for px in (224, 384)},
+          **{f"pe-core-s16-{px}": (100.0, 0.0) for px in (240, 256)}}  # fmt: skip
 
 
 def frames_file(name: str) -> str:
