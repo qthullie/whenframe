@@ -2288,3 +2288,31 @@ weights, compressed the same way), and so is its tower for a browser
 
 Stage 1 runs beside the fourteenth round's extraction of stage 2's frames,
 which waits, paused, while the indexing costs are measured.
+
+**Stage 1's numbers** (`scripts/round15.py`; `results/round15_bank.json`,
+`results/round15_tuned.json`, `results/round15_cost.json`,
+`results/round15_stage1.json`). Its settings, chosen on the tuning sets
+over the thirteenth round's grids: the bank's beta 50 and strength 0.5, the
+spans' strength 0.25, speech 0.005, sound 1 (S/16 at 224's were 50, 1, 0.5,
+0.005 and 1).
+
+| on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
+|---|---|---|---|---|---|
+| PE core S/16 at 256 pixels | 26.9 | 37.8 | 25.4 | 43.6 | 33.42 |
+| S/16 at 224 pixels (the thirteenth round's) | 24.6 | 35.9 | 23.6 | 40.0 | 31.02 |
+| S/16 at 384 pixels (the thirteenth round's) | 28.5 | 41.1 | 26.3 | 42.8 | 34.69 |
+
+| measured one after the other on 100 of DiDeMo's test videos (1.52 hours, 4,747 frames) | decoding | encoding | CPU min per hour | per frame embedded |
+|---|---|---|---|---|
+| PE core S/16 at 256 pixels | 2.53 | 2.68 | 5.2018 | 51 ms |
+| the current model | 2.46 | 7.94 | 10.4000 | 152 ms |
+
+Its files weigh 94.5 MB; its text tower takes 20.0 ms a description.
+
+**The rule.** S/16 at 256 pixels weighs 94.5 MB, within 150, but indexes
+at 5.2018 CPU minutes per hour against a limit of 5.2000, half the current
+model's 10.4000: 0.03 % over. The rule is not met and the round ends here,
+as the thirteenth round's T/16 at 384 pixels ended there (6.4537 against
+6.4530). The thirteenth round measured the current model at 12.91 CPU
+minutes per hour, this round at 10.40: each round's shares are measured one
+after the other, never across rounds.
