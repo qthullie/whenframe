@@ -53,6 +53,8 @@ WEIGHT = 0.75  # PE's weight in the fusion, chosen in the tenth round
 FUSIONS = {"fusion": (V3, V4), "fusion-no-charades": (OUT / "v3-no-charades.npz", OUT / "v4-no-charades.npz"),
            "fusion-no-youcook2": (OUT / "v3-no-youcook2.npz", OUT / "v4-no-youcook2.npz")}  # fmt: skip
 WITHOUT = {"fusion": "", "fusion-no-charades": "charades", "fusion-no-youcook2": "youcook2"}
+# the teacher's second encoder by tag, where it is not PE core B/16 (scripts/round16.py: PE core L/14, through v6)
+ENCODERS_B: dict[str, str] = {}
 FRAMES = {"didemo": "didemo_all_openvino", "msrvtt": "msrvtt_openvino", "charades": "charades_train_openvino",
           "youcook2": "youcook2_train_openvino"}  # fmt: skip
 COLLECTIONS = ("msrvtt", "charades", "youcook2", "tempo")
@@ -75,14 +77,18 @@ def fusion_spec(name: str, a: Path, b: Path) -> str:
 
 def teacher(tag: str) -> None:
     """Each frame of the collections a run with this teacher trains on, through the fusion's two models, a video at
-    a time over all its frames, and each one's query-bank offset (DiDeMo's training descriptions, beta 50)."""
+    a time over all its frames, and each one's query-bank offset (DiDeMo's training descriptions, at the beta the
+    tool gives each encoder: 50 for v3's and v4's)."""
     from whenframe import bank as qbank
     from whenframe import temporal
+    from whenframe.encoder import MODELS
 
     a_weights, b_weights = FUSIONS[tag]
+    enc_b = ENCODERS_B.get(tag, PE)
     pa, pb = temporal.load(a_weights), temporal.load(b_weights)
     TEACHER_DIR.mkdir(parents=True, exist_ok=True)
-    banks = [np.load(CACHE / f"didemo_bank_text{k}.npy").astype(np.float32) for k in ("", f"_{PE}")]
+    banks = [np.load(CACHE / f"didemo_bank_text{k}.npy").astype(np.float32) for k in ("", f"_{enc_b}")]
+    betas = (MODELS["siglip2-base"].bank_beta, MODELS[enc_b].bank_beta)
     for c, name in FRAMES.items():
         if c == WITHOUT[tag]:
             continue
@@ -90,7 +96,7 @@ def teacher(tag: str) -> None:
         if all(p.exists() for p in dest.values()):
             continue
         log(f"teacher {tag}: {name}")
-        z, zb = np.load(CACHE / f"{name}.npz"), np.load(CACHE / f"{name.replace('_openvino', f'_{PE}_openvino')}.npz")
+        z, zb = np.load(CACHE / f"{name}.npz"), np.load(CACHE / name.replace("_openvino", f"_{enc_b}_openvino.npz"))
         times, counts = z["times"], z["counts"]
         assert np.array_equal(times, zb["times"]) and np.array_equal(counts, zb["counts"]), "the same instants"
         emb_a, emb_b = z["emb"], zb["emb"]
@@ -98,7 +104,7 @@ def teacher(tag: str) -> None:
         for s, n in zip(np.concatenate([[0], np.cumsum(counts)[:-1]]), counts, strict=True):
             a[s : s + n] = temporal.apply(pa, emb_a[s : s + n].astype(np.float32), times[s : s + n])
             b[s : s + n] = temporal.apply(pb, emb_b[s : s + n].astype(np.float32), times[s : s + n])
-        off = np.stack([qbank.offsets(a, banks[0], 50.0), qbank.offsets(b, banks[1], 50.0)], axis=1)
+        off = np.stack([qbank.offsets(a, banks[0], betas[0]), qbank.offsets(b, banks[1], betas[1])], axis=1)
         for x, arr in (("a", a), ("b", b), ("off", off.astype(np.float32))):
             target = TEACHER_DIR / dest[x].name
             tmp = target.with_suffix(".tmp.npy")

@@ -83,8 +83,9 @@ TEACHER_SCALE, TEACHER_LAM, TEACHER_BETA = 109.8812, 1.0, 50.0
 TEACHER_BANK = CACHE / "didemo_bank_text_siglip2-so400m_lower.npy"
 # the eleventh round's teacher (scripts/round11.py teacher): each frame of a collection through v3 and through v4,
 # NAME_teacher_TAG_a.npy and _b.npy beside the collection's frames, and _off.npy, each one's query-bank offset; the
-# descriptions as PE core B/16's text tower embedded them; both banks' strength, as the tool gives it to either
-FUSION_B, FUSION_LAM = "pe-core-b16", (1.0, 1.0)
+# descriptions as PE core B/16's text tower embedded them; both banks' strength, as the tool gives it to either. With
+# --fusion-encoder (sixteenth round), the second model reads another encoder's frames: PE core L/14's, through v6
+FUSION_B = "pe-core-b16"
 # the image encoder the model is trained for (--encoder): SigLIP 2 base, or the ninth round's PE core B/16, whose
 # frames and descriptions scripts/compare.py and scripts/pe_core.py embedded again at the same instants, or one of
 # the thirteenth round's small PE cores (scripts/round13.py), the fourteenth round's PE core L/14 or the fifteenth
@@ -373,7 +374,7 @@ class Videos:
 
     def __init__(self, seed: int, bank: np.ndarray, bank_sample: int, extra: tuple[str, ...] = (),
                  mix: str = "videos", teacher: tuple[str, ...] = (), share: float | None = None,
-                 fusion: str = "", fusion_weight: float = 0.75):  # fmt: skip
+                 fusion: str = "", fusion_weight: float = 0.75, fusion_encoder: str = FUSION_B):  # fmt: skip
         self.bank, self.bank_sample, self.mix = bank.astype(np.float32), bank_sample, mix
         names = ["didemo"] + [c for c in COLLECTIONS if c in extra and c not in ("didemo", "library")]
         if share is not None:
@@ -415,15 +416,19 @@ class Videos:
                               teacher=teacher)  # fmt: skip
         self.fusion = None
         if fusion:
-            self.load_fusion(names, sets, fusion, fusion_weight)
+            self.load_fusion(names, sets, fusion, fusion_weight, fusion_encoder)
         self.rng = random.Random(seed)
         self.np_rng = np.random.default_rng(seed)
 
-    def load_fusion(self, names, sets, tag: str, weight: float) -> None:
+    def load_fusion(self, names, sets, tag: str, weight: float, encoder: str = FUSION_B) -> None:
         """The eleventh round's teacher, read from disk as batches need it: each frame through v3 and through v4,
         each one's bank offset, and the descriptions as PE core B/16's text tower embedded them. For a model of
         another encoder's frames (thirteenth round), the teacher read SigLIP 2 base's frames at the same instants,
-        and the descriptions as SigLIP 2 base's text tower embedded them, which v3 reads."""
+        and the descriptions as SigLIP 2 base's text tower embedded them, which v3 reads. With another second
+        encoder (sixteenth round: PE core L/14, through v6), the descriptions as its text tower embedded them, and
+        its bank's strength as the tool gives it to that encoder."""
+        from whenframe.encoder import MODELS
+
         parts, first = [], 0
         for c in names:
             stem_ = CACHE / f"{COLLECTIONS[c][0]}_teacher_{tag}"  # named after SigLIP 2 base's frames, which v3 read
@@ -441,11 +446,12 @@ class Videos:
             assert np.array_equal(np.concatenate([z["times"] for z in base]), self.times), "the same instants"
             assert np.array_equal(np.concatenate([z["counts"] for z in base]), self.counts), "the same videos"
         self.fusion_parts, self.fusion_first = parts, np.array([p[0] for p in parts])
-        self.fusion_text = np.concatenate([np.load(CACHE / f"{s}_text_{FUSION_B}.npy") for _, s in sets])
+        self.fusion_text = np.concatenate([np.load(CACHE / f"{s}_text_{encoder}.npy") for _, s in sets])
         assert len(self.fusion_text) == len(self.text), "PE's embeddings of the same descriptions"
         self.fusion_text_a = None if own else np.concatenate([np.load(CACHE / f"{s}_text.npy") for _, s in sets])
         assert own or len(self.fusion_text_a) == len(self.text), "SigLIP 2's embeddings of the same descriptions"
         self.fusion, self.fusion_weight = tag, weight
+        self.fusion_lam = (MODELS["siglip2-base"].bank_lambda, MODELS[encoder].bank_lambda)  # (1, 1) for v3 and v4
 
     def fusion_logits(self, ta, tb, off, q, qb, mask) -> np.ndarray:
         """(V, Q, L): the fusion's scores of the batch's frames for its descriptions, as the tenth round fused them
@@ -460,8 +466,8 @@ class Videos:
             spread = np.sqrt(np.maximum((((c - mean[None, :, None]) ** 2) * m).sum(axis=(0, 2)) / n, 1e-12))
             return (c - mean[None, :, None]) / spread[None, :, None], spread
 
-        za, spread = standardised(np.einsum("vld,qd->vql", ta, q) - FUSION_LAM[0] * off[:, None, :, 0])
-        zb, _ = standardised(np.einsum("vld,qd->vql", tb, qb) - FUSION_LAM[1] * off[:, None, :, 1])
+        za, spread = standardised(np.einsum("vld,qd->vql", ta, q) - self.fusion_lam[0] * off[:, None, :, 0])
+        zb, _ = standardised(np.einsum("vld,qd->vql", tb, qb) - self.fusion_lam[1] * off[:, None, :, 1])
         z, _ = standardised(za + self.fusion_weight * zb)
         return (SCALES["siglip2-base"][0] * spread[None, :, None] * z).astype(np.float32)
 
@@ -875,7 +881,7 @@ def train(args) -> None:
         COLLECTIONS["library"] = (f"learn_{args.library}_frames", (f"learn_{args.library}",), None)
         share = args.library_share
     data = Videos(args.seed, tuning.kept.bank, args.bank_sample, extra, args.mix, teacher, share,
-                  args.fusion_teacher, args.fusion_weight)  # fmt: skip
+                  args.fusion_teacher, args.fusion_weight, args.fusion_encoder)  # fmt: skip
     if args.library:  # no check (a library has nothing to check against): the steps from the passes, the last kept
         args.batch = min(args.batch, len(data.videos))  # at most one description of a video in a batch
         args.steps = max(1, math.ceil(args.passes * len(data.of_collection[-1]) / (args.batch * share)))
@@ -1160,6 +1166,8 @@ def main() -> None:
         "fused, as scripts/round11.py teacher prepared it under this tag (fusion, fusion-no-charades...)",
     )
     ap.add_argument("--fusion-weight", type=float, default=0.75, help="train: PE's weight in the teacher's fusion")
+    ap.add_argument("--fusion-encoder", default=FUSION_B, choices=sorted(SCALES),
+                    help="train: the encoder whose frames the teacher's second model reads (v4's or v6's)")  # fmt: skip
     ap.add_argument(
         "--check-charades",
         action="store_true",

@@ -86,6 +86,7 @@ RUNS = {"small-noteacher": 0.0, "small-d1": 1.0, "small-d3": 3.0}  # the teacher
 # the teacher of a run without a collection: v3's and v4's runs without it, fused (scripts/round11.py's tags)
 TEACHERS = {"": "fusion", "charades": "fusion-no-charades", "youcook2": "fusion-no-youcook2"}
 WEIGHT = 0.75  # PE's weight in the teacher's fusion, chosen in the tenth round
+FUSION_ENCODER = "pe-core-b16"  # the encoder of the teacher's second model (v4's; scripts/round16.py sets v6's)
 
 
 def chosen_bank() -> dict:
@@ -269,6 +270,9 @@ def config(model: str, distil: float, without: str = "") -> tuple[list[str], dic
     if distil:
         flags += ["--distil", f"{distil:g}", "--fusion-teacher", TEACHERS[without], "--fusion-weight", f"{WEIGHT:g}"]
         logged |= {"fusion_teacher": TEACHERS[without], "fusion_weight": WEIGHT}
+        if FUSION_ENCODER != "pe-core-b16":  # the thirteenth round's runs logged no other
+            flags += ["--fusion-encoder", FUSION_ENCODER]
+            logged |= {"fusion_encoder": FUSION_ENCODER}
     if "charades" in extra:  # checked on Charades-STA's held-out videos only when it trains on Charades-STA
         flags.append("--check-charades")
     return flags, logged

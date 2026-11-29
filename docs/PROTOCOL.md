@@ -2444,3 +2444,36 @@ thirteenth round, 10.40 in the fifteenth and 12.51 here, and S/16 at 224
 indexed at 0.3824 of it in the thirteenth round and 0.4256 here. Costs
 measured in different rounds differ by up to a quarter, which is why each
 round compares only the costs it measures one after the other.
+
+### Stage 2, recorded before its numbers
+
+**Its descriptions.** S/16's text tower is the same file at 240 pixels as
+at 224, byte for byte (its weights and its tokenizer), so the collections'
+descriptions as the thirteenth round's S/16 at 224 embedded them serve,
+linked under S/16 at 240's name; the first 64 descriptions of each set,
+embedded again by S/16 at 240's tower, equal them to the last bit.
+
+**Its frames.** S/16 at 240 pixels embeds the four collections' frames at
+v4's instants, then those of DiDeMo's and Charades-STA's tests, at the
+lowest priority beside the fourteenth round's extraction (the large model
+first). YouCook2's and UnAV-100's tests are read from the caches stage 1
+embedded, which hold every video of both sets.
+
+**The teacher.** The fourteenth round's large model as its stage 2 fuses
+it, over every training frame: v3 on SigLIP 2 B/16's frames and v6 on PE
+core L/14's, each one's scores corrected by its encoder's query bank at
+the beta and strength the tool gives that encoder (SigLIP 2's 50 and 1, PE
+core L/14's 10 and 1), standardised and added at PE's weight as the
+fourteenth round's stage 2 chooses it (`scripts/round11.py teacher`,
+`scripts/temporal.py --fusion-encoder`). Its descriptions are read as the
+eleventh and thirteenth rounds' teachers read them: SigLIP 2's as its text
+tower embeds them in float, PE core L/14's as its only text tower, in 8
+bits, embeds them. The runs are `small16-noteacher` and `small16-d1`, `-d3`
+and `-d10`, two at a time, then the kept run's two left-out runs
+(`scripts/round16.py stage2`).
+
+**A fix before any training.** `scripts/temporal.py` took its encoders from
+the thirteenth round's list, so neither the fourteenth round's v6 (PE core
+L/14's frames) nor this round's runs could have been trained. Each is now
+trained with its encoder's own logit scale, as PE core B/16's is
+(`whenframe/encoder.py`, without a bias).
