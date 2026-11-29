@@ -2294,7 +2294,7 @@ which waits, paused, while the indexing costs are measured.
 `results/round15_stage1.json`). Its settings, chosen on the tuning sets
 over the thirteenth round's grids: the bank's beta 50 and strength 0.5, the
 spans' strength 0.25, speech 0.005, sound 1 (S/16 at 224's were 50, 1, 0.5,
-0.005 and 1).
+0.01 and 1.5).
 
 | on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
 |---|---|---|---|---|---|
@@ -2408,3 +2408,39 @@ round's export as installed then (94.4 MB).
 
 Stage 1 runs beside the fourteenth round's extraction of stage 2's frames,
 which waits, paused, while the indexing costs are measured.
+
+**Stage 1's numbers** (`scripts/round16.py`; `results/round16_bank.json`,
+`results/round16_tuned.json`, `results/round16_cost.json`,
+`results/round16_stage1.json`). The settings chosen on the tuning sets over
+the thirteenth round's grids: for S/16 at 240 pixels, the bank's beta 20
+and strength 0.5, the spans' strength 0.5, speech 0.01, sound 2; for S/16
+at 224, beta 50, strength 1, spans 0.5, speech 0.01 and sound 1.5, the
+thirteenth round's settings found again, and with them its four tuning
+numbers to the last digit.
+
+| on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
+|---|---|---|---|---|---|
+| PE core S/16 at 240 pixels | 25.5 | 36.7 | 24.9 | 42.6 | 32.43 |
+| PE core S/16 at 224 pixels | 24.6 | 35.9 | 23.6 | 40.0 | 31.02 |
+| S/16 at 256 pixels (the fifteenth round's) | 26.9 | 37.8 | 25.4 | 43.6 | 33.42 |
+
+| measured one after the other on 100 of DiDeMo's test videos (1.52 hours) | frames | decoding | encoding | CPU min per hour | per frame embedded |
+|---|---|---|---|---|---|
+| PE core S/16 at 240 pixels | 4,747 | 2.66 | 2.70 | 5.3640 | 52 ms |
+| PE core S/16 at 224 pixels | 4,748 | 2.82 | 2.50 | 5.3255 | 48 ms |
+| the current model | 4,748 | 2.74 | 9.77 | 12.5139 | 188 ms |
+
+Both candidates' files weigh 94.4 MB; their text tower, the same file,
+took 18.2 ms a description when measured with S/16 at 240 and 22.3 ms with
+S/16 at 224.
+
+**The rule.** Both candidates weigh 94.4 MB, within 150, and index within
+half the current model's cost (6.2569 CPU minutes per hour): S/16 at 240
+pixels at 0.4286 of it, S/16 at 224 at 0.4256. S/16 at 240 pixels has the
+higher tuning mean, 32.43 against 31.02, and goes to stage 2 with its
+settings above (`whenframe/encoder.py`). Reported beside, deciding
+nothing: the current model measured 12.91 CPU minutes per hour in the
+thirteenth round, 10.40 in the fifteenth and 12.51 here, and S/16 at 224
+indexed at 0.3824 of it in the thirteenth round and 0.4256 here. Costs
+measured in different rounds differ by up to a quarter, which is why each
+round compares only the costs it measures one after the other.

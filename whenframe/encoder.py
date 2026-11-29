@@ -146,9 +146,9 @@ MODELS = {
     # the thirteenth round's candidates for a small model (docs/PROTOCOL.md, scripts/small.py): PE core S/16 and
     # T/16 (Apache License 2.0), exported here from timm's weights with their image tower at 224 or 384 pixels, both
     # towers' weights in 8 bits; measured from files in whenframe's cache, which no release serves yet. Each one's
-    # query bank (beta, strength) and spans' strength as chosen on the tuning sets (results/round13_bank.json). The
-    # fifteenth round's S/16 at 256 pixels and the sixteenth's at 240 carry S/16 at 224's until their stage 1
-    # chooses their own (results/round15_bank.json, results/round16_bank.json)
+    # query bank (beta, strength) and spans' strength as chosen on the tuning sets (results/round13_bank.json); the
+    # fifteenth round's S/16 at 256 pixels and the sixteenth's at 240 with those their stage 1 chose
+    # (results/round15_bank.json, results/round16_bank.json)
     **{
         f"pe-core-{size_name}-{pixels}": ModelSpec(
             f"whenframe/pe-core-{size_name}-{pixels}", pixels, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
@@ -159,7 +159,7 @@ MODELS = {
         for (size_name, pixels), (beta, lam, spans) in {
             ("s16", 224): (50.0, 1.0, 0.5), ("s16", 384): (20.0, 0.5, 0.25),
             ("t16", 224): (50.0, 1.0, 0.25), ("t16", 384): (50.0, 0.5, 0.25),
-            ("s16", 256): (50.0, 1.0, 0.5), ("s16", 240): (50.0, 1.0, 0.5),
+            ("s16", 256): (50.0, 0.5, 0.25), ("s16", 240): (20.0, 0.5, 0.5),
         }.items()
     },
     # the fourteenth round's candidate for a large model (docs/PROTOCOL.md, scripts/small.py): PE core L/14 (Apache
