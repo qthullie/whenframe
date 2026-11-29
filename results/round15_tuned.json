@@ -1,0 +1,22 @@
+{
+ "pe-core-s16-256": {
+  "spec": "pe-core-s16-256=pe-core-s16-256:",
+  "model": "pe-core-s16-256",
+  "weights": null,
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.2687787429739397,
+  "youcook2": 0.25363489499192243,
+  "unav": 0.435897435897436,
+  "charades": 0.3784722222222222,
+  "mean": 0.3341958240213801,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.0
+ }
+}
