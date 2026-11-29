@@ -1,5 +1,5 @@
-"""The thirteenth to fifteenth rounds (docs/PROTOCOL.md): PE core S/16 and T/16 for a small model (S/16 read at 256
-pixels in the fifteenth), PE core L/14 for a large one, exported here.
+"""The thirteenth to sixteenth rounds (docs/PROTOCOL.md): PE core S/16 and T/16 for a small model (S/16 read at 256
+pixels in the fifteenth, at 240 in the sixteenth), PE core L/14 for a large one, exported here.
 
     python scripts/small.py sample --annotations didemo_train.json --videos DIR --folder CHECK
     TORCH_PYTHON -I scripts/small.py export --model pe-core-s16-224 --folder CHECK --out DIR   # PyTorch, open_clip
@@ -10,8 +10,8 @@ pixels in the fifteenth), PE core L/14 for a large one, exported here.
     python scripts/small.py install --folder DIR                   # into whenframe's cache, as MODELS names it
 
 `sample` decodes the ninth round's 16 frames of DiDeMo's tuning videos (the middle cached frame of the first 16
-videos with a description) at 224, 256 and 384 pixels, squashed as the tool squashes frames, with one description of
-each and five more sentences for the tokenizer alone (scripts/pe_core.py's).
+videos with a description) at 224, 240, 256 and 384 pixels, squashed as the tool squashes frames, with one description
+of each and five more sentences for the tokenizer alone (scripts/pe_core.py's).
 
 `export` runs where PyTorch and open_clip are installed (not whenframe's dependencies): open_clip's PE-Core-S-16-384
 or T-16-384 with timm's weights at a fixed revision, read into memory, the image tower set to the candidate's size as
@@ -61,8 +61,9 @@ CANDIDATES = {
     "pe-core-t16-384": ("PE-Core-T-16-384", 384),
     "pe-core-l14-224": ("PE-Core-L-14-336", 224),  # 256 patches of 14 pixels
     "pe-core-s16-256": ("PE-Core-S-16-384", 256),  # fifteenth round: 256 patches of 16 pixels
+    "pe-core-s16-240": ("PE-Core-S-16-384", 240),  # sixteenth round: 225 patches
 }
-SIZES = (224, 256, 384)
+SIZES = (224, 240, 256, 384)
 TEXT_LENGTH = 32
 MIN_COSINE = 0.999
 VISION, TEXT = "onnx/vision_model.onnx", "onnx/text_model.onnx"
