@@ -118,5 +118,65 @@
    "normalise": "raw"
   },
   "sound_weight": 1.5
+ },
+ "small": {
+  "spec": "small=pe-core-s16-240:results/temporal/temporal-pe-core-s16-240-small.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/temporal-pe-core-s16-240-small.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.2876852324987225,
+  "youcook2": 0.2681744749596123,
+  "unav": 0.41794871794871796,
+  "charades": 0.4774305555555556,
+  "mean": 0.36280974524065207,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
+ },
+ "small16-no-charades": {
+  "spec": "small16-no-charades=pe-core-s16-240:results/temporal/small16-no-charades.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-no-charades.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.2989269289729177,
+  "youcook2": 0.2762520193861066,
+  "unav": 0.40769230769230763,
+  "charades": 0.3810763888888889,
+  "mean": 0.3409869112350552,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 2.0
+ },
+ "small16-no-youcook2": {
+  "spec": "small16-no-youcook2=pe-core-s16-240:results/temporal/small16-no-youcook2.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-no-youcook2.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.29432805314256516,
+  "youcook2": 0.2455573505654281,
+  "unav": 0.41538461538461535,
+  "charades": 0.4704861111111111,
+  "mean": 0.3564390325509299,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
  }
 }
