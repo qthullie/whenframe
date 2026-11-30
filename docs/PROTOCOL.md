@@ -2194,6 +2194,98 @@ is neither exported for OpenVINO nor measured. Criterion 48 counts CLAP's
 and the transcription's costs as the earlier rounds measured them
 (`earlier_hearing` in `scripts/round14.py`).
 
+### Recorded before the test
+
+**Stage 2's numbers** (`scripts/round14.py texts` and `stage2`;
+`results/round14_stage2.json`, `results/round14_tuned.json`, each run's log
+in `results/temporal/`), recorded before the test.
+
+PE core L/14 embedded the frames of the four collections at v4's instants,
+the last of them (YouCook2's) on 30 November, and its text tower the
+collections' descriptions. v6 and its two left-out runs trained with v4's
+flags on its frames, without a teacher (width 256, two layers, four heads,
+the leash at 30, 6,000 steps), two at a time; their logged recipes are v4's
+but for the encoder. Each kept its best check, the mean of DiDeMo's tuning
+R@5 and Charades-STA's held-out R1:
+
+- v6: step 4,000 (48.8; v4's was 44.2);
+- without Charades-STA's videos: step 5,500 (41.5, DiDeMo's tuning R@5
+  alone, as only a run that trains on Charades-STA is checked on its
+  held-out videos; v4's was 36.2);
+- without YouCook2's videos: step 4,000 (48.6).
+
+v6 is exported as the package would ship it, alpha 1
+(`results/temporal/temporal-pe-core-l14-224-v6.npz`, 1,585,408 weights).
+Their speech and sound weights, chosen on the tuning sets:
+
+- v6: speech 0.005, what is said within 5 seconds of a frame; sound 2;
+- without Charades-STA's videos: speech 0.05 (`normalise` best), within 5
+  seconds of a frame; sound 1.5;
+- without YouCook2's videos: speech 0.005, within 5 seconds of a frame;
+  sound 2.
+
+**The large model** is v3 and v6 fused as the tenth round fused v3 and v4,
+SigLIP 2 B/16's text tower in 8 bits as the tool runs it. Its tuning mean
+is highest at the grid's largest weight, so **PE's weight is 2**; at every
+weight of the grid its speech weight is 0.005, what is said within 5
+seconds of a frame, and its sound weight 2. The grid stays the tenth
+round's, as written above. Its left-out runs, v3's and v6's runs without the
+same collection fused at weight 2, chose:
+
+- without Charades-STA's videos: speech 0.002, what is said within the
+  moment; sound 1;
+- without YouCook2's videos: speech 0.005, within 5 seconds of a frame;
+  sound 2.
+
+| on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
+|---|---|---|---|---|---|
+| PE core L/14 alone | 38.8 | 53.5 | 34.1 | 44.6 | 42.74 |
+| v6 | 40.8 | 56.8 | 34.2 | 44.1 | 43.99 |
+| v6 without Charades-STA's videos | 41.5 | 53.1 | 33.9 | 43.6 | 43.05 |
+| v6 without YouCook2's videos | 41.0 | 56.2 | 32.6 | 43.8 | 43.43 |
+| v3 and v6, PE's weight 0.5 | 38.9 | 54.0 | 34.2 | 44.6 | 42.95 |
+| v3 and v6, PE's weight 0.75 | 39.4 | 54.6 | 34.2 | 45.4 | 43.41 |
+| v3 and v6, PE's weight 1 | 40.0 | 55.8 | 34.7 | 45.1 | 43.92 |
+| v3 and v6, PE's weight 1.5 | 40.7 | 55.6 | 34.1 | 44.9 | 43.83 |
+| **the large model: v3 and v6, PE's weight 2** | **40.9** | **56.5** | **35.1** | **45.1** | **44.41** |
+| the large model without Charades-STA's videos | 41.3 | 50.3 | 33.9 | 45.6 | 42.79 |
+| the large model without YouCook2's videos | 41.1 | 56.7 | 33.4 | 44.4 | 43.90 |
+
+For scale, deciding nothing: on the tuning sets the current model's mean is
+41.34 (the eleventh round, its text towers then in full precision: DiDeMo
+37.4, Charades-STA 52.3, YouCook2 32.1, UnAV-100 43.6), 3.07 points under
+the large model's. Criterion 49 asks for 1 point more on the tests, the
+default 3.
+
+**How the criteria are read**, fixed before the test:
+
+- 48: indexing with the large model costs its two image towers' CPU minutes
+  per hour of DiDeMo's test videos as stage 1 measured them (25.74,
+  decoding included), plus the CPU time of v3 and v6 over the same videos'
+  frames, per hour, as the thirteenth round measured whenframe's model,
+  plus what it hears. The current model's is its two image towers' (10.11,
+  measured just after), plus v3 and v4 measured the same way, plus what it
+  hears. Part B kept EmbeddingGemma 2 for neither set, so both hear CLAP
+  (4.68, the fourth round's measure) and the transcription (8.15, the third
+  round's), counted the same in both. v3, v4 and v6 are timed by
+  `scripts/round14.py hear-choose` (`results/round14_partb.json`) once the
+  tests' frames are embedded, with the machine to itself, and the numbers
+  are added here before the test.
+- 49: the large model's mean of the four primary metrics, less the current
+  model's as the test measures it again, is at least 1 point, and the sign
+  test over the items of the four tests, paired as in the earlier rounds,
+  gives p < 0.05.
+- 50: on each of the four tests the large model's primary metric is at
+  most 1 point below the current model's.
+
+The large model is measured as stage 2 measured it on the tuning sets (its
+spec, speech and sound weights in `results/round14_tuned.json`), with CLAP
+and the transcript, as part B kept neither. The reference, the current
+model with its text towers in 8 bits, is measured again by the same code:
+its numbers must be the twelfth round's. Beside, deciding nothing: PE core
+L/14 alone, and each left-out run on the test it left out. The test runs
+once, after part B's cost is added here.
+
 ## Fifteenth round: the small model again, taught by the large one
 
 Written before any of its numbers was computed, and before the fourteenth
