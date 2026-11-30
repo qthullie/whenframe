@@ -2621,3 +2621,110 @@ the thirteenth round's list, so neither the fourteenth round's v6 (PE core
 L/14's frames) nor this round's runs could have been trained. Each is now
 trained with its encoder's own logit scale, as PE core B/16's is
 (`whenframe/encoder.py`, without a bias).
+
+### Recorded before the test
+
+**Stage 2's numbers** (`scripts/round16.py stage2`;
+`results/round16_stage2.json`, `results/round16_tuned.json`, each run's
+log in `results/temporal/`), recorded before the test.
+
+S/16 at 240 pixels embedded the frames of the four collections (807,217:
+MSR-VTT's 142,426, Charades-STA's 149,374, DiDeMo's 224,416 and YouCook2's
+291,001) and of DiDeMo's and Charades-STA's tests (28,456 and 39,414) at
+v4's instants: the same videos and the same instants as PE core L/14's
+files, each embedding finite and of unit norm. Their extraction, begun
+beside the fourteenth round's, slowed that round's by a third: it was
+stopped, and resumed from its parts once the fourteenth round's test was
+done. The teacher, the large model's v3 and v6 fused at PE's weight 2 over
+every training frame, was kept in memory (`/dev/shm`), as in the thirteenth
+round.
+
+The four runs trained with v4's flags on its frames (width 256, two layers,
+four heads, the leash at 30, 6,000 steps), their logged recipe checked. Each
+kept its best check, the mean of DiDeMo's tuning R@5 and Charades-STA's
+held-out R1:
+
+- without a teacher: step 6,000 (36.9);
+- taught, weight 1: step 4,000 (37.6);
+- taught, weight 3: step 5,000 (37.5);
+- taught, weight 10: step 5,500 (38.3).
+
+Their speech and sound weights, chosen on the tuning sets, are the same for
+the four: speech 0.005, what is said within 5 seconds of a frame; sound 1.5.
+
+**Kept: the run taught at weight 10**, the highest mean, 3.85 points above
+its encoder alone. It is exported as the package would ship it, alpha 1
+(`results/temporal/temporal-pe-core-s16-240-small.npz`, 1,321,728 weights),
+and measured again as exported, its weights in float16 as the package ships
+them: the same on the four tuning sets, to the last digit, and the same
+speech and sound weights chosen. That is the small model, its tuning mean
+36.28.
+
+Its two left-out runs were trained with its recipe, taught by the fusion of
+v3's and v6's own left-out runs at the same weight. Each kept its best
+check:
+
+- without Charades-STA's videos: step 4,500 (29.9, DiDeMo's tuning R@5
+  alone, as only a run that trains on Charades-STA is checked on its
+  held-out videos);
+- without YouCook2's videos: step 4,500 (38.2).
+
+Their speech and sound weights, chosen on the tuning sets:
+
+- without Charades-STA's videos: speech 0.005, within 5 seconds of a frame;
+  sound 2;
+- without YouCook2's videos: speech 0.005, within 5 seconds of a frame;
+  sound 1.5.
+
+| on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean |
+|---|---|---|---|---|---|
+| S/16 at 240 alone | 25.5 | 36.7 | 24.9 | 42.6 | 32.43 |
+| without a teacher | 28.4 | 45.3 | 26.3 | 42.1 | 35.53 |
+| taught, weight 1 | 29.1 | 46.0 | 27.3 | 41.8 | 36.06 |
+| taught, weight 3 | 28.3 | 46.8 | 27.5 | 40.8 | 35.83 |
+| taught, weight 10 | 28.8 | 47.7 | 26.8 | 41.8 | 36.28 |
+| **the small model, as exported** | **28.8** | **47.7** | **26.8** | **41.8** | **36.28** |
+| without Charades-STA's videos | 29.9 | 38.1 | 27.6 | 40.8 | 34.10 |
+| without YouCook2's videos | 29.4 | 47.0 | 24.6 | 41.5 | 35.64 |
+
+For scale, deciding nothing: on the tuning sets the current model's mean is
+41.34 (the eleventh round, its text towers then in full precision: DiDeMo
+37.4, Charades-STA 52.3, YouCook2 32.1, UnAV-100 43.6), and the small
+model's 36.28 is 87.8 % of it. The thirteenth round's small model's was
+34.78, 84.1 % of it, and on the tests its mean was 82.7 % of the current
+model's. Criterion 57 asks for 85 % of the current model's mean on the
+tests (37.15).
+
+**How criteria 56, 59 and 60 are read**, fixed before the test, as the
+thirteenth round read 43, 46 and 47:
+
+- 56: the files a new library with the small model downloads. These are its
+  encoder's five, as whenframe's cache holds them (CLIP's tokenizer, and
+  each tower's XML and its weights in 8 bits: 94.4 MB), and the two
+  whenframe's package adds for it (its query bank in float16, and its
+  weights with their speech and sound settings). Reported beside: the two
+  files the demo site downloads instead to embed a description in the
+  browser (the text tower in ONNX, in 8 bits, and CLIP's merges).
+- 59: indexing with the small model costs its encoder's CPU minutes per
+  hour of DiDeMo's test videos as stage 1 measured them (5.3640, decoding
+  included), plus the CPU time of the small model over the same videos'
+  frames, per hour, as the fifth round measured it. The current model's is
+  its two encoders', measured by stage 1 one after the other with the
+  candidates (12.5139), plus v3's and v4's over their frames, measured the
+  same way.
+- 60: the demo's library (67 videos and 165 photos) is indexed with the
+  small model as the package would ship it. Its query bank and weights are
+  read from the files the test writes, since `whenframe/data` holds neither
+  until the test decides. The library is then searched with the twelfth
+  round's three descriptions ("a geyser shooting steam into the sky", "a
+  pipe band marching down the street", "fireworks"), each search a process
+  of its own, and the highest peak counts. Reported beside: the current
+  model's peaks, on the demo's library as the site was built.
+
+That path was tried once before the test, to check only that it runs, on
+three of the demo's files copied to a scratch folder: they were indexed and
+searched, and nothing was measured.
+
+The reference, the current model with its text towers in 8 bits, is
+measured again by the same code: its numbers must be the twelfth round's.
+The test runs next, once.
