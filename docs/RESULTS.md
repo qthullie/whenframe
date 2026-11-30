@@ -712,6 +712,12 @@ model for the test, on all of them (`results/temporal/*.json`).
 | small-no-charades: adapter | 6000 x 128 | 1 | 2 | 30 | 2500 | 27.4 | 48.3 | 45.7 | 0.988 |
 | small-no-youcook2: adapter | 6000 x 128 | 1 | 2 | 30 | 5000 | 27.5 | 48.1 | 46.8 | 0.987 |
 | small-noteacher: adapter | 6000 x 128 | 1 | 2 | 30 | 5500 | 26.6 | 47.3 | 46.3 | 0.991 |
+| small16-d1: adapter | 6000 x 128 | 1 | 2 | 30 | 5500 | 29.2 | 48.8 | 49.3 | 0.990 |
+| small16-d10: adapter | 6000 x 128 | 1 | 2 | 30 | 6000 | 28.9 | 49.1 | 48.6 | 0.974 |
+| small16-d3: adapter | 6000 x 128 | 1 | 2 | 30 | 6000 | 28.6 | 48.9 | 49.4 | 0.987 |
+| small16-no-charades: adapter | 6000 x 128 | 1 | 2 | 30 | 4500 | 29.9 | 49.6 | 48.7 | 0.976 |
+| small16-no-youcook2: adapter | 6000 x 128 | 1 | 2 | 30 | 5500 | 29.5 | 49.8 | 49.6 | 0.976 |
+| small16-noteacher: adapter | 6000 x 128 | 1 | 2 | 30 | 6000 | 28.4 | 47.7 | 48.8 | 0.994 |
 | temporal-siglip2-base: adapter | 3000 x 128 | 1 | 2 | 100 | 1750 | 34.1 | 53.9 | 49.9 | 0.998 |
 | v2-infonce-s1: adapter | 3000 x 128 | 1 | 2 | 100 | 1500 | 33.4 | 52.7 | 48.9 | 0.999 |
 | v2-infonce-s2: adapter | 3000 x 128 | 1 | 2 | 100 | 1250 | 33.0 | 52.6 | 48.5 | 0.999 |
