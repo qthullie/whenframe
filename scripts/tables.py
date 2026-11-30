@@ -1159,6 +1159,68 @@ def round13_tables() -> dict[str, str]:
     return out
 
 
+LABEL14 = {"large": "the large model (SigLIP 2 B/16 and PE core L/14, v3 and v6 together)",
+           "current": "whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together)",
+           "pe-core-l14-224": "PE core L/14 alone"}  # fmt: skip
+RUNS14 = {"pe-core-l14-224": "PE core L/14 alone", "v6": "v6: v4's recipe on PE core L/14's frames",
+          "v6-no-charades": "*v6 without Charades-STA's videos (beside)*",
+          "v6-no-youcook2": "*v6 without YouCook2's videos (beside)*"}  # fmt: skip
+
+
+def round14_tables() -> dict[str, str]:
+    """The fourteenth round: a large model, PE core L/14 in place of PE core B/16 and v6 on its frames fused with v3,
+    on the tuning sets (stage 2) and once on the tests, against whenframe's model and PE core L/14 alone."""
+    out, cols = {}, ("didemo", "charades", "youcook2", "unav")
+    head = ["DiDeMo R@5", "Charades-STA R1", "YouCook2 R@5", "UnAV-100 P@10", "mean"]
+    ft, fs = RESULTS / "round14_tuned.json", RESULTS / "round14_stage2.json"
+    if ft.exists() and fs.exists():
+        t, s2 = json.loads(ft.read_text()), json.loads(fs.read_text())
+        kept = {s2["large"]: ": the large model (kept)"}
+        fused = {f"large-{w}": f"v3 and v6, PE's weight {w}{kept.get(f'large-{w}', '')}" for w in s2["fusion"]}
+        names = RUNS14 | fused | {f"large-no-{c}": f"*the large model without {BENCH[c]}'s videos (beside)*"
+                                  for c in ("charades", "youcook2")}  # fmt: skip
+        rows = [[name, *(pct(t[k][c]) for c in cols), f"{100 * t[k]['mean']:.2f}"] for k, name in names.items()
+                if k in t]  # fmt: skip
+        out["round14-tuning"] = table(["tuning sets", *head], rows)
+    f = RESULTS / "round14_test.json"
+    if not f.exists():
+        return out
+    r = json.loads(f.read_text())
+    cost = r["cost"]
+    minutes = {"current": cost["current"], "large": cost["large"]}
+    names = sorted((n for n in LABEL14 if n in r), key=lambda n: -r[n]["mean"])
+    out["round14-test"] = table(
+        ["test sets, ranked by the mean", *head, "indexing with what it hears, CPU min per hour"],
+        [[LABEL14[n], *(pct(r[n][c]["value"]) for c in cols), f"**{100 * r[n]['mean']:.2f}**",
+          f"{minutes[n]:.2f}" if n in minutes else ""] for n in names],
+    )  # fmt: skip
+    pair = r["pairs"]["large vs current"]
+    out["round14-pairs"] = table(
+        ["the first finds more than the second?", "items better", "items worse", "sign test p"],
+        [[f"{LABEL14['large']} / {LABEL14['current']}", str(pair["wins"]), str(pair["losses"]), f"{pair['p']:.2g}"]],
+    )  # fmt: skip
+    out["round14-left-out"] = table(
+        ["the test of a collection left out of training", "the large model", "trained without it", "change"],
+        [[f"{BENCH[x['test']]}, {('R1 at IoU >= 0.5' if x['test'] == 'charades' else 'R@5, speech + spans')}",
+          pct(x["large"]), pct(x["value"]), f"{100 * (x['value'] - x['large']):+.1f}"]
+         for x in r["left_out"].values()],
+    )  # fmt: skip
+    big, now, met = r["large"], r["current"], r["criteria"]
+    rows = [
+        ["48. indexing with the large model costs at most three times what whenframe's model costs, with what each "
+         "hears", f"{cost['ratio']:.2f} times ({cost['large']:.2f} against {cost['current']:.2f} CPU min per hour)",
+         met["48"]],
+        ["49. its mean is at least 1 point higher than whenframe's model's, with a sign test p < 0.05",
+         f"{100 * (big['mean'] - now['mean']):+.2f} points ({100 * big['mean']:.2f} against "
+         f"{100 * now['mean']:.2f}), p = {pair['p']:.2g}", met["49"]],
+        ["50. it loses at most 1 point on each of the four tests",
+         "; ".join(f"{BENCH[c]} {100 * (big[c]['value'] - now[c]['value']):+.1f}" for c in cols), met["50"]],
+    ]  # fmt: skip
+    out["round14-criteria"] = table(["criterion (fixed before its test run)", "measured on test", "met"],
+                                    [[n, m, "yes" if ok else "no"] for n, m, ok in rows])  # fmt: skip
+    return out
+
+
 def readme_compare() -> dict[str, str]:
     """The README's comparison: whenframe's model as it ships (v3 and v4 together, their text towers in 8 bits: the
     twelfth round's test, measured again by the thirteenth round's), on a CPU, beside what others do on the same test
@@ -1265,6 +1327,7 @@ def main() -> int:
     tables.update(round11_tables())
     tables.update(round12_tables())
     tables.update(round13_tables())
+    tables.update(round14_tables())
     tables.update(published_tables())
     tables.update(readme_compare())
     f2 = RESULTS / "didemo_test_round2.json"
