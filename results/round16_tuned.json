@@ -38,5 +38,85 @@
    "normalise": "raw"
   },
   "sound_weight": 1.5
+ },
+ "small16-noteacher": {
+  "spec": "small16-noteacher=pe-core-s16-240:results/temporal/small16-noteacher.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-noteacher.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.28410832907511496,
+  "youcook2": 0.2633279483037157,
+  "unav": 0.4205128205128206,
+  "charades": 0.453125,
+  "mean": 0.3552685244729128,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
+ },
+ "small16-d1": {
+  "spec": "small16-d1=pe-core-s16-240:results/temporal/small16-d1.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-d1.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.2912621359223301,
+  "youcook2": 0.2730210016155089,
+  "unav": 0.4179487179487181,
+  "charades": 0.4600694444444444,
+  "mean": 0.36057532498275036,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
+ },
+ "small16-d3": {
+  "spec": "small16-d3=pe-core-s16-240:results/temporal/small16-d3.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-d3.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.28308635666836995,
+  "youcook2": 0.27463651050080773,
+  "unav": 0.40769230769230763,
+  "charades": 0.4678819444444444,
+  "mean": 0.3583242798264824,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
+ },
+ "small16-d10": {
+  "spec": "small16-d10=pe-core-s16-240:results/temporal/small16-d10.npz@1",
+  "model": "pe-core-s16-240",
+  "weights": "results/temporal/small16-d10.npz",
+  "alpha": 1.0,
+  "per": {},
+  "guide": 0.0,
+  "fuse": null,
+  "didemo": 0.2876852324987225,
+  "youcook2": 0.2681744749596123,
+  "unav": 0.41794871794871796,
+  "charades": 0.4774305555555556,
+  "mean": 0.36280974524065207,
+  "speech": {
+   "weight": 0.005,
+   "pad": 5.0,
+   "normalise": "raw"
+  },
+  "sound_weight": 1.5
  }
 }
