@@ -5,7 +5,7 @@ import types
 import pytest
 
 from whenframe import cli, temporal
-from whenframe.encoder import DEFAULT_LIBRARY, LARGE_LIBRARY
+from whenframe.encoder import DEFAULT_LIBRARY, LARGE_LIBRARY, SMALL_LIBRARY
 
 
 def options(folder, model=None, no_temporal=False):
@@ -15,7 +15,8 @@ def options(folder, model=None, no_temporal=False):
 
 
 def test_a_new_library_is_built_with_the_model_asked_for(tmp_path):
-    for model, built in ((None, DEFAULT_LIBRARY), ("standard", DEFAULT_LIBRARY), ("large", LARGE_LIBRARY)):
+    asked = ((None, DEFAULT_LIBRARY), ("standard", DEFAULT_LIBRARY), ("large", LARGE_LIBRARY), ("small", SMALL_LIBRARY))
+    for model, built in asked:
         settings = cli.open_library(options(tmp_path / str(model), model)).settings
         assert settings.model == built
         assert settings.temporal == temporal.for_library(built) != ""  # through whenframe's models
@@ -44,7 +45,8 @@ def test_serve_builds_a_new_library_as_index_does(tmp_path, monkeypatch):
 
     served = []
     monkeypatch.setattr(server, "serve", lambda lib, *args, **kwargs: served.append(lib.settings))
-    for folder, asked, built in (("standard", [], DEFAULT_LIBRARY), ("large", ["--model", "large"], LARGE_LIBRARY)):
+    for folder, asked, built in (("standard", [], DEFAULT_LIBRARY), ("large", ["--model", "large"], LARGE_LIBRARY),
+                                 ("small", ["--model", "small"], SMALL_LIBRARY)):  # fmt: skip
         assert cli.main(["--library", str(tmp_path / folder), "serve", *asked]) == 0
         assert (served[-1].model, served[-1].temporal) == (built, temporal.for_library(built))
     assert served[0].temporal != ""  # the container's `serve --watch /videos` builds its library through them

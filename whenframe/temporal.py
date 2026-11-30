@@ -25,12 +25,14 @@ from importlib import resources
 import numpy as np
 
 WINDOW, STRIDE = 32, 16  # frames read together, and how far the next window starts
-# the image encoders a temporal model was trained for: v3 (seventh round), v4 (ninth round) and v6 (fourteenth)
+# the image encoders a temporal model was trained for: v3 (seventh round), v4 (ninth round), v6 (fourteenth) and the
+# small model's (sixteenth)
 MODELS = {"siglip2-base": "temporal-siglip2-base", "pe-core-b16": "temporal-pe-core-b16",
-          "pe-core-l14-224": "temporal-pe-core-l14-224"}  # fmt: skip
+          "pe-core-l14-224": "temporal-pe-core-l14-224", "pe-core-s16-240": "temporal-pe-core-s16-240"}  # fmt: skip
 # the libraries whose frames were measured through them: v3 alone, v4 alone, v3 and v4 together (eleventh round),
-# and v3 and v6 together (the large model, fourteenth round)
-MEASURED = ("siglip2-base", "pe-core-b16", "siglip2-base+pe-core-b16", "siglip2-base+pe-core-l14-224")
+# v3 and v6 together (the large model, fourteenth round), and the small model's alone (sixteenth round)
+MEASURED = ("siglip2-base", "pe-core-b16", "siglip2-base+pe-core-b16", "siglip2-base+pe-core-l14-224",
+            "pe-core-s16-240")  # fmt: skip
 PERIODS = (2.0, 4.0, 8.0, 16.0, 32.0, 64.0)  # seconds: the times' sines and cosines at these periods
 
 

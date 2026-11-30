@@ -55,6 +55,11 @@ from `results/didemo_test.json`; CI fails if they differ from that file.
   for 2.5 times the image towers' indexing time. Its gain is smallest on
   UnAV-100 (0.6 points), whose videos none of whenframe's models trained on;
   there PE core L/14 alone finds 1.6 points more (fourteenth round).
+- A smaller one finds less, for much less: PE core S/16 alone at 240 pixels,
+  through a model taught by the large one (`--model small`), finds 86.8 % of
+  the current model's mean for 43 % of its indexing time and a fifth of its
+  memory; its loss is largest on DiDeMo (8.2 points) and Charades-STA (6.9),
+  and smallest on UnAV-100 (1.6) (sixteenth round).
 - whenframe's model takes both encoders' indexing time (1.7 times SigLIP 2
   B/16's alone) and, for a search, both text towers' memory. Taught by both,
   a model on SigLIP 2 B/16's frames alone gained 0.55 points on the tuning
@@ -1702,3 +1707,110 @@ TFVTG 50.0) and under a 7-billion-weight vision-language model (56.8).
 The tuning mean was highest at the grid's largest weight for PE, 2. Stage 1
 (the encoders alone, their files and indexing costs) and part B's numbers
 are recorded in [PROTOCOL.md](PROTOCOL.md).
+
+## Sixteenth round: the small model, taught by the large one
+
+The sixteenth round of the protocol ([PROTOCOL.md](PROTOCOL.md)) asked the
+thirteenth round's question again: does a model of at most 150 MB, small
+enough for a phone or its browser, find at least 85 % of what whenframe's
+model finds (`scripts/round16.py`, `results/round16_test.json`)? Two things
+changed. PE core S/16 reads its frames at 240 pixels instead of 224 (225
+patches instead of 196), which found 1.41 points more on the tuning sets
+for 0.7 % more indexing time (stage 1; the fifteenth round's 256 pixels
+found more still, but indexed 0.03 % over half the current model's cost and
+was left there). And whenframe's model on its frames was taught by the
+fourteenth round's large model, v3 and v6 together, instead of the current
+model (stage 2).
+
+The small model met the five criteria: its mean on the four tests is 37.93,
+86.8 % of whenframe's model's 43.70, where 85 % was asked; its files weigh
+101 MB instead of 1.43 GB; indexing costs 43 % of what whenframe's model
+costs; a search of the demo's library holds 0.29 GB instead of 1.34 GB; and
+on DiDeMo's test it puts the right video among its first five for 40.1 %
+of the descriptions, against 25.4 % for the best published system. It
+ships as `whenframe index --model small`. A new library keeps the current
+model unless `--model small` is asked.
+
+<!-- table round16-criteria -->
+| criterion (fixed before its test run) | measured on test | met |
+|---|---|---|
+| 56. the small model's files to download weigh at most 150 MB | 101.3 MB (its encoder's 94.4, whenframe's 6.8) | yes |
+| 57. its mean is at least 85 % of whenframe's model's: at least 37.15 | 37.93, 86.8 % of 43.70 | yes |
+| 58. on DiDeMo's test, it puts the right video among its first five more often than EventFormer (25.4 %) | 40.1 % | yes |
+| 59. indexing with it costs at most half of what whenframe's model costs | 43 % (5.41 against 12.60 CPU min per hour, decoding included) | yes |
+| 60. a search of the demo's library holds at most 0.5 GB of memory | 0.29 GB (whenframe's model 1.34 GB) | yes |
+| *beside: its text tower in a browser (onnxruntime-web, one thread), a description at a time* | median 128 ms over 221, 1.5 s to load 64.9 MB |  |
+<!-- /table -->
+
+### On the test sets
+
+<!-- table round16-test -->
+| test sets, ranked by the mean | DiDeMo R@5 | Charades-STA R1 | YouCook2 R@5 | UnAV-100 P@10 | mean | indexing, CPU min per hour | a search's peak memory |
+|---|---|---|---|---|---|---|---|
+| whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together) | 32.0 | 55.4 | 33.0 | 54.4 | **43.70** | 12.60 | 1.34 GB |
+| the small model (PE core S/16 at 240 + whenframe's model taught by the large one) | 23.8 | 48.5 | 26.6 | 52.9 | **37.93** | 5.41 | 0.29 GB |
+| PE core S/16 at 240 alone | 20.1 | 41.1 | 23.0 | 52.9 | **34.27** | 5.36 |  |
+| *the thirteenth round's small model (S/16 at 224), as tested then (beside)* | 21.2 | 48.1 | 23.5 | 51.7 | 36.14 |  |  |
+<!-- /table -->
+
+<!-- table round16-pairs -->
+| the first finds more than the second? | items better | items worse | sign test p |
+|---|---|---|---|
+| the small model (PE core S/16 at 240 + whenframe's model taught by the large one) / whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together) | 542 | 1209 | 1.9e-58 |
+| the small model (PE core S/16 at 240 + whenframe's model taught by the large one) / PE core S/16 at 240 alone | 855 | 391 | 3.2e-40 |
+<!-- /table -->
+
+The small model finds 1.79 points more than the thirteenth round's on the
+mean of the four tests, more on each of them: 2.5 points on DiDeMo, 0.4 on
+Charades-STA, 3.1 on YouCook2 and 1.1 on UnAV-100. On DiDeMo's test, the
+right video is among its first five for 40.1 % of the descriptions (38.9 %
+for the thirteenth round's, 50.9 % for whenframe's model). It finds less than
+whenframe's model on 1,209 test items and more on 542, and more than its
+encoder alone on 855 and less on 391: whenframe's model on its frames adds
+3.67 points to the mean. The reference, whenframe's model measured again by
+the same code, gave the twelfth round's numbers exactly.
+
+Indexing an hour of video takes PE core S/16 at 240 pixels 5.36 CPU
+minutes, decoding included, and the small model 0.04 more, against 12.60
+for whenframe's model's two encoders, v3 and v4. Its files weigh 101.3 MB:
+the encoder's tokenizer and its two towers with their weights in 8 bits
+(94.4 MB, from whenframe's release models-4, built again by GitHub Actions
+to the bytes measured), its query bank and its weights (6.8 MB, in the
+package). In a browser, its text tower in ONNX (64.9 MB with its merges)
+embeds a description in 128 ms (the median of 221, onnxruntime-web on one
+thread), after 1.5 seconds to load.
+
+### A library never seen
+
+<!-- table round16-left-out -->
+| the test of a collection left out of training | the small model | trained without it | change |
+|---|---|---|---|
+| Charades-STA, R1 at IoU >= 0.5 | 48.5 | 41.3 | -7.2 |
+| YouCook2, R@5, speech + spans | 26.6 | 23.4 | -3.2 |
+<!-- /table -->
+
+Trained without Charades-STA's videos, the small model places the moment
+first in 41.3 % of Charades-STA's test descriptions (R1 at IoU >= 0.5),
+against 40.5 % for the thirteenth round's and 43.7 % for VTG-GPT, a system
+never trained on it.
+
+### Stage 2, on the tuning sets
+
+<!-- table round16-tuning -->
+| tuning sets | DiDeMo R@5 | Charades-STA R1 | YouCook2 R@5 | UnAV-100 P@10 | mean |
+|---|---|---|---|---|---|
+| PE core S/16 at 240 alone | 25.5 | 36.7 | 24.9 | 42.6 | 32.43 |
+| without a teacher | 28.4 | 45.3 | 26.3 | 42.1 | 35.53 |
+| taught by the large model, weight 1 | 29.1 | 46.0 | 27.3 | 41.8 | 36.06 |
+| taught by the large model, weight 3 | 28.3 | 46.8 | 27.5 | 40.8 | 35.83 |
+| taught by the large model, weight 10 | 28.8 | 47.7 | 26.8 | 41.8 | 36.28 |
+| the small model, as exported (kept) | 28.8 | 47.7 | 26.8 | 41.8 | 36.28 |
+| *without Charades-STA's videos (beside)* | 29.9 | 38.1 | 27.6 | 40.8 | 34.10 |
+| *without YouCook2's videos (beside)* | 29.4 | 47.0 | 24.6 | 41.5 | 35.64 |
+<!-- /table -->
+
+The teacher's losses at weight 10, the largest asked, gave the highest
+tuning mean, 0.75 points above the run without a teacher; exported as the
+package ships it, in float16, it found the same on the four tuning sets, to
+the last digit. Stage 1, the two encoders alone with their files, indexing
+costs and text times, is recorded in [PROTOCOL.md](PROTOCOL.md).

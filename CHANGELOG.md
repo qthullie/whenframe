@@ -12,6 +12,21 @@
   keeps its embeddings (`whenframe stats` shows `'temporal': ''`): index the
   videos again into a new folder (or a new `/data` volume) to search them
   through whenframe's models.
+- `whenframe index --model small`: the small model, tested once in the
+  sixteenth round (`scripts/round16.py`). Meta's PE core S/16 alone reads
+  each frame at 240 pixels, both its towers' weights in 8 bits, its frames
+  through whenframe's model trained on them and taught by the large model.
+  On the four test sets its mean is 37.93, 86.8 % of the current model's
+  43.70 (85 % was asked); on DiDeMo's test it puts the right video among its
+  first five for 40.1 % of the descriptions. Indexing costs 5.41 CPU minutes
+  per hour of video against 12.60 (43 %), a search of the demo's library
+  holds 0.29 GB against 1.34 GB, and its files weigh 101 MB: PE core S/16's
+  towers from whenframe's release models-4 (94 MB), built again by GitHub
+  Actions to the bytes measured (`scripts/small.py release --model
+  pe-core-s16-240`, checked against `models/pe-core-s16-240`), with the
+  text tower for a browser, and its query bank and weights in the package.
+  New libraries keep the current model unless asked. The README's
+  comparison has its column.
 - `whenframe index --model large`: the large model, tested once in the
   fourteenth round (`scripts/round14.py`). Meta's PE core L/14 reads each
   frame in place of PE core B/16, its frames through whenframe's model v6

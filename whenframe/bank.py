@@ -29,6 +29,7 @@ BANKS = {
     "siglip2-so400m": "bank-siglip2-so400m.npy",
     "pe-core-b16": "bank-pe-core-b16.npy",
     "pe-core-l14-224": "bank-pe-core-l14-224.npy",
+    "pe-core-s16-240": "bank-pe-core-s16-240.npy",
 }
 
 

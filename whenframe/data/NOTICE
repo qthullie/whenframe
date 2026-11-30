@@ -1,16 +1,19 @@
 bank-siglip2-base.npy, bank-siglip2-b32.npy, bank-siglip2-so400m.npy,
-bank-pe-core-b16.npy, bank-pe-core-l14-224.npy
+bank-pe-core-b16.npy, bank-pe-core-l14-224.npy, bank-pe-core-s16-240.npy
 
 SigLIP 2 base (google/siglip2-base-patch16-224), B/32
 (google/siglip2-base-patch32-256), So400m (google/siglip2-so400m-patch14-224,
 through Immich's ONNX export), Perception Encoder's PE core B/16 (Meta,
-Apache 2.0, through onnx-community's ONNX export) and PE core L/14 (Meta,
+Apache 2.0, through onnx-community's ONNX export), PE core L/14 (Meta,
 Apache 2.0, exported from timm/PE-Core-L-14-336 by scripts/small.py, as
-whenframe's release models-3 publishes it) text embeddings, rounded to
-float16, of the same 4,096 descriptions from the training split of DiDeMo;
-SigLIP 2 base's, PE core B/16's and PE core L/14's by their text towers with
+whenframe's release models-3 publishes it) and PE core S/16 (Meta, Apache
+2.0, exported from timm/PE-Core-S-16-384 by scripts/small.py, as whenframe's
+release models-4 publishes it) text embeddings, rounded to float16, of the
+same 4,096 descriptions from the training split of DiDeMo; SigLIP 2 base's,
+PE core B/16's, PE core L/14's and PE core S/16's by their text towers with
 their weights in 8 bits, as whenframe searches with them (the first two since
-the twelfth round, L/14's since the fourteenth):
+the twelfth round, L/14's since the fourteenth, S/16's since the
+sixteenth):
 
     Lisa Anne Hendricks, Oliver Wang, Eli Shechtman, Josef Sivic, Trevor Darrell
     and Bryan Russell. Localizing Moments in Video with Natural Language.
@@ -23,7 +26,7 @@ them from the annotations. The file holds embeddings only: no description
 text and no video.
 
 temporal-siglip2-base.npz, temporal-pe-core-b16.npz,
-temporal-pe-core-l14-224.npz
+temporal-pe-core-l14-224.npz, temporal-pe-core-s16-240.npz
 
 whenframe's temporal models (whenframe/temporal.py), applied by default to the
 frames of a new library (`whenframe index --no-temporal` leaves them out). temporal-siglip2-base.npz is model v3 of
@@ -32,7 +35,10 @@ temporal-pe-core-b16.npz is model v4 of its ninth round, the same recipe on
 PE core B/16's frames, which a library searches with v3's;
 temporal-pe-core-l14-224.npz is model v6 of its fourteenth round, the same
 recipe on PE core L/14's frames, which a library built with
-`whenframe index --model large` searches with v3's. Each is one
+`whenframe index --model large` searches with v3's;
+temporal-pe-core-s16-240.npz is the small model of its sixteenth round, the
+same recipe on PE core S/16's frames, taught by v3 and v6 together, which a
+library built with `whenframe index --model small` searches alone. Each is one
 run of scripts/temporal.py on the frames and descriptions of
 
 - DiDeMo's training videos: Flickr videos from YFCC100M, each under its own
@@ -49,6 +55,6 @@ run of scripts/temporal.py on the frames and descriptions of
 
 These videos were published for research. The weights are provided for
 research and non-commercial use only; the rest of whenframe stays under the
-MIT licence. The files hold weights only (v3's, also the speech settings and
-sound weight chosen with it on the tuning sets, docs/PROTOCOL.md): no frame,
-description or video.
+MIT licence. The files hold weights only (v3's and the small model's, also
+the speech settings and sound weight chosen with each on the tuning sets,
+docs/PROTOCOL.md): no frame, description or video.

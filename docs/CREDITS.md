@@ -31,6 +31,14 @@
   tower's weights compressed to 8 bits, with Meta's licence and a NOTICE of
   what was changed
   ([models/pe-core-l14-224](https://github.com/qthullie/whenframe/tree/main/models/pe-core-l14-224)).
+- Perception Encoder's PE core S/16 (`--model small`, and the demo site's
+  search in the browser): same paper and the same licence. whenframe
+  downloads timm's tokenizer and both towers as whenframe's release models-4
+  publishes them, exported from timm's weights (PE-Core-S-16-384) with the
+  image tower read at 240 pixels and both towers' weights compressed to 8
+  bits, with the text tower again in ONNX for a browser, Meta's licence and
+  a NOTICE of what was changed
+  ([models/pe-core-s16-240](https://github.com/qthullie/whenframe/tree/main/models/pe-core-s16-240)).
 - CLAP (`--sounds`): Wu et al., *Large-scale Contrastive Language-Audio
   Pretraining*, ICASSP 2023; LAION's larger_clap_general weights (Apache 2.0),
   in Xenova's ONNX conversion.
@@ -40,7 +48,8 @@
 - The query banks hold embeddings of DiDeMo training descriptions (BSD 2-Clause);
   see [whenframe/data/NOTICE](https://github.com/qthullie/whenframe/blob/main/whenframe/data/NOTICE).
 - whenframe's own models (v3 on SigLIP 2 B/16's frames, v4 on PE core B/16's,
-  v6 on PE core L/14's for `--model large`) were trained on DiDeMo's training videos (Flickr,
+  v6 on PE core L/14's for `--model large`, and the small model's on PE core
+  S/16's for `--model small`, taught by v3 and v6) were trained on DiDeMo's training videos (Flickr,
   Creative Commons licences, some non-commercial) with TEMPO-HL's sentences
   (Hendricks et al., EMNLP 2018, BSD 2-Clause), MSR-VTT's training clips (Xu
   et al., CVPR 2016; YouTube), Charades-STA's training videos (Charades,

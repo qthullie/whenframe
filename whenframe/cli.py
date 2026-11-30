@@ -203,10 +203,13 @@ def main(argv: list[str] | None = None) -> int:
     def indexing_options(p: argparse.ArgumentParser) -> None:
         p.add_argument("--model", choices=list(LIBRARIES), default=None,
                        help="the model a new library is indexed and searched with: standard (SigLIP 2 B/16 and PE "
-                            "core B/16, through whenframe's v3 and v4; the default) or large (SigLIP 2 B/16 and PE "
+                            "core B/16, through whenframe's v3 and v4; the default), large (SigLIP 2 B/16 and PE "
                             "core L/14, through v3 and v6: 46.04 against 43.70 on the mean of the four tests, for "
                             "about 2.5 times the indexing time, 1.7 with --speech and --sounds, and 0.9 GB more to "
-                            "download; docs/RESULTS.md, fourteenth round); fixed for a library")  # fmt: skip
+                            "download; docs/RESULTS.md, fourteenth round) or small (PE core S/16 read at 240 pixels, "
+                            "through whenframe's model taught by the large one: 37.93 against 43.70, for 43 %% of the "
+                            "indexing time, 94 MB to download in place of 1.4 GB, and a search in a quarter of the "
+                            "memory; sixteenth round); fixed for a library")  # fmt: skip
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
         p.add_argument("--backend", choices=BACKENDS, default=None,

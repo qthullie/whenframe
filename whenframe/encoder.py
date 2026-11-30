@@ -83,6 +83,7 @@ class ModelSpec:
 RELEASE = "https://github.com/qthullie/whenframe/releases/download/models-1"  # files no model hub serves
 RELEASE2 = "https://github.com/qthullie/whenframe/releases/download/models-2"  # the text towers in 8 bits
 RELEASE3 = "https://github.com/qthullie/whenframe/releases/download/models-3"  # PE core L/14's towers (large model)
+RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # PE core S/16's towers (small model)
 SIGLIP2_BASE = (
     "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
     "ba1f3b0843f24bc5417d38e19c37b287d719b2f4"
@@ -146,10 +147,9 @@ MODELS = {
     ),
     # the thirteenth round's candidates for a small model (docs/PROTOCOL.md, scripts/small.py): PE core S/16 and
     # T/16 (Apache License 2.0), exported here from timm's weights with their image tower at 224 or 384 pixels, both
-    # towers' weights in 8 bits; measured from files in whenframe's cache, which no release serves yet. Each one's
+    # towers' weights in 8 bits; measured from files in whenframe's cache, which no release serves. Each one's
     # query bank (beta, strength) and spans' strength as chosen on the tuning sets (results/round13_bank.json); the
-    # fifteenth round's S/16 at 256 pixels and the sixteenth's at 240 with those their stage 1 chose
-    # (results/round15_bank.json, results/round16_bank.json)
+    # fifteenth round's S/16 at 256 pixels with those its stage 1 chose (results/round15_bank.json)
     **{
         f"pe-core-{size_name}-{pixels}": ModelSpec(
             f"whenframe/pe-core-{size_name}-{pixels}", pixels, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
@@ -160,9 +160,33 @@ MODELS = {
         for (size_name, pixels), (beta, lam, spans) in {
             ("s16", 224): (50.0, 1.0, 0.5), ("s16", 384): (20.0, 0.5, 0.25),
             ("t16", 224): (50.0, 1.0, 0.25), ("t16", 384): (50.0, 0.5, 0.25),
-            ("s16", 256): (50.0, 0.5, 0.25), ("s16", 240): (20.0, 0.5, 0.5),
+            ("s16", 256): (50.0, 0.5, 0.25),
         }.items()
     },
+    # the small model's (sixteenth round, docs/PROTOCOL.md): PE core S/16 (Apache License 2.0), exported from timm's
+    # weights with its image tower at 240 pixels, both towers' weights in 8 bits (scripts/small.py), which no model
+    # hub serves: whenframe's release models-4 does, built there again (.github/workflows/models.yml), with its text
+    # tower for a browser (the demo site's). Its query bank and spans' strength as its stage 1 chose them on the
+    # tuning sets (results/round16_bank.json)
+    "pe-core-s16-240": ModelSpec(
+        "whenframe/pe-core-s16-240", 240, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
+        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
+        text_length=32, pad_token=None, clean="none", text_openvino=True,
+        bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
+        sources=(
+            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
+             "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
+             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
+            ("onnx/text_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
+             "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97"),
+            ("onnx/text_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
+             "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a"),
+            ("onnx/vision_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-vision-int8.xml",
+             "41bb977bae52f333c79a17ad4d1a1e393b1bda99a774e3febebc379b57c09d95"),
+            ("onnx/vision_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-vision-int8.bin",
+             "e10f8bccb48dcf8d11e7593402c05544485a9fef202832d1ba0b491f84187c5b"),
+        ),
+    ),
     # the large model's (fourteenth round, docs/PROTOCOL.md): PE core L/14 (Apache License 2.0), exported from timm's
     # weights with its image tower at 224 pixels in float, one frame at a time as PE core B/16's, and its text tower's
     # weights in 8 bits (scripts/small.py), which no model hub serves: whenframe's release models-3 does, built there
@@ -195,7 +219,9 @@ DEFAULT_MODEL = "siglip2-base"  # the encoder of a text alone (the demo's server
 DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
 # the large model (fourteenth round): SigLIP 2 B/16 and PE core L/14, searched through v3 and v6 together
 LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
-LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY}  # `whenframe index --model`
+# the small model (sixteenth round): PE core S/16 at 240 pixels alone, searched through the model taught by the large
+SMALL_LIBRARY = "pe-core-s16-240"
+LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY}  # `whenframe index --model`
 # weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
 FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
 

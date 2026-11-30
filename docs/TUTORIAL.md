@@ -26,7 +26,8 @@ way.
 
 The first run downloads the models (about 1.4 GB: SigLIP 2 B/16 and PE core
 B/16, their text towers in 8 bits; 2.3 GB with `--model large`, PE core L/14
-in place of PE core B/16) into `~/.cache/whenframe` (or
+in place of PE core B/16; 94 MB with `--model small`, PE core S/16 alone) into
+`~/.cache/whenframe` (or
 `$WHENFRAME_CACHE`), each file checked against its SHA-256, and the first
 description written in French downloads the translator (430 MB), checked the
 same way; `--speech` downloads Whisper (145 MB for base, 480 MB for small).
@@ -89,10 +90,29 @@ L/14's towers from whenframe's release models-3 (1.63 GB, where PE core B/16's
 weigh 0.74 GB); a search holds its text tower in place of PE core B/16's,
 about the same size (358 MB, its weights in 8 bits).
 
+### The small model
+
+```bash
+whenframe index ~/Videos --model small   # the first time a library is indexed
+```
+
+`--model small` reads each frame with Meta's PE core S/16 alone, at 240
+pixels, both its towers' weights in 8 bits, and its frames go through
+whenframe's model trained on them and taught by the large model. On the four
+test sets it found 37.93 on the mean of their primary metrics, 86.8 % of the
+standard model's 43.70: on DiDeMo's test, the right video among the first five
+for 40.1 % of the descriptions (50.9 % for the standard model, 25.4 % for the
+best published system, on a GPU), the right moment for 23.8 % (32.0 %)
+([RESULTS.md](RESULTS.md), "Sixteenth round"). Indexing takes 43 % of the
+standard model's time, its files weigh 94 MB instead of 1.4 GB (from
+whenframe's release models-4), and a search of the demo's 232 videos and photos
+held 0.29 GB of memory instead of 1.34 GB. `--speech` and `--sounds` work with
+it as with the others, with the weights chosen for it.
+
 A library keeps the model it was built with: `--model` chooses it the first
 time a library is indexed, later runs of `whenframe index` or `watch` on it
-need not repeat it, and asking it for the other model stops with a message.
-Index into a new folder (`--library DIR`) to try the other one.
+need not repeat it, and asking it for another model stops with a message.
+Index into a new folder (`--library DIR`) to try another one.
 
 The index lives in `~/.local/share/whenframe/library` (or `$WHENFRAME_LIBRARY`,
 or `--library DIR`). It takes about 11 MB per hour of video.
@@ -115,7 +135,8 @@ whenframe compact    # reclaim space after videos were re-indexed or removed
 Each video's frames go through whenframe's own models before they are stored:
 two transformer layers that add to each frame's embedding what the frames
 around it show, v3 for SigLIP 2 B/16's frames and v4, the same recipe, for PE
-core B/16's (v6 for PE core L/14's, with `--model large`); all trained on the
+core B/16's (v6 for PE core L/14's, with `--model large`, and the small
+model's for PE core S/16's, with `--model small`); all trained on the
 moments described in the training videos of
 DiDeMo (with TEMPO-HL's sentences), MSR-VTT, Charades-STA and YouCook2. With
 SigLIP 2 B/16 alone, v3 put the right moment among the first five of DiDeMo's
@@ -204,9 +225,9 @@ whenframe watch ~/Videos --once          # one pass, for cron or a systemd timer
 whenframe serve --watch ~/Videos         # the search page, with the same passes in the background
 ```
 
-`watch` and `serve` take the indexing options of `index` (`--model large`,
-`--speech`, `--sounds`...): the first of them to open a library builds it with
-them.
+`watch` and `serve` take the indexing options of `index` (`--model large`
+or `small`, `--speech`, `--sounds`...): the first of them to open a library
+builds it with them.
 
 Each pass indexes new and modified videos and forgets the ones that were
 deleted. A file modified in the last minute (`--settle`) waits for the next
@@ -322,8 +343,8 @@ docker run -d --name whenframe -p 8765:8765 \
 The container serves the search page on port 8765 and keeps the index of
 `/videos` up to date (`serve --host 0.0.0.0 --watch /videos`); the index and the
 downloaded models live in the `/data` volume. A command given after the
-image's name replaces that one; to build the library with the large model, the
-first time:
+image's name replaces that one; to build the library with the large model (or
+`--model small`), the first time:
 
 ```bash
 docker run -d --name whenframe -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
@@ -363,11 +384,11 @@ computer ([Opus-MT](https://github.com/Helsinki-NLP/Opus-MT) fr-en, greedily).
    one kept are skipped.
 2. [SigLIP 2](https://arxiv.org/abs/2502.14786) B/16 and
    [PE core B/16](https://arxiv.org/abs/2504.13181) (PE core L/14 with
-   `--model large`) each embed the frames and the description (OpenVINO,
-   CPU). SigLIP's sigmoid gives each frame an
+   `--model large`; PE core S/16 alone with `--model small`) each embed the
+   frames and the description (OpenVINO, CPU). SigLIP's sigmoid gives each frame an
    absolute match score, so frames from different videos compare directly.
    Then a small transformer of whenframe's own for each encoder (v3 and v4,
-   or v3 and v6),
+   v3 and v6, or the small model's),
    trained on the training videos of DiDeMo, MSR-VTT, Charades-STA and
    YouCook2, rewrites each frame's embedding with what the frames around it
    show (in the spirit of [CLIP4Clip](https://arxiv.org/abs/2104.08860)'s

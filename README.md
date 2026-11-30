@@ -38,11 +38,11 @@ frames that match any text marked down, both encoders' scores added. It finds
 the file, and the seconds where the moment happens.
 
 <!-- table readme-compare -->
-|  | whenframe, on a CPU | `--model large` | others |
-|---|---|---|---|
-| **Find the video** among 979 (DiDeMo, in the first 5) | **50.9 %** | **54.4 %** | 25.4 % EventFormer (2024), trained on DiDeMo, on a GPU · 30.7 % one image per video |
-| **Find the moment** among 979 videos (DiDeMo, in the first 5) | **32.0 %** | **35.0 %** | 2.3 % one keyframe per shot, as home video tools index |
-| **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | **53.5 %** | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
+|  | whenframe, on a CPU | `--model large` | `--model small` | others |
+|---|---|---|---|---|
+| **Find the video** among 979 (DiDeMo, in the first 5) | **50.9 %** | **54.4 %** | 40.1 % | 25.4 % EventFormer (2024), trained on DiDeMo, on a GPU · 30.7 % one image per video |
+| **Find the moment** among 979 videos (DiDeMo, in the first 5) | **32.0 %** | **35.0 %** | 23.8 % | 2.3 % one keyframe per shot, as home video tools index |
+| **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | **53.5 %** | 41.3 % | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
 <!-- /table -->
 
 Every number, how it was measured, and the protocol written before each test:
@@ -50,7 +50,7 @@ Every number, how it was measured, and the protocol written before each test:
 [protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md) ·
 [tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
 
-## A large model, and a small one being trained
+## A large model, and a small one
 
 - **Large**: `whenframe index --model large` reads each frame with Meta's
   PE core L/14 in place of PE core B/16, through whenframe's model v6
@@ -61,14 +61,17 @@ Every number, how it was measured, and the protocol written before each test:
   criteria written before any of its numbers; 2.34 points more is under the
   3 asked for it to become the default
   ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#fourteenth-round-a-large-model)).
-- **Small**, being trained, for a phone's browser: PE core S/16 read at 240
-  pixels, its encoder 94.4 MB, indexing at 43 % of the current model's
-  cost, with whenframe's model trained on its frames and taught by the large
-  one. It ships as `--model small` if it reaches 85 % of the current model's
-  mean, and the demo site then searches with it in the browser, a
-  description of your own included, without a server. The first small
-  model, at 224 pixels and taught by the current model, reached 82.7 %, so
-  it was not shipped.
+- **Small**, for phones and slow computers: `whenframe index --model small`
+  reads each frame with Meta's PE core S/16 alone, at 240 pixels, through
+  whenframe's model trained on its frames and taught by the large one. On
+  the four test sets it finds 37.93 on the mean, 86.8 % of the current
+  model's, for 43 % of the indexing time, 94 MB to download instead of
+  1.4 GB, and a search in 0.29 GB of memory instead of 1.34 GB. On DiDeMo it
+  still finds the right video among its first five for 40.1 % of the
+  descriptions, where the best published system, trained on DiDeMo and run
+  on a GPU, does for 25.4 %. It was tested once, under criteria written
+  before any of its numbers
+  ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#sixteenth-round-the-small-model-taught-by-the-large-one)).
 
 ## Licence
 

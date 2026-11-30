@@ -283,6 +283,7 @@ def test_each_library_goes_through_the_temporal_models_measured_with_its_models(
     large = "temporal-siglip2-base+temporal-pe-core-l14-224"  # v3 and v6, the large model
     assert temporal.for_library("siglip2-base+pe-core-l14-224") == large
     assert temporal.for_library("pe-core-l14-224") == ""  # v6 alone was not tested
+    assert temporal.for_library("pe-core-s16-240") == "temporal-pe-core-s16-240"  # the small model
     assert temporal.for_library("siglip2-base+siglip2-b32") == ""  # never measured with one
     assert temporal.for_library("siglip2-so400m") == ""
 
@@ -298,3 +299,14 @@ def test_the_package_ships_v6_for_pe_core_l14_as_tested():
     shipped = resources.files("whenframe.data").joinpath("temporal-pe-core-l14-224.npz").read_bytes()
     tested = ROOT / "results" / "temporal" / "temporal-pe-core-l14-224-v6.npz"
     assert not tested.exists() or tested.read_bytes() == shipped  # the weights files are not in git
+
+
+def test_the_package_ships_the_small_model_as_tested():
+    p = temporal.load(name="temporal-pe-core-s16-240.npz")
+    assert p["in_w"].shape == (512, 256) and (p["layers"], p["heads"]) == (2, 4)
+    tuned = json.loads((ROOT / "results" / "round16_tuned.json").read_text())["small"]
+    assert p["search"] == {"speech": tuned["speech"], "sound_weight": tuned["sound_weight"]}
+    for name in ("temporal-pe-core-s16-240.npz", "bank-pe-core-s16-240.npy"):
+        shipped = resources.files("whenframe.data").joinpath(name).read_bytes()
+        tested = ROOT / "results" / "cache" / "round16_package" / name  # the files the test read (not in git)
+        assert not tested.exists() or tested.read_bytes() == shipped

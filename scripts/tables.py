@@ -1221,13 +1221,93 @@ def round14_tables() -> dict[str, str]:
     return out
 
 
+LABEL16 = {"current": "whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together)",
+           "small": "the small model (PE core S/16 at 240 + whenframe's model taught by the large one)",
+           "pe-core-s16-240": "PE core S/16 at 240 alone"}  # fmt: skip
+RUNS16 = {"small16-noteacher": "without a teacher", "small16-d1": "taught by the large model, weight 1",
+          "small16-d3": "taught by the large model, weight 3", "small16-d10": "taught by the large model, weight 10",
+          "small": "the small model, as exported (kept)",
+          "small16-no-charades": "*without Charades-STA's videos (beside)*",
+          "small16-no-youcook2": "*without YouCook2's videos (beside)*"}  # fmt: skip
+
+
+def round16_tables() -> dict[str, str]:
+    """The sixteenth round: the small model again, PE core S/16 read at 240 pixels and whenframe's model on its frames
+    taught by the fourteenth round's large model, on the tuning sets (stage 2) and once on the tests, against
+    whenframe's model, its encoder alone and, beside, the thirteenth round's small model as tested then."""
+    out, cols = {}, ("didemo", "charades", "youcook2", "unav")
+    head = ["DiDeMo R@5", "Charades-STA R1", "YouCook2 R@5", "UnAV-100 P@10", "mean"]
+    ft, fs = RESULTS / "round16_tuned.json", RESULTS / "round16_stage2.json"
+    if ft.exists() and fs.exists():
+        t, enc = json.loads(ft.read_text()), json.loads(fs.read_text())["encoder"]
+        names = {enc: LABEL16[enc]} | RUNS16
+        rows = [[name, *(pct(t[k][c]) for c in cols), f"{100 * t[k]['mean']:.2f}"] for k, name in names.items()
+                if k in t]  # fmt: skip
+        out["round16-tuning"] = table(["tuning sets", *head], rows)
+    f = RESULTS / "round16_test.json"
+    if not f.exists():
+        return out
+    r = json.loads(f.read_text())
+    cost, mem = r["cost"], r["memory"]
+    minutes = {"current": cost["current"], "small": cost["small"],
+               r["encoder"]: cost["encoders"][r["encoder"]]["cpu_min_per_hour"]}  # fmt: skip
+    peak = {"current": max(mem["current_gb"]), "small": max(mem["small_gb"])}
+    names = sorted(LABEL16, key=lambda n: -r[n]["mean"])
+    rows = [[LABEL16[n], *(pct(r[n][c]["value"]) for c in cols), f"**{100 * r[n]['mean']:.2f}**", f"{minutes[n]:.2f}",
+             f"{peak[n]:.2f} GB" if n in peak else ""] for n in names]  # fmt: skip
+    then = r["thirteenth"]
+    rows.append(["*the thirteenth round's small model (S/16 at 224), as tested then (beside)*",
+                 *(pct(then[c]) for c in cols), f"{100 * then['mean']:.2f}", "", ""])  # fmt: skip
+    out["round16-test"] = table(
+        ["test sets, ranked by the mean", *head, "indexing, CPU min per hour", "a search's peak memory"], rows
+    )
+    pairs = [("small", "current"), ("small", r["encoder"])]
+    out["round16-pairs"] = table(
+        ["the first finds more than the second?", "items better", "items worse", "sign test p"],
+        [[f"{LABEL16[a]} / {LABEL16[b]}", str(r["pairs"][f"{a} vs {b}"]["wins"]),
+          str(r["pairs"][f"{a} vs {b}"]["losses"]), f"{r['pairs'][f'{a} vs {b}']['p']:.2g}"] for a, b in pairs],
+    )  # fmt: skip
+    out["round16-left-out"] = table(
+        ["the test of a collection left out of training", "the small model", "trained without it", "change"],
+        [[f"{BENCH[x['test']]}, {('R1 at IoU >= 0.5' if x['test'] == 'charades' else 'R@5, speech + spans')}",
+          pct(x["small"]), pct(x["value"]), f"{100 * (x['value'] - x['small']):+.1f}"]
+         for x in r["left_out"].values()],
+    )  # fmt: skip
+    small, current, met = r["small"], r["current"], r["criteria"]
+    package = sum(v for k, v in r["files"]["bytes"].items() if k.startswith("whenframe/data/")) / 1e6
+    browser = r["browser"]
+    rows = [
+        ["56. the small model's files to download weigh at most 150 MB",
+         f"{r['files']['mb']:.1f} MB (its encoder's {r['files']['mb'] - package:.1f}, whenframe's {package:.1f})",
+         met["56"]],
+        ["57. its mean is at least 85 % of whenframe's model's: at least 37.15",
+         f"{100 * small['mean']:.2f}, {100 * r['share_of_current']:.1f} % of {100 * current['mean']:.2f}", met["57"]],
+        ["58. on DiDeMo's test, it puts the right video among its first five more often than EventFormer (25.4 %)",
+         f"{100 * small['didemo']['full']['video']['R@5']:.1f} %", met["58"]],
+        ["59. indexing with it costs at most half of what whenframe's model costs",
+         f"{100 * cost['share']:.0f} % ({cost['small']:.2f} against {cost['current']:.2f} CPU min per hour, "
+         "decoding included)", met["59"]],
+        ["60. a search of the demo's library holds at most 0.5 GB of memory",
+         f"{max(mem['small_gb']):.2f} GB (whenframe's model {max(mem['current_gb']):.2f} GB)", met["60"]],
+        ["*beside: its text tower in a browser (onnxruntime-web, one thread), a description at a time*",
+         f"median {browser['median_ms']:.0f} ms over {browser['texts']}, {browser['load_ms'] / 1000:.1f} s to load "
+         f"{r['files']['web_mb']:.1f} MB", None],
+    ]  # fmt: skip
+    out["round16-criteria"] = table(
+        ["criterion (fixed before its test run)", "measured on test", "met"],
+        [[n, m, "" if ok is None else "yes" if ok else "no"] for n, m, ok in rows],
+    )
+    return out
+
+
 def readme_compare() -> dict[str, str]:
     """The README's comparison: whenframe's model as it ships (v3 and v4 together, their text towers in 8 bits: the
     twelfth round's test, measured again by the thirteenth round's), on a CPU, beside what others do on the same test
     sets: published systems as their authors report them (results/published_*.json), the home tools' ways run here on
     the same videos. On Charades-STA, beside systems never trained on it, the eleventh round's runs trained without
     its videos (their text towers in full precision: the only measure of them). Once the fourteenth round's large model
-    ships, its column: its test, and on Charades-STA its runs trained without those videos (fourteenth round)."""
+    ships, its column: its test, and on Charades-STA its runs trained without those videos (fourteenth round); once
+    the sixteenth round's small model ships, its column the same way (sixteenth round)."""
     names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
              "didemo_test")  # fmt: skip
     files = [RESULTS / f"{n}.json" for n in names]
@@ -1255,7 +1335,15 @@ def readme_compare() -> dict[str, str]:
     large = big["large"]["didemo"]
     column = [large["full"]["video"]["R@5"], large["value"], big["left_out"]["large-no-charades"]["value"]]
     rows = [[name, shown, f"**{pct(v)} %**", rest] for (name, shown, rest), v in zip(rows, column, strict=True)]
-    return {"readme-compare": table(["", "whenframe, on a CPU", "`--model large`", "others"], rows)}
+    head = ["", "whenframe, on a CPU", "`--model large`"]
+    f16 = RESULTS / "round16_test.json"
+    little = json.loads(f16.read_text()) if f16.exists() else {}
+    if little and all(little["criteria"].values()):  # the small model ships (docs/PROTOCOL.md, sixteenth round)
+        small = little["small"]["didemo"]
+        column = [small["full"]["video"]["R@5"], small["value"], little["left_out"]["small16-no-charades"]["value"]]
+        rows = [[*row[:-1], f"{pct(v)} %", row[-1]] for row, v in zip(rows, column, strict=True)]
+        head.append("`--model small`")
+    return {"readme-compare": table([*head, "others"], rows)}
 
 
 def charades_table() -> str | None:
@@ -1336,6 +1424,7 @@ def main() -> int:
     tables.update(round12_tables())
     tables.update(round13_tables())
     tables.update(round14_tables())
+    tables.update(round16_tables())
     tables.update(published_tables())
     tables.update(readme_compare())
     f2 = RESULTS / "didemo_test_round2.json"

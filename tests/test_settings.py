@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from whenframe import Library, SearchConfig, Searcher, Settings, temporal
-from whenframe.encoder import FUSED, LARGE_LIBRARY, MODELS
+from whenframe.encoder import FUSED, LARGE_LIBRARY, MODELS, SMALL_LIBRARY
 from whenframe.search import chosen
 from whenframe.sounds import SoundConfig
 from whenframe.speech import SpeechConfig
@@ -23,6 +23,9 @@ BOTH = ("siglip2-base+pe-core-b16", "temporal-siglip2-base+temporal-pe-core-b16"
 # the large model, v3 and v6 searched together, as the fourteenth round chose it on the tuning sets and tested it
 STAGE2 = json.loads((ROOT / "results" / "round14_stage2.json").read_text())
 LARGE = json.loads((ROOT / "results" / "round14_tuned.json").read_text())[STAGE2["large"]]
+# the small model, as the sixteenth round chose it on the tuning sets and tested it
+SMALL = json.loads((ROOT / "results" / "round16_tuned.json").read_text())["small"]
+SMALL_BANK = json.loads((ROOT / "results" / "round16_bank.json").read_text())[SMALL_LIBRARY]
 
 
 def library(folder: Path, model: str, temporal_model: str = "") -> Library:
@@ -105,3 +108,13 @@ def test_the_large_model_ranks_frames_as_the_benchmark_measured_it(tmp_path):
     s = Searcher(library(tmp_path, LARGE_LIBRARY, temporal.for_library(LARGE_LIBRARY)), SearchConfig(bank=0))
     got = s.ranking_scores({"siglip2-base": a, "pe-core-l14-224": b})
     assert np.allclose(got, compare.fused(a[:, None], b[:, None], STAGE2["weight"])[:, 0])
+
+
+def test_the_small_model_has_the_settings_chosen_with_it(tmp_path):
+    c = Searcher(library(tmp_path, SMALL_LIBRARY, temporal.for_library(SMALL_LIBRARY))).config
+    sp = SMALL["speech"]
+    assert (c.speech.weight, c.speech.pad, c.speech.normalise, c.sound.weight) == (
+        sp["weight"], sp["pad"], sp["normalise"], SMALL["sound_weight"])  # fmt: skip
+    spec = MODELS[SMALL_LIBRARY]  # its query bank and spans' strength, as its stage 1 chose them
+    chosen_ = (SMALL_BANK["bank"]["beta"], SMALL_BANK["bank"]["lam"], SMALL_BANK["spans"]["lam"])
+    assert (spec.bank_beta, spec.bank_lambda, spec.spans_lambda) == chosen_
