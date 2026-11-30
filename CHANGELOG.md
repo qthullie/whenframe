@@ -20,9 +20,10 @@
   each of them (701 items better, 437 worse, sign test p = 4.8e-15), for
   38.65 CPU minutes per hour of video with what it hears against 23.03 (1.68
   times; 2.5 times for the image towers alone). PE core L/14's towers come
-  from whenframe's release models-3, built by GitHub Actions
-  (`scripts/small.py release`, checked against `models/pe-core-l14-224`), its
-  text tower's weights in 8 bits; a large library downloads 2.3 GB of models
+  from whenframe's release models-3, built again by GitHub Actions to the
+  bytes measured (`scripts/small.py release`, checked against
+  `models/pe-core-l14-224`), its text tower's weights in 8 bits; a large
+  library downloads 2.3 GB of models
   instead of 1.4 GB. It finds 2.34 points more, under the 3 asked for it to
   become the default, so new libraries keep the current model unless asked;
   a library keeps the model it was built with, and asking it for the other
