@@ -13,11 +13,9 @@ nothing centred on a child or private. Writes site/data/:
     offsets.MODEL.bin  each frame's query-bank offset times its strength, float32
     frames.json        when each frame is, which file it belongs to, the files, the models and how they are combined
     sheets/N.webp      the frames' thumbnails, 10 x 10 per sheet, in frame order (a photo is one frame)
-    queries.MODEL.bin  the suggested searches and the films' sentences, embedded here by each model (float32), and
-                       queries.json their text, and the English searched for those written in French
-    film.json          the films of the page's opening (STORIES), and how `whenframe film` cuts a shot
-    expected.json      what the tool itself finds for each suggestion and plans for each film, which the page is
-                       checked against (scripts/site_check.mjs)
+    queries.MODEL.bin  the suggested searches, embedded here by each model (float32), and queries.json their text
+    expected.json      what the tool itself finds for each suggestion, which the page is checked against
+                       (scripts/site_check.mjs)
 """
 
 from __future__ import annotations
@@ -34,7 +32,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from whenframe import Library, Searcher, film, temporal  # noqa: E402
+from whenframe import Library, Searcher, temporal  # noqa: E402
 from whenframe.encoder import DEFAULT_LIBRARY, FUSED, MODELS  # noqa: E402
 from whenframe.library import Settings  # noqa: E402
 
@@ -47,17 +45,6 @@ SUGGESTIONS = [
     "a bee on an orchid", "a clownfish", "an elevated subway train", "people dancing in a bar",
     "a vintage car in a parade", "the pyramids", "a striped lighthouse", "a leopard",
     "hot chocolate with marshmallows", "fireworks", "a castle on a hill by the sea",
-]  # fmt: skip
-# the films of the page's opening, one shot per sentence as `whenframe film` plans them; the third one written in
-# French, translated on the computer as the tool translates it (chosen for what they find, by looking at the shots)
-STORIES = [
-    ("A summer of festivals", ["a pipe band marching down the street", "a vintage car in a parade",
-                               "cooking with big flames", "people dancing in a bar", "a dragon boat race",
-                               "fireworks"]),
-    ("Animals", ["two cats cuddling", "a dog running in a field", "a horse galloping", "a monkey", "a clownfish",
-                 "a bee on an orchid"]),
-    ("Au grand air", ["un geyser en éruption", "la neige tombe sur la forêt", "un bateau dans le brouillard",
-                      "des milliers d'oies sur un lac", "une cascade", "le soleil se couche"]),
 ]  # fmt: skip
 
 
@@ -177,14 +164,12 @@ def preview(out: Path, scheme: str) -> None:
                                   tmp, scheme], capture_output=True, text=True, check=True)  # fmt: skip
         finally:
             httpd.shutdown()
-        # captured at twice the size, kept at 1200 pixels wide: sharp at the README's 800; each frame stays as long
-        # as it took to take the next one, so that the film plays at its own pace
-        lines = [line.rsplit(" ", 1) for line in run.stdout.splitlines() if line.strip()]
-        frames = [Image.open(file).convert("RGB") for file, _ in lines]
-        size = (1200, round(frames[0].height * 1200 / frames[0].width))
+        # captured at twice the size, kept at 1600 pixels wide: sharp at the README's 800
+        frames = [Image.open(line).convert("RGB") for line in run.stdout.split()]
+        size = (1600, round(frames[0].height * 1600 / frames[0].width))
         frames = [f.resize(size, Image.LANCZOS) for f in frames]
-        frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=[int(ms) for _, ms in lines],
-                       loop=0, quality=55, method=6)  # fmt: skip
+        frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=140, loop=0, quality=60,
+                       method=6)  # fmt: skip
     print(f"wrote {out}: {len(frames)} frames, {out.stat().st_size / 1e6:.1f} MB")
 
 
@@ -256,16 +241,13 @@ def main() -> None:
             sheet.paste(Image.fromarray(img), ((k % COLS) * TILE[0], (k // COLS) * TILE[1]))
         sheet.save(out / "sheets" / f"{s // per_sheet}.webp", "WEBP", quality=72, method=6)
 
-    # the suggestions, then the films' sentences; those written in French are embedded as the tool searches them
-    texts = list(dict.fromkeys(SUGGESTIONS + [line for _, lines in STORIES for line in lines]))
-    searched = [searcher.searched_as(t) for t in texts]
     spec = []
     for model, weight in zip(models, fused.weights, strict=True):
         embs[model][rows].astype("<f2").tofile(out / f"frames.{model}.bin")
         strength = searcher.config.bank * searcher._tuned(model)[1]
         (searcher.offsets(model) * strength)[rows].astype("<f4").tofile(out / f"offsets.{model}.bin")
         # one at a time, as the tool embeds a search: a batch's padding changes the last digits, enough to turn a tie
-        queries = np.concatenate([lib.encoder_for(model).encode_texts([t]) for t in searched]).astype("<f4")
+        queries = np.concatenate([lib.encoder_for(model).encode_texts([t]) for t in SUGGESTIONS]).astype("<f4")
         queries.tofile(out / f"queries.{model}.bin")
         spec.append({"name": model, "dim": int(embs[model].shape[1]), "weight": weight})
     first = MODELS[models[0]]
@@ -280,35 +262,23 @@ def main() -> None:
                   for it, v in zip(items, order, strict=True)],
     }  # fmt: skip
     (out / "frames.json").write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False))
-    (out / "queries.json").write_text(json.dumps({"suggestions": len(SUGGESTIONS), "texts": texts,
-                                                  "searched_as": searched}, indent=1, ensure_ascii=False))  # fmt: skip
-    (out / "film.json").write_text(json.dumps({
-        "stories": [{"title": title, "lines": lines} for title, lines in STORIES],
-        "seconds": film.SECONDS, "fade": film.FADE, "shortest": film.SHORTEST, "candidates": 30,
-    }, indent=1, ensure_ascii=False))  # fmt: skip
+    (out / "queries.json").write_text(json.dumps(SUGGESTIONS, indent=1))
     # what the tool finds, for the check that the page searches as it does (scripts/site_check.mjs)
-    expected = {"searches": {}, "films": {}}
+    expected = {}
     for q in SUGGESTIONS:
         hits = searcher.search(q, k=10)
-        expected["searches"][q] = [{"file": Path(h.path).name, "start": round(h.start, 2), "end": round(h.end, 2),
-                                    "confidence": round(h.confidence, 4)} for h in hits]  # fmt: skip
-    for title, lines in STORIES:
-        shots, _ = film.plan_film(searcher, lines)
-        expected["films"][title] = [
-            {"file": Path(s.path).name, "start": round(s.start, 2), "length": round(s.length, 2)} for s in shots
-        ]
+        expected[q] = [{"file": Path(h.path).name, "start": round(h.start, 2), "end": round(h.end, 2),
+                        "confidence": round(h.confidence, 4)} for h in hits]  # fmt: skip
     (out / "expected.json").write_text(json.dumps(expected, indent=1, ensure_ascii=False))
-    for old in ("frames.bin", "offsets.bin", "queries.bin", "summary.json"):  # the three films' data, before
+    for old in ("frames.bin", "offsets.bin", "queries.bin", "film.json"):  # files of earlier versions of the page
         (out / old).unlink(missing_ok=True)
     (out / "summary.json").write_text(json.dumps(summary()))
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e6
     n_video = sum(it["kind"] == "video" for it in items)
     print(f"{len(rows)} frames from {n_video} videos and {len(items) - n_video} photos, "
           f"{len(thumbs) // per_sheet + 1} sheets, {size:.1f} MB")  # fmt: skip
-    for q, hits in expected["searches"].items():
+    for q, hits in expected.items():
         print(f"  {q}: " + ", ".join(f"{h['file']} {h['start']:.0f}s {h['confidence']:.2f}" for h in hits[:3]))
-    for title, shots in expected["films"].items():
-        print(f"  {title}: " + ", ".join(f"{s['file']} {s['start']:.0f}s" for s in shots))
 
 
 if __name__ == "__main__":

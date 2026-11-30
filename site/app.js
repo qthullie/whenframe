@@ -1,24 +1,18 @@
 // whenframe in the browser: someone's phone library (library.json), indexed once by the tool (scripts/site.py) and
 // searched here the way the tool searches it: each model's cosine minus its query-bank offset, the two models' scores
 // standardised over the library and added (PE's with its weight), put back on SigLIP 2's scale; ten-second windows
-// around a video's best frames, a photo as its own moment. Films are planned as `whenframe film` plans them
-// (whenframe/film.py): one shot per sentence, the best moment the film does not use yet, cut from its best frame.
-// The sentences were embedded by the tool; a description of the visitor's own is embedded by the demo's text server
-// (demo-server/, config.json), with the same text models.
+// around a video's best frames, a photo as its own moment. The suggestions were embedded by the tool; a description of
+// the visitor's own is embedded by the demo's text server (demo-server/, config.json), with the same text models.
 const DATA = "data/", MEDIA = "media/";
 const HIDDEN_BELOW = 0.005;  // moments shown as "0 %" sure say nothing: left out, as the tool leaves them out
 const SHORTLIST = 64;  // files examined in detail, as the tool's search does
 const SHOWN = 24, GALLERY = 30;
-const MOST = 8;  // sentences in a film of one's own
 const $ = (id) => document.getElementById(id);
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let meta, models, Q, FILM, rowsOf;
+let meta, models, suggestions, rowsOf;
 let server = "";  // the text server's address, when there is one
 let playing = null;  // the moment being played in the dialog, which stops at its end; null for a whole video
 let asked = 0;  // the latest description sent to the server: an older answer arriving late is dropped
-let story = 0;  // the film shown: an index of FILM.stories, or -1 for the visitor's own
-const mine = [];  // the visitor's sentences
 
 // float16 -> float32, through a table of the 65,536 values
 const F16 = new Float32Array(65536);
@@ -108,394 +102,9 @@ function search(qs) {
   return out.sort((a, b) => b.score - a.score);
 }
 
-// ---- films ----
+// ---- the search ----
 
 const queriesOf = (k) => models.map((m) => m.queries.subarray(k * m.dim, (k + 1) * m.dim));
-
-function cut(at, until, duration, photo, seconds) {
-  // whenframe/film.py's cut: from the best frame when its picture lasts the shot, centred on it otherwise
-  if (photo) return [0, seconds];
-  const length = Math.min(seconds, duration);
-  const lead = Math.max(length - (until - at), 0) / 2;
-  return [Math.min(Math.max(at - lead, 0), Math.max(duration - length, 0)), length];
-}
-
-function plan(lines) {
-  // as `whenframe film` plans a film: for each sentence, the best moment worth showing that the film does not use
-  const used = [];
-  return lines.map((line) => {
-    const k = Q.texts.indexOf(line);
-    const hits = search(queriesOf(k)).slice(0, FILM.candidates).filter((h) => h.confidence >= HIDDEN_BELOW);
-    for (const h of hits) {
-      const item = meta.items[h.item], photo = item.kind === "photo", at = meta.times[h.row];
-      const next = rowsOf[h.item].find((i) => meta.times[i] > at);
-      const [start, length] = cut(at, next === undefined ? item.duration : meta.times[next], item.duration, photo,
-                                  FILM.seconds);
-      if (!photo && length < FILM.shortest) continue;
-      if (used.some((u) => u.item === h.item && u.start < start + length && start < u.end)) continue;
-      used.push({ item: h.item, start, end: start + length });
-      return { line, k, item: h.item, start, length, row: h.row, sure: h.confidence };
-    }
-    return { line, k, missing: true };
-  });
-}
-
-// the player: two layers, the next shot sought in the hidden one while the other plays, then faded in over it
-const P = { shots: [], begins: [], total: 0, i: -1, t: 0, since: 0, running: false, ended: false, raf: 0,
-            layers: [], front: null, next: null, auto: false, cards: [] };
-const music = $("music");
-let musicOn = false;
-
-function setupLayers() {
-  P.layers = [...document.querySelectorAll(".layer")].map((e) => {
-    const canvas = e.querySelector("canvas");
-    return { el: e, canvas, ctx: canvas.getContext("2d"), video: e.querySelector("video"), img: e.querySelector("img"),
-             shot: null, ready: false, fallback: null };
-  });
-}
-
-function paint(L) {
-  // the blurred background: the middle of the picture at the stage's shape, drawn small and blurred by CSS
-  const src = L.video.hidden ? L.img : L.video;
-  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
-  if (!w || !h || L.fallback) return;
-  let sw = w, sh = (w * 9) / 16;
-  if (sh > h) { sh = h; sw = (h * 16) / 9; }
-  try { L.ctx.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, L.canvas.width, L.canvas.height); } catch { /* not decoded yet */ }
-}
-
-function fail(L, shot) {
-  // a file this browser cannot play: its frame from the thumbnails stands in for it
-  if (L.shot !== shot || L.fallback) return;
-  L.video.hidden = true;
-  L.img.hidden = true;
-  L.fallback = tile(shot.row);
-  L.el.append(L.fallback);
-  L.ready = true;
-}
-
-function load(L, shot) {
-  // a shot put in a layer, still: a video sought to the cut, a photo loaded
-  if (L.shot === shot) return;
-  L.shot = shot;
-  L.ready = false;
-  if (L.fallback) { L.fallback.remove(); L.fallback = null; }
-  const item = meta.items[shot.item];
-  L.img.classList.remove("zoom");
-  if (item.kind === "photo") {
-    L.video.pause();
-    L.video.hidden = true;
-    L.img.hidden = false;
-    L.img.onload = () => { if (L.shot === shot) { L.ready = true; paint(L); } };
-    L.img.onerror = () => fail(L, shot);
-    L.img.src = MEDIA + item.file;
-    if (L.img.complete && L.img.naturalWidth && L.img.src.endsWith(item.file)) { L.ready = true; paint(L); }
-    return;
-  }
-  L.img.hidden = true;
-  L.video.hidden = false;
-  const v = L.video, url = new URL(MEDIA + item.file, location.href).href;
-  v.pause();
-  v.onseeked = () => { if (L.shot === shot) { L.ready = true; paint(L); } };
-  v.onerror = () => fail(L, shot);
-  const seek = () => { if (L.shot === shot) v.currentTime = shot.start + 0.01; };
-  if (v.src === url && v.readyState >= 1) seek();
-  else {
-    v.onloadedmetadata = seek;
-    v.src = url;
-  }
-}
-
-function enter(i) {
-  // shot i comes on screen: cut in if nothing is shown, faded in over the shot before otherwise
-  const L = P.next, other = P.layers.find((x) => x !== L), shot = P.shots[i];
-  const first = !P.layers.some((x) => x.el.classList.contains("on"));
-  P.i = i;
-  P.front = L;
-  P.next = other;
-  L.el.classList.remove("in");
-  void L.el.offsetWidth;  // the fade starts again
-  L.el.classList.add("on");
-  if (!first) L.el.classList.add("in");
-  if (!L.fallback && !L.video.hidden) L.video.play().catch(() => {});
-  if (!L.img.hidden) {
-    L.img.style.setProperty("--shot", `${shot.length}s`);
-    L.img.classList.add("zoom");
-  }
-  setTimeout(() => {
-    if (P.front !== L) return;
-    other.el.classList.remove("on", "in");
-    other.video.pause();
-    L.el.classList.remove("in");
-    if (P.shots[i + 1]) load(other, P.shots[i + 1]);
-  }, first ? 0 : FILM.fade * 1000 + 60);
-  caption(i, first);
-  P.cards.forEach((c, n) => c.classList.toggle("now", n === i));
-}
-
-function caption(i, first) {
-  const s = P.shots[i], item = meta.items[s.item], sub = $("subtitle"), tag = $("tag");
-  const apply = () => {
-    $("line").textContent = s.line;
-    const as = Q.searched_as[s.k];
-    $("searched").textContent = as !== s.line ? `searched as “${as}”` : "";
-    $("tag-file").textContent = item.file;
-    $("tag-when").textContent = item.kind === "photo" ? "· photo" : `· ${clock(s.start)}–${clock(s.start + s.length)}`;
-    $("tag-sure").textContent = `${Math.round(100 * s.sure)} % sure it matches`;
-    sub.style.opacity = 1;
-    tag.style.opacity = 1;
-  };
-  if (first) apply();
-  else {
-    sub.style.opacity = 0;
-    tag.style.opacity = 0;
-    setTimeout(() => { if (P.i === i) apply(); }, FILM.fade * 500);
-  }
-}
-
-function progress(t) {
-  const bars = $("bars").children;
-  P.shots.forEach((_, n) => {
-    const a = P.begins[n], b = n + 1 < P.shots.length ? P.begins[n + 1] : P.total;
-    bars[n].firstChild.style.width = `${Math.min(Math.max((t - a) / (b - a), 0), 1) * 100}%`;
-  });
-}
-
-function tick(now) {
-  if (!P.running) return;
-  let t = P.t + (now - P.since) / 1000;
-  const n = P.i + 1;
-  if (n < P.shots.length && t >= P.begins[n]) {
-    if (!P.next.ready) {  // the next shot is still loading: the film waits for it
-      P.t = P.begins[n];
-      P.since = now;
-      t = P.t;
-    } else enter(n);
-  }
-  if (t >= P.total) return end();
-  progress(t);
-  for (const L of P.layers) if (L.el.classList.contains("on") && !L.video.hidden) paint(L);
-  P.raf = requestAnimationFrame(tick);
-}
-
-function filmTime() {
-  return P.running ? P.t + (performance.now() - P.since) / 1000 : P.t;
-}
-
-function play() {
-  if (!P.shots.length) return;
-  if (P.ended) return replay();
-  P.running = true;
-  P.since = performance.now();
-  $("play").textContent = "Pause";
-  $("big").hidden = true;
-  if (P.front && P.front.el.classList.contains("on") && !P.front.video.hidden) P.front.video.play().catch(() => {});
-  syncMusic();
-  cancelAnimationFrame(P.raf);
-  P.raf = requestAnimationFrame(tick);
-}
-
-function pause() {
-  if (!P.running) return;
-  P.t = filmTime();
-  P.running = false;
-  cancelAnimationFrame(P.raf);
-  P.layers.forEach((L) => L.video.pause());
-  $("play").textContent = "Play";
-  syncMusic();
-}
-
-function end() {
-  P.running = false;
-  P.ended = true;
-  P.t = P.total;
-  progress(P.total);
-  $("curtain").classList.add("on");
-  $("play").textContent = "Play";
-  $("big").textContent = "Play again";
-  $("big").hidden = false;
-  fadeMusic();
-}
-
-function reset(from = 0) {
-  // the film ready to play from shot `from`, nothing on screen
-  P.running = false;
-  cancelAnimationFrame(P.raf);
-  P.ended = false;
-  P.i = from - 1;
-  P.t = P.begins[from] || 0;
-  $("curtain").classList.remove("on");
-  for (const L of P.layers) {
-    L.el.classList.remove("on", "in");
-    L.video.pause();
-  }
-  P.next = P.layers[0];
-  load(P.layers[0], P.shots[from]);
-  if (P.shots[from + 1]) load(P.layers[1], P.shots[from + 1]);
-  progress(P.t);
-}
-
-function replay() {
-  if (!P.shots.length) return;
-  reset(0);
-  play();
-}
-
-function jump(i) {
-  reset(i);
-  play();
-}
-
-function startFilm(plan, title) {
-  // a planned film, on the stage and in the strip beneath it, played from its start
-  pause();
-  P.shots = plan.filter((s) => !s.missing);
-  P.begins = [];
-  let b = 0;
-  for (const s of P.shots) {
-    P.begins.push(b);
-    b += s.length - FILM.fade;
-  }
-  P.total = b + FILM.fade;
-  $("bars").replaceChildren(...P.shots.map(() => { const s = el("span"); s.append(el("i")); return s; }));
-  strip(plan);
-  const name = (title || "film").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "film";
-  $("cli").textContent = `$ whenframe film ${plan.map((s) => `"${s.line.replaceAll('"', '\\"')}"`).join(" ")} -o ${name}.mp4`;
-  if (!P.shots.length) {
-    $("line").textContent = "Nothing in the library matches these sentences well enough.";
-    $("searched").textContent = "";
-    return;
-  }
-  reset(0);
-  if (still) {  // reduced motion: the film waits to be asked for
-    $("big").textContent = "Play the film";
-    $("big").hidden = false;
-    return;
-  }
-  play();
-}
-
-function strip(plan) {
-  const box = $("strip");
-  box.replaceChildren();
-  P.cards = [];
-  plan.forEach((s, n) => {
-    if (s.missing) {
-      box.append(el("div", "gone", `${n + 1}. “${s.line}”: nothing in the library matches it well enough, left out`));
-      return;
-    }
-    const item = meta.items[s.item], b = el("button");
-    b.type = "button";
-    Object.assign(b.dataset, { file: item.file, start: s.start.toFixed(2), length: s.length.toFixed(2) });
-    const th = tile(s.row);
-    th.append(el("span", "when", item.kind === "photo" ? "photo" : `${clock(s.start)}–${clock(s.start + s.length)}`));
-    const src = el("div", "src");
-    src.append(el("code", "", item.file));
-    b.append(th, el("div", "say", `${n + 1}. ${s.line}`), src);
-    const i = P.cards.length;
-    b.addEventListener("click", () => jump(i));
-    P.cards.push(b);
-    box.append(b);
-  });
-}
-
-function show(which) {
-  // a story of the page, or the visitor's own (-1), planned by whoever picks the shots now
-  story = which;
-  const lines = which < 0 ? mine : FILM.stories[which].lines;
-  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(Number(t.dataset.story) === which)));
-  startFilm(plan(lines), which < 0 ? "my film" : FILM.stories[which].title);
-}
-
-function syncMusic() {
-  if (!musicOn || !P.running) {
-    music.pause();
-    return;
-  }
-  // the music starts with the film: a bar lasts a shot, so each shot comes in on a bar
-  if (music.duration) music.currentTime = filmTime() % music.duration;
-  music.volume = 0.7;
-  music.play().catch(() => {});
-}
-
-function fadeMusic() {
-  if (music.paused) return;
-  const from = music.volume, t0 = performance.now();
-  const step = (now) => {
-    const k = Math.min((now - t0) / 1200, 1);
-    music.volume = from * (1 - k);
-    if (k < 1 && !P.running) requestAnimationFrame(step);
-    else if (!P.running) music.pause();
-  };
-  requestAnimationFrame(step);
-}
-
-// ---- writing one's own ----
-
-function composer() {
-  const pool = $("pool");
-  for (const text of Q.texts) {
-    const b = el("button", "pick", text);
-    b.type = "button";
-    b.addEventListener("click", () => {
-      if (mine.length >= MOST) return;
-      mine.push(text);
-      drawMine();
-    });
-    pool.append(b);
-  }
-  $("play-mine").addEventListener("click", () => {
-    show(-1);
-    $("stage").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
-  });
-  $("clear").addEventListener("click", () => {
-    mine.length = 0;
-    drawMine();
-  });
-}
-
-function drawMine() {
-  const list = $("mine");
-  list.replaceChildren(...mine.map((text, n) => {
-    const li = el("li", "", text), x = el("button", "", "×");
-    x.type = "button";
-    x.setAttribute("aria-label", `Take out “${text}”`);
-    x.addEventListener("click", () => {
-      mine.splice(n, 1);
-      drawMine();
-    });
-    li.append(x);
-    return li;
-  }));
-  $("play-mine").disabled = !mine.length;
-  $("clear").disabled = !mine.length;
-  $("mine-tab").disabled = !mine.length;
-  document.querySelectorAll(".pick").forEach((b) => { b.disabled = mine.length >= MOST; });
-}
-
-function tabs() {
-  const box = $("tabs");
-  FILM.stories.forEach((s, n) => {
-    const t = el("button", "tab", s.title);
-    t.type = "button";
-    t.setAttribute("role", "tab");
-    t.dataset.story = String(n);
-    if (s.lines.some((line) => Q.searched_as[Q.texts.indexOf(line)] !== line)) t.append(" ", el("small", "", "written in French"));
-    t.addEventListener("click", () => show(n));
-    box.append(t);
-  });
-  const own = el("button", "tab", "Your film");
-  own.type = "button";
-  own.id = "mine-tab";
-  own.setAttribute("role", "tab");
-  own.dataset.story = "-1";
-  own.disabled = true;
-  own.addEventListener("click", () => show(-1));
-  box.append(own);
-}
-
-// ---- the search ----
 
 function card(row, item, badge, extra) {
   const c = el("button", "card");
@@ -555,7 +164,6 @@ function showMoments(query, qs, embedded) {
 
 function open(f, h) {
   // a video's moment plays its ten seconds and stops; a video picked in the gallery plays from the start
-  pause();
   const item = meta.items[f];
   playing = h && item.kind === "video" ? h : null;
   const v = $("m-video"), img = $("m-photo");
@@ -617,7 +225,7 @@ $("moment").addEventListener("close", () => {
 function pick(query) {
   // a description from the list, one of the visitor's own (with a text server), or none: the library
   query = (query || "").trim().slice(0, 200);
-  const known = Q.texts.slice(0, Q.suggestions).findIndex((s) => s === query);
+  const known = suggestions.findIndex((s) => s === query);
   const asking = known >= 0 || (query && server);
   history.replaceState(null, "", asking ? `?q=${encodeURIComponent(query)}${keep()}` : location.pathname + keep("?"));
   document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.textContent === query));
@@ -729,7 +337,7 @@ async function start() {
   const get = (name, kind) => fetch(DATA + name).then((r) => (kind === "json" ? r.json() : r.arrayBuffer()));
   const config = fetch("config.json").then((r) => r.json()).catch(() => ({}));
   $("status").textContent = "Loading the library's index…";
-  [meta, Q, FILM] = await Promise.all([get("frames.json", "json"), get("queries.json", "json"), get("film.json", "json")]);
+  [meta, suggestions] = await Promise.all([get("frames.json", "json"), get("queries.json", "json")]);
   models = await Promise.all(meta.models.map(async (m) => {
     const [f, o, q] = await Promise.all([get(`frames.${m.name}.bin`), get(`offsets.${m.name}.bin`),
                                          get(`queries.${m.name}.bin`)]);
@@ -750,17 +358,13 @@ async function start() {
   $("what").textContent = `Someone's phone, ${years[0]}–${years[years.length - 1]}: ${videos.length} videos ` +
     `(${minutes} minutes) and ${meta.items.length - videos.length} photos`;
   $("n-files").textContent = String(meta.items.length);
-  for (const text of Q.texts.slice(0, Q.suggestions)) {
+  for (const text of suggestions) {
     const chip = el("button", "chip", text);
     chip.type = "button";
     chip.addEventListener("click", () => pick(chip.classList.contains("on") ? null : text));
     $("chips").append(chip);
   }
-  setupLayers();
-  tabs();
-  composer();
   fetch(DATA + "summary.json").then((r) => r.json()).then(numbers).catch(() => {});
-  show(0);
   pick(new URLSearchParams(location.search).get("q"));
 }
 
@@ -768,34 +372,5 @@ $("all").addEventListener("click", () => pick(null));
 $("ask").addEventListener("submit", (e) => {
   e.preventDefault();
   pick($("q").value);
-});
-$("play").addEventListener("click", () => (P.running ? pause() : play()));
-$("replay").addEventListener("click", replay);
-$("big").addEventListener("click", () => (P.ended ? replay() : play()));
-$("sound").addEventListener("click", () => {
-  musicOn = !musicOn;
-  $("sound").textContent = `♪ Music: ${musicOn ? "on" : "off"}`;
-  $("sound").setAttribute("aria-pressed", String(musicOn));
-  if (musicOn && music.preload === "none") music.preload = "auto";
-  syncMusic();
-});
-// the film pauses while it is out of sight, and goes on when it is back
-new IntersectionObserver(([e]) => {
-  if (!e.isIntersecting && P.running) {
-    pause();
-    P.auto = true;
-  } else if (e.isIntersecting && P.auto) {
-    P.auto = false;
-    play();
-  }
-}, { threshold: 0.25 }).observe($("stage"));
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && P.running) {
-    pause();
-    P.auto = true;
-  } else if (!document.hidden && P.auto) {
-    P.auto = false;
-    play();
-  }
 });
 start();
