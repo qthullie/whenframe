@@ -167,9 +167,11 @@ MODELS = {
     # weights with its image tower at 240 pixels, both towers' weights in 8 bits (scripts/small.py), which no model
     # hub serves: whenframe's release models-4 does, built there again (.github/workflows/models.yml), with its text
     # tower for a browser (the demo site's). Its query bank and spans' strength as its stage 1 chose them on the
-    # tuning sets (results/round16_bank.json)
+    # tuning sets (results/round16_bank.json); the probability shown with a result set after the test so that a
+    # description's first frames are shown as sure as with the standard model (results/round16_display.json): a
+    # search's ranking does not use it
     "pe-core-s16-240": ModelSpec(
-        "whenframe/pe-core-s16-240", 240, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
+        "whenframe/pe-core-s16-240", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, clean="none", text_openvino=True,
         bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,

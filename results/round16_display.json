@@ -1,0 +1,21 @@
+{
+ "descriptions": 1957,
+ "top": 50,
+ "frames": 13117,
+ "siglip2-base": {
+  "logit_mean": -2.328949213027954,
+  "logit_sd": 2.157517433166504,
+  "scale": 112.6689,
+  "bias": -16.7717
+ },
+ "small": {
+  "cosine_mean": 0.31504330039024353,
+  "cosine_sd": 0.0214515533298254,
+  "before": {
+   "scale": 100.0,
+   "bias": -20.0
+  },
+  "scale": 100.5763,
+  "bias": -34.0148
+ }
+}

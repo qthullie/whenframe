@@ -2768,3 +2768,16 @@ site searches its library with it in the browser, a description of the
 visitor's own embedded there without a server. The current model stays the
 default for new libraries; libraries already indexed keep their model. The
 test is not run again.
+
+**After the test: the probability shown.** A search shows each result with
+the first model's probability, the sigmoid of its cosine, which ranks
+nothing. With the small model, PE core's logit scale and the bias at even
+odds for a cosine of 0.2 put nearly every result of a search of the demo's
+library at 100 %, as its frames go through whenframe's model before any
+cosine. Its scale and bias were set after the test on DiDeMo's tuning
+descriptions, so that each description's first fifty frames have the mean
+and the spread of the logits the standard model shows for its own
+(`scripts/round16.py display`, `results/round16_display.json`): 100.58 and
+-34.01 in place of 100 and -20. The rankings, and so the test's numbers, do
+not change; a result shown under 0.5 % is left out of a search's list, as
+with the standard model.

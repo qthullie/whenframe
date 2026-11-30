@@ -118,3 +118,5 @@ def test_the_small_model_has_the_settings_chosen_with_it(tmp_path):
     spec = MODELS[SMALL_LIBRARY]  # its query bank and spans' strength, as its stage 1 chose them
     chosen_ = (SMALL_BANK["bank"]["beta"], SMALL_BANK["bank"]["lam"], SMALL_BANK["spans"]["lam"])
     assert (spec.bank_beta, spec.bank_lambda, spec.spans_lambda) == chosen_
+    shown = json.loads((ROOT / "results" / "round16_display.json").read_text())["small"]  # the probability shown
+    assert (spec.logit_scale, spec.logit_bias) == (shown["scale"], shown["bias"])

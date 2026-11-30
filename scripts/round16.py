@@ -430,9 +430,51 @@ def test(args) -> None:
     round13.log(f"criteria {res['criteria']}: wrote {rel(TEST)}")
 
 
+# ---------------------------------------------------------------- the probability shown, after the test
+DISPLAY = ROOT / "results" / "round16_display.json"
+TOP = 50  # the frames of a description a search shows the probability of: each model's first fifty
+
+
+def display(args) -> None:
+    """The probability a search shows with each result (whenframe.encoder.Encoder.probability: the first model's
+    sigmoid of its cosine). The small model's frames go through whenframe's model before any cosine, so PE core's
+    logit scale, with the bias at even odds for a cosine of 0.2, put nearly every result of a search of the demo's
+    library at 100 %. Its scale and bias are set here, after the test, on DiDeMo's tuning descriptions: the logits of
+    each description's first fifty frames get the mean and the spread of the standard model's, SigLIP 2 B/16 through
+    v3, as a search shows them. A search's ranking does not use them, so the test's numbers stay as they are; a
+    result shown at under 0.5 % is left out of a search's list, as with the standard model."""
+    from compare import Benchmarks, candidate
+
+    from whenframe.encoder import MODELS
+
+    b = Benchmarks(args)
+    small = candidate(json.loads(TUNED.read_text())["small"]["spec"])
+    v3 = candidate("v3=whenframe/data/temporal-siglip2-base.npz@1")  # the standard model's first model, as shipped
+    tops = {}
+    for name, c in (("siglip2-base", v3), ("small", small)):
+        f, _, text = b.didemo(c, "train")
+        cos = np.asarray(text, np.float32) @ np.asarray(f.emb, np.float32).T
+        tops[name] = np.sort(cos, axis=1)[:, -TOP:]
+        tops[f"{name}_frames"] = len(f.times)
+    spec, before = MODELS["siglip2-base"], MODELS["pe-core-s16-240"]
+    shown = spec.logit_scale * tops["siglip2-base"] + spec.logit_bias  # SigLIP 2's logits, as a search shows them
+    scale = float(shown.std() / tops["small"].std())
+    bias = float(shown.mean() - scale * tops["small"].mean())
+    record = {
+        "descriptions": int(len(shown)), "top": TOP, "frames": tops["siglip2-base_frames"],
+        "siglip2-base": {"logit_mean": float(shown.mean()), "logit_sd": float(shown.std()),
+                         "scale": spec.logit_scale, "bias": spec.logit_bias},
+        "small": {"cosine_mean": float(tops["small"].mean()), "cosine_sd": float(tops["small"].std()),
+                  "before": {"scale": before.logit_scale, "bias": before.logit_bias},
+                  "scale": round(scale, 4), "bias": round(bias, 4)},
+    }  # fmt: skip
+    DISPLAY.write_text(json.dumps(record, indent=1) + "\n")
+    print(json.dumps(record, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["bank", "tune", "cost", "stage1", "stage2", "test"])
+    ap.add_argument("stage", choices=["bank", "tune", "cost", "stage1", "stage2", "test", "display"])
     ap.add_argument("--parallel", type=int, default=2, help="stage2: runs trained at once")
     ap.add_argument("--annotations", help="DiDeMo's didemo_train.json")
     ap.add_argument("--test-annotations")
@@ -446,7 +488,8 @@ def main() -> None:
     ap.add_argument("--web", help="test: the folder of the web tower (scripts/small.py web)")
     ap.add_argument("--ort", help="test: onnxruntime-web's dist folder (scripts/web_text.mjs)")
     args = ap.parse_args()
-    stages = {"bank": bank, "tune": tune, "cost": cost, "stage1": stage1, "stage2": stage2, "test": test}
+    stages = {"bank": bank, "tune": tune, "cost": cost, "stage1": stage1, "stage2": stage2, "test": test,
+              "display": display}  # fmt: skip
     stages[args.stage](args)
 
 

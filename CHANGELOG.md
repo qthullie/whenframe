@@ -25,6 +25,9 @@
   Actions to the bytes measured (`scripts/small.py release --model
   pe-core-s16-240`, checked against `models/pe-core-s16-240`), with the
   text tower for a browser, and its query bank and weights in the package.
+  The probability shown with each of its results was set after the test on
+  DiDeMo's tuning descriptions, as sure as the standard model shows its own
+  first frames (`results/round16_display.json`); rankings do not use it.
   New libraries keep the current model unless asked. The README's
   comparison has its column.
 - `whenframe index --model large`: the large model, tested once in the
