@@ -2728,3 +2728,43 @@ searched, and nothing was measured.
 The reference, the current model with its text towers in 8 bits, is
 measured again by the same code: its numbers must be the twelfth round's.
 The test runs next, once.
+
+### The test
+
+**Run once** (`scripts/round16.py test`; `results/round16_test.json`), on
+30 November from 21:46 UTC, after the record above was pushed:
+
+- 56: the small model's files weigh 101.3 MB, its encoder's five 94.4 MB and
+  whenframe's two 6.8 MB, where at most 150 MB was asked (met);
+- 57: its mean on the four tests is 37.93 (DiDeMo 23.8, Charades-STA 48.5,
+  YouCook2 26.6, UnAV-100 52.9), 86.8 % of the current model's 43.70, where
+  37.15 was asked (met);
+- 58: on DiDeMo's test it puts the right video among its first five for
+  40.1 % of the descriptions, against EventFormer's 25.4 % (met);
+- 59: indexing with it costs 5.41 CPU minutes per hour of DiDeMo's test
+  videos, against 12.60 for the current model, 43 %, where at most half was
+  asked (met); the small model adds 0.043 of them, v3 0.044 and v4 0.046;
+- 60: a search of the demo's library peaked at 0.29 GB at most over the
+  three descriptions, where at most 0.5 GB was asked, the current model's
+  at 1.34 GB (met).
+
+The reference gave the twelfth round's numbers exactly (mean 43.70). Beside,
+deciding nothing: the encoder alone has a mean of 34.27 (DiDeMo 20.1,
+Charades-STA 41.1, YouCook2 23.0, UnAV-100 52.9), and the small model finds
+more than it (855 items better, 391 worse, sign test p = 3.2e-40); against
+the current model, 542 items better and 1,209 worse. The thirteenth round's
+small model had a mean of 36.14. The small model's text tower embeds a
+description in a browser in 128 ms (median of 221), after 1.5 seconds to
+load, from files of 64.9 MB; trained without Charades-STA's videos it finds
+41.3 on Charades-STA's test (48.5 with them), without YouCook2's 23.4 on
+YouCook2's (26.6).
+
+**Decision.** Criteria 56 to 60 are met, so whenframe ships the small model
+as `whenframe index --model small`: PE core S/16 read at 240 pixels, both
+its towers' weights in 8 bits, its frames through whenframe's model taught
+by the large one, from a release built again by GitHub Actions as models-3
+was. A library built with it is indexed and searched with it, and the demo
+site searches its library with it in the browser, a description of the
+visitor's own embedded there without a server. The current model stays the
+default for new libraries; libraries already indexed keep their model. The
+test is not run again.
