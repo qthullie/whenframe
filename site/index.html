@@ -199,6 +199,9 @@
   .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
   .box h3 { margin: 0 0 8px; font-size: 16px; }
   .box p, .box li { color: var(--ink2); font-size: 15px; }
+  .box ul { margin: 8px 0 0; padding-left: 20px; }
+  .box li + li { margin-top: 8px; }
+  .box li b { color: var(--ink); }
   pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto;
         font-size: 13px; margin: 8px 0 0; }
   footer { color: var(--muted); font-size: 13px; padding: 24px 0 48px; border-top: 1px solid var(--line); }
@@ -305,7 +308,8 @@
       <details class="table"><summary>The numbers as a table</summary><table id="chart-table"></table></details>
     </figure>
     <p class="note">Where whenframe is not first: placing a moment in a video it was never trained on, a 7-billion-parameter
-      vision-language model on a GPU does better. The protocol of each test was written before it ran, and the
+      vision-language model on a GPU does better, and TFVTG, a language model with vision-language models, about as well
+      (50.0 % against 49.9 %). The protocol of each test was written before it ran, and the
       criteria it missed are listed with the ones it met:
       <a href="https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md">results</a> ·
       <a href="https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md">protocol</a>.</p>
@@ -329,6 +333,18 @@ whenframe supercut "fireworks" -o fireworks.mp4</pre>
         written in French are translated there too, then searched. <code>whenframe serve</code> opens the same
         search in your browser, and links each moment to Immich or Jellyfin.</p>
       <p>MIT licence. The weights of whenframe's own models are for research and non-commercial use.</p>
+    </div>
+    <div class="box">
+      <h3>Two more sizes, being trained</h3>
+      <p>Each will be tested once against the current model, under criteria written before any of its numbers.</p>
+      <ul>
+        <li><b>Large</b>, for a computer that can give indexing more time: PE core L/14 in place of PE core B/16, for
+          about two and a half times the indexing time. It ships if it finds at least 1 point more on average on the
+          four tests, and loses at most 1 point on any of them.</li>
+        <li><b>Small</b>, for a phone's browser: PE core S/16 at 240 pixels, 94.4 MB, taught by the large one. If it
+          reaches 85 % of the current model's mean, this page searches with it, your own descriptions embedded in
+          your browser, without a server. The first small model reached 82.7 %, so it was not shipped.</li>
+      </ul>
     </div>
   </section>
 

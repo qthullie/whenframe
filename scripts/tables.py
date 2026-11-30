@@ -1159,18 +1159,22 @@ def round13_tables() -> dict[str, str]:
 
 
 def readme_compare() -> dict[str, str]:
-    """The README's comparison: whenframe's model (v3 and v4 together, the eleventh round's test), on a CPU, beside
-    what others do on the same test sets: published systems as their authors report them (results/published_*.json),
-    the home tools' ways run here on the same videos."""
-    names = ("round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail", "didemo_test")
+    """The README's comparison: whenframe's model as it ships (v3 and v4 together, their text towers in 8 bits: the
+    twelfth round's test, measured again by the thirteenth round's), on a CPU, beside what others do on the same test
+    sets: published systems as their authors report them (results/published_*.json), the home tools' ways run here on
+    the same videos. On Charades-STA, beside systems never trained on it, the eleventh round's runs trained without
+    its videos (their text towers in full precision: the only measure of them)."""
+    names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
+             "didemo_test")  # fmt: skip
     files = [RESULTS / f"{n}.json" for n in names]
     if not all(f.exists() for f in files):
         return {}
-    r, pub, zero, th, first = (json.loads(f.read_text()) for f in files)
+    now, r, pub, zero, th, first = (json.loads(f.read_text()) for f in files)
     best, top = max(pub["video_retrieval"].items(), key=lambda kv: kv[1]["R@5"])
     # the three best published without training on Charades-STA, the lowest first
     others = sorted(sorted(zero["zero_shot"], key=lambda x: -x["R1@0.5"])[:3], key=lambda x: x["R1@0.5"])
-    video, moment = r["fusion"]["didemo"]["full"]["video"]["R@5"], r["fusion"]["didemo"]["value"]
+    shipped = now["current"]["didemo"]
+    video, moment = shipped["full"]["video"]["R@5"], shipped["value"]
     rows = [
         ["**Find the video** among 979 (DiDeMo, in the first 5)", f"**{pct(video)} %**",
          f"{top['R@5']:.1f} % {best}, trained on DiDeMo, on a GPU · {pct(th['middle']['R@5'])} % one image per video"],

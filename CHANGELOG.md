@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The README and the demo site give the numbers of whenframe's model as it
+  ships, its text towers in 8 bits (the twelfth round's test): the right video
+  among the first five for 50.9 % of DiDeMo's test descriptions, where they
+  gave the eleventh round's 51.1 %, measured in full precision. They say which
+  two more sizes of whenframe's model are being trained and what each must
+  reach on its test to ship, and the site's note on Charades-STA says that
+  TFVTG places a moment about as well (50.0 % against 49.9 %).
+- The fourteenth round's part B measured EmbeddingGemma 2 in place of CLAP
+  and of the transcript: it found less on both tuning sets (5.64 points less
+  on UnAV-100, 3.88 on YouCook2), so it is kept for neither. The fifteenth
+  round's PE core S/16 read at 256 pixels indexed at 0.03 % over half the
+  current model's cost, so that round ended at its first stage; the sixteenth
+  reads it at 240 pixels, at 43 % of the cost, and trains whenframe's model on
+  its frames. The tool is unchanged.
 - The thirteenth round tested a small model for phones once: PE core S/16 at
   224 pixels, with whenframe's model trained on its frames and taught by v3
   and v4 together (`scripts/round13.py`). Its files weigh 101 MB, a search of

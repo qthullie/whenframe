@@ -189,18 +189,19 @@ def preview(out: Path, scheme: str) -> None:
 
 
 def summary() -> dict:
-    """The page's numbers, from the benchmark's results like the docs' (scripts/tables.py, readme_compare):
-    whenframe's on DiDeMo's test and on Charades-STA, one image per video's, and what others report."""
-    get = {
-        n: json.loads((ROOT / "results" / f"{n}.json").read_text())
-        for n in ("round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail", "didemo_test")
-    }
-    r, video = get["round11_test"], get["round11_test"]["fusion"]["didemo"]["full"]["video"]
+    """The page's numbers, from the benchmark's results like the README's (scripts/tables.py, readme_compare):
+    whenframe's model as it ships on DiDeMo's test, trained without Charades-STA's videos on Charades-STA, one image
+    per video's, and what others report."""
+    names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
+             "didemo_test")  # fmt: skip
+    get = {n: json.loads((ROOT / "results" / f"{n}.json").read_text()) for n in names}
+    r, shipped = get["round11_test"], get["round13_test"]["current"]["didemo"]
+    video = shipped["full"]["video"]
     name, best = max(get["published_didemo"]["video_retrieval"].items(), key=lambda kv: kv[1]["R@5"])
     others = sorted(get["published_charades"]["zero_shot"], key=lambda x: -x["R1@0.5"])[:2]
     return {
         "video": video["R@5"], "video_r1": video["R@1"],
-        "moment": r["fusion"]["didemo"]["value"], "one_image": get["didemo_test_thumbnail"]["middle"]["R@5"],
+        "moment": shipped["value"], "one_image": get["didemo_test_thumbnail"]["middle"]["R@5"],
         "published": {"name": name, "R@5": best["R@5"] / 100},
         "keyframe": get["didemo_test"]["scene"]["corpus"]["R@5 IoU>=0.5"],  # one keyframe per shot, the moments
         "charades": r["fusion-no-charades"]["charades"]["value"],
