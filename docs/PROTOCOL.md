@@ -2286,6 +2286,29 @@ its numbers must be the twelfth round's. Beside, deciding nothing: PE core
 L/14 alone, and each left-out run on the test it left out. The test runs
 once, after part B's cost is added here.
 
+**Part B's cost, added before the test** (`scripts/round14.py hear-choose`;
+`results/round14_partb.json`). Once the tests' frames were embedded (the
+last, Charades-STA's, on 30 November at 11:40 UTC: 1,334 videos and 39,414
+frames, at the instants of PE core B/16's), with the machine to itself,
+v3, v4 and v6 were timed over the 25,879 frames of DiDeMo's 979 test videos
+that the benchmark searches (7.90 hours of video), each on its encoder's
+frames:
+
+| whenframe's model over DiDeMo's test frames | CPU min per hour | per frame |
+|---|---|---|
+| v3, on SigLIP 2 B/16's frames | 0.043 | 0.78 ms |
+| v4, on PE core B/16's frames | 0.047 | 0.86 ms |
+| v6, on PE core L/14's frames | 0.048 | 0.88 ms |
+
+| indexing an hour of video, with what each hears | image towers, decoding included | whenframe's model | CLAP | transcription | CPU min per hour |
+|---|---|---|---|---|---|
+| the large model (v3 and v6) | 25.74 | 0.09 | 4.68 | 8.15 | 38.65 |
+| the current model (v3 and v4) | 10.11 | 0.09 | 4.68 | 8.15 | 23.03 |
+
+Read as fixed above, criterion 48 compares 38.65 with three times 23.03,
+69.09: the large model costs 1.68 times what the current model costs. The
+test records it with criteria 49 and 50.
+
 ## Fifteenth round: the small model again, taught by the large one
 
 Written before any of its numbers was computed, and before the fourteenth

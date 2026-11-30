@@ -1,0 +1,56 @@
+{
+ "higher": [],
+ "gains_points": {},
+ "kept": {
+  "unav": false,
+  "youcook2": false
+ },
+ "weights": {},
+ "large_tuning": {
+  "with_eg2": {},
+  "without": {
+   "unav": 0.45128205128205134,
+   "youcook2": 0.3505654281098546
+  }
+ },
+ "hearing": {
+  "cpu_min_per_hour": {
+   "clap": 4.678480321143998,
+   "transcript": 8.147647089104836
+  },
+  "from": "results/unav_test.json, results/youcook2_test.json"
+ },
+ "adapters": {
+  "v3": {
+   "cpu_min_per_hour": 0.04280851675802541,
+   "cpu_ms_per_frame": 0.7843540771668148,
+   "frames": 25879,
+   "hours": 7.902749538421631
+  },
+  "v6": {
+   "cpu_min_per_hour": 0.047841865848314916,
+   "cpu_ms_per_frame": 0.8765770313767925,
+   "frames": 25879,
+   "hours": 7.902749538421631
+  },
+  "v4": {
+   "cpu_min_per_hour": 0.047192128560673896,
+   "cpu_ms_per_frame": 0.8646722953746279,
+   "frames": 25879,
+   "hours": 7.902749538421631
+  }
+ },
+ "cost": {
+  "large": 38.65390767688638,
+  "current": 23.029166127131617,
+  "limit": 69.08749838139485,
+  "ratio": 1.6784762185264972,
+  "encoders": {
+   "siglip2-base+pe-core-l14-224": 25.737129884031205,
+   "siglip2-base+pe-core-b16": 10.113038071564086
+  },
+  "options": {
+   "neither": 38.65390767688638
+  }
+ }
+}
