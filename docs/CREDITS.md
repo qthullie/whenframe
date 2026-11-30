@@ -24,6 +24,13 @@
   and onnx-community's conversion of its text tower with its weights
   compressed to 8 bits, as the release models-2 publishes it
   ([models/text-int8](https://github.com/qthullie/whenframe/tree/main/models/text-int8)).
+- Perception Encoder's PE core L/14 (`--model large`): same paper and the same
+  licence. whenframe downloads timm's tokenizer and both towers as whenframe's
+  release models-3 publishes them, exported from timm's weights
+  (PE-Core-L-14-336) with the image tower read at 224 pixels and the text
+  tower's weights compressed to 8 bits, with Meta's licence and a NOTICE of
+  what was changed
+  ([models/pe-core-l14-224](https://github.com/qthullie/whenframe/tree/main/models/pe-core-l14-224)).
 - CLAP (`--sounds`): Wu et al., *Large-scale Contrastive Language-Audio
   Pretraining*, ICASSP 2023; LAION's larger_clap_general weights (Apache 2.0),
   in Xenova's ONNX conversion.
@@ -32,8 +39,8 @@
   faster-whisper (SYSTRAN, MIT) on CTranslate2.
 - The query banks hold embeddings of DiDeMo training descriptions (BSD 2-Clause);
   see [whenframe/data/NOTICE](https://github.com/qthullie/whenframe/blob/main/whenframe/data/NOTICE).
-- whenframe's own models (v3 on SigLIP 2 B/16's frames, v4 on PE core B/16's)
-  were trained on DiDeMo's training videos (Flickr,
+- whenframe's own models (v3 on SigLIP 2 B/16's frames, v4 on PE core B/16's,
+  v6 on PE core L/14's for `--model large`) were trained on DiDeMo's training videos (Flickr,
   Creative Commons licences, some non-commercial) with TEMPO-HL's sentences
   (Hendricks et al., EMNLP 2018, BSD 2-Clause), MSR-VTT's training clips (Xu
   et al., CVPR 2016; YouTube), Charades-STA's training videos (Charades,
@@ -59,6 +66,6 @@
 ## Licence
 
 MIT, except the weights of whenframe's own models
-(`whenframe/data/temporal-siglip2-base.npz` and `temporal-pe-core-b16.npz`;
-`--no-temporal` does without them): research and non-commercial use, as the
+(`whenframe/data/temporal-siglip2-base.npz`, `temporal-pe-core-b16.npz` and
+`temporal-pe-core-l14-224.npz`; `--no-temporal` does without them): research and non-commercial use, as the
 videos they were trained on.

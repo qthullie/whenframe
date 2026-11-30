@@ -1,13 +1,16 @@
 bank-siglip2-base.npy, bank-siglip2-b32.npy, bank-siglip2-so400m.npy,
-bank-pe-core-b16.npy
+bank-pe-core-b16.npy, bank-pe-core-l14-224.npy
 
 SigLIP 2 base (google/siglip2-base-patch16-224), B/32
 (google/siglip2-base-patch32-256), So400m (google/siglip2-so400m-patch14-224,
-through Immich's ONNX export) and Perception Encoder's PE core B/16 (Meta,
-Apache 2.0, through onnx-community's ONNX export) text embeddings, rounded to
+through Immich's ONNX export), Perception Encoder's PE core B/16 (Meta,
+Apache 2.0, through onnx-community's ONNX export) and PE core L/14 (Meta,
+Apache 2.0, exported from timm/PE-Core-L-14-336 by scripts/small.py, as
+whenframe's release models-3 publishes it) text embeddings, rounded to
 float16, of the same 4,096 descriptions from the training split of DiDeMo;
-SigLIP 2 base's and PE core B/16's by their text towers with their weights in
-8 bits, as whenframe searches with them since the twelfth round:
+SigLIP 2 base's, PE core B/16's and PE core L/14's by their text towers with
+their weights in 8 bits, as whenframe searches with them (the first two since
+the twelfth round, L/14's since the fourteenth):
 
     Lisa Anne Hendricks, Oliver Wang, Eli Shechtman, Josef Sivic, Trevor Darrell
     and Bryan Russell. Localizing Moments in Video with Natural Language.
@@ -19,13 +22,17 @@ outside the benchmark's tuning set; `bank()` in scripts/didemo.py rebuilds
 them from the annotations. The file holds embeddings only: no description
 text and no video.
 
-temporal-siglip2-base.npz, temporal-pe-core-b16.npz
+temporal-siglip2-base.npz, temporal-pe-core-b16.npz,
+temporal-pe-core-l14-224.npz
 
 whenframe's temporal models (whenframe/temporal.py), applied by default to the
 frames of a new library (`whenframe index --no-temporal` leaves them out). temporal-siglip2-base.npz is model v3 of
 docs/PROTOCOL.md's seventh round, on SigLIP 2 B/16's frames;
 temporal-pe-core-b16.npz is model v4 of its ninth round, the same recipe on
-PE core B/16's frames, which a library searches with v3's. Each is one
+PE core B/16's frames, which a library searches with v3's;
+temporal-pe-core-l14-224.npz is model v6 of its fourteenth round, the same
+recipe on PE core L/14's frames, which a library built with
+`whenframe index --model large` searches with v3's. Each is one
 run of scripts/temporal.py on the frames and descriptions of
 
 - DiDeMo's training videos: Flickr videos from YFCC100M, each under its own
