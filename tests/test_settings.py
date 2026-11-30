@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from whenframe import Library, SearchConfig, Searcher, Settings, temporal
-from whenframe.encoder import FUSED, MODELS
+from whenframe.encoder import FUSED, LARGE_LIBRARY, MODELS
 from whenframe.search import chosen
 from whenframe.sounds import SoundConfig
 from whenframe.speech import SpeechConfig
@@ -20,6 +20,9 @@ SHIPPED = json.loads((ROOT / "results" / "round7_tuned.json").read_text())["v3"]
 # what was chosen for v3 and v4 searched together, the tenth round's fusion tested in the eleventh
 FUSION = json.loads((ROOT / "results" / "round11_tuned.json").read_text())["fusion"]
 BOTH = ("siglip2-base+pe-core-b16", "temporal-siglip2-base+temporal-pe-core-b16")
+# the large model, v3 and v6 searched together, as the fourteenth round chose it on the tuning sets and tested it
+STAGE2 = json.loads((ROOT / "results" / "round14_stage2.json").read_text())
+LARGE = json.loads((ROOT / "results" / "round14_tuned.json").read_text())[STAGE2["large"]]
 
 
 def library(folder: Path, model: str, temporal_model: str = "") -> Library:
@@ -83,3 +86,22 @@ def test_the_fusion_ranks_frames_as_the_benchmark_measured_it(tmp_path):
     got = s.ranking_scores({"siglip2-base": a, "pe-core-b16": b})
     assert np.allclose(got, compare.fused(a[:, None], b[:, None], FUSION["fuse"][2])[:, 0])
     assert s._on_first_scale  # what is said is added with its weight as it is, as with one model
+
+
+def test_the_large_model_has_the_settings_chosen_with_it(tmp_path):
+    c = Searcher(library(tmp_path, LARGE_LIBRARY, temporal.for_library(LARGE_LIBRARY))).config
+    sp = LARGE["speech"]
+    assert (c.speech.weight, c.speech.pad, c.speech.normalise, c.sound.weight) == (
+        sp["weight"], sp["pad"], sp["normalise"], LARGE["sound_weight"])  # fmt: skip
+    assert FUSED[LARGE_LIBRARY].weights == (1.0, STAGE2["weight"]) == (1.0, LARGE["fuse"][2])  # PE's weight, 2
+
+
+def test_the_large_model_ranks_frames_as_the_benchmark_measured_it(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import compare
+
+    rng = np.random.default_rng(1)
+    a, b = rng.normal(0.10, 0.05, 500), rng.normal(0.15, 0.04, 500)
+    s = Searcher(library(tmp_path, LARGE_LIBRARY, temporal.for_library(LARGE_LIBRARY)), SearchConfig(bank=0))
+    got = s.ranking_scores({"siglip2-base": a, "pe-core-l14-224": b})
+    assert np.allclose(got, compare.fused(a[:, None], b[:, None], STAGE2["weight"])[:, 0])

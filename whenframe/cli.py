@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
 from pathlib import Path
 
 from . import __version__, temporal
-from .encoder import BACKENDS, DEFAULT_LIBRARY
+from .encoder import BACKENDS, DEFAULT_LIBRARY, LIBRARIES
 from .library import Library, Settings
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .video import find_media
@@ -31,12 +32,22 @@ def open_library(args) -> Library:
     overrides = {k: v for k, v in (("fps", args.fps), ("dedup", args.dedup)) if v is not None}
     if args.no_photos:
         overrides["photos"] = False
-    if not (Path(args.library) / "config.json").exists() and not args.no_temporal:
-        # a new library's frames go through whenframe's models, v3 for SigLIP 2 B/16's and v4 for PE core B/16's
-        # (docs/RESULTS.md, eleventh round); a library already built keeps the models it was built with
-        names = temporal.for_library(DEFAULT_LIBRARY)
-        if names:
-            overrides["temporal"] = names
+    config = Path(args.library) / "config.json"
+    if config.exists():  # a library already built keeps the models it was built with
+        built = json.loads(config.read_text()).get("model", DEFAULT_LIBRARY)
+        if args.model and LIBRARIES[args.model] != built:
+            raise SystemExit(f"{args.library} was indexed with {built}: --model {args.model} needs a library of its "
+                             "own (--library FOLDER)")  # fmt: skip
+    else:
+        model = LIBRARIES[args.model or "standard"]
+        if model != DEFAULT_LIBRARY:
+            overrides["model"] = model
+        if not args.no_temporal:
+            # a new library's frames go through whenframe's models: v3 for SigLIP 2 B/16's, and v4 for PE core B/16's
+            # (docs/RESULTS.md, eleventh round) or v6 for PE core L/14's (the large model, fourteenth round)
+            names = temporal.for_library(model)
+            if names:
+                overrides["temporal"] = names
     lib = Library(args.library, Settings(**overrides) if overrides else None, backend=args.backend)
     if args.speech:
         lib.enable_speech(args.speech)
@@ -171,6 +182,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def indexing_options(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--model", choices=list(LIBRARIES), default=None,
+                       help="the model a new library is indexed and searched with: standard (SigLIP 2 B/16 and PE "
+                            "core B/16, through whenframe's v3 and v4; the default) or large (SigLIP 2 B/16 and PE "
+                            "core L/14, through v3 and v6: it finds more, for about LARGE_COST times the indexing "
+                            "time and 1.6 GB more to download; docs/RESULTS.md, fourteenth round); fixed for a "
+                            "library")  # fmt: skip
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
         p.add_argument("--backend", choices=BACKENDS, default=None,
@@ -179,9 +196,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--no-photos", action="store_true", help="index videos only, not the photos next to them "
                        "(fixed for a library)")  # fmt: skip
         no_temporal = (
-            "keep the frame embeddings as SigLIP 2 B/16 and PE core B/16 give them, without whenframe's models v3 "
-            "and v4 (by default a new library goes through them; their weights are for research and non-commercial "
-            "use; docs/CREDITS.md); fixed for a library"
+            "keep the frame embeddings as the image encoders give them, without whenframe's models (v3 and v4, or v3 "
+            "and v6 with --model large: by default a new library goes through them; their weights are for research "
+            "and non-commercial use; docs/CREDITS.md); fixed for a library"
         )
         p.add_argument("--no-temporal", action="store_true", help=no_temporal)
         p.add_argument("--speech", choices=["base", "small"], default=None,

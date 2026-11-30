@@ -1,5 +1,6 @@
 import json
 import sys
+from importlib import resources
 from pathlib import Path
 
 import numpy as np
@@ -7,6 +8,7 @@ import pytest
 
 from whenframe import temporal
 
+ROOT = Path(__file__).resolve().parents[1]
 DIM, WIDTH, LAYERS, HEADS = 16, 8, 2, 2
 
 
@@ -278,6 +280,9 @@ def test_the_export_keeps_the_search_settings_chosen_for_the_model(tmp_path):
 def test_each_library_goes_through_the_temporal_models_measured_with_its_models():
     assert temporal.for_library("siglip2-base") == "temporal-siglip2-base"
     assert temporal.for_library("siglip2-base+pe-core-b16") == "temporal-siglip2-base+temporal-pe-core-b16"
+    large = "temporal-siglip2-base+temporal-pe-core-l14-224"  # v3 and v6, the large model
+    assert temporal.for_library("siglip2-base+pe-core-l14-224") == large
+    assert temporal.for_library("pe-core-l14-224") == ""  # v6 alone was not tested
     assert temporal.for_library("siglip2-base+siglip2-b32") == ""  # never measured with one
     assert temporal.for_library("siglip2-so400m") == ""
 
@@ -285,3 +290,11 @@ def test_each_library_goes_through_the_temporal_models_measured_with_its_models(
 def test_the_package_ships_v4_for_pe_core():
     p = temporal.load(name="temporal-pe-core-b16.npz")
     assert p["in_w"].shape == (1024, 256) and (p["layers"], p["heads"]) == (2, 4) and "search" not in p
+
+
+def test_the_package_ships_v6_for_pe_core_l14_as_tested():
+    p = temporal.load(name="temporal-pe-core-l14-224.npz")
+    assert p["in_w"].shape == (1024, 256) and (p["layers"], p["heads"]) == (2, 4) and "search" not in p
+    shipped = resources.files("whenframe.data").joinpath("temporal-pe-core-l14-224.npz").read_bytes()
+    tested = ROOT / "results" / "temporal" / "temporal-pe-core-l14-224-v6.npz"
+    assert not tested.exists() or tested.read_bytes() == shipped  # the weights files are not in git

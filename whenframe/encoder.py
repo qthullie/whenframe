@@ -82,6 +82,7 @@ class ModelSpec:
 
 RELEASE = "https://github.com/qthullie/whenframe/releases/download/models-1"  # files no model hub serves
 RELEASE2 = "https://github.com/qthullie/whenframe/releases/download/models-2"  # the text towers in 8 bits
+RELEASE3 = "https://github.com/qthullie/whenframe/releases/download/models-3"  # PE core L/14's towers (large model)
 SIGLIP2_BASE = (
     "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
     "ba1f3b0843f24bc5417d38e19c37b287d719b2f4"
@@ -162,17 +163,29 @@ MODELS = {
             ("s16", 256): (50.0, 0.5, 0.25), ("s16", 240): (20.0, 0.5, 0.5),
         }.items()
     },
-    # the fourteenth round's candidate for a large model (docs/PROTOCOL.md, scripts/small.py): PE core L/14 (Apache
-    # License 2.0), exported here from timm's weights with its image tower at 224 pixels in float, one frame at a time
-    # as PE core B/16's, and its text tower's weights in 8 bits; measured from files in whenframe's cache, which no
-    # release serves yet; its logit scale open_clip's (scripts/small.py export), the bias at even odds for a cosine
-    # of 0.2 as PE core B/16's. Its query bank and spans' strength as chosen on the tuning sets
-    # (results/round14_bank.json)
+    # the large model's (fourteenth round, docs/PROTOCOL.md): PE core L/14 (Apache License 2.0), exported from timm's
+    # weights with its image tower at 224 pixels in float, one frame at a time as PE core B/16's, and its text tower's
+    # weights in 8 bits (scripts/small.py), which no model hub serves: whenframe's release models-3 does, built there
+    # again (.github/workflows/models.yml); its logit scale open_clip's, the bias at even odds for a cosine of 0.2 as
+    # PE core B/16's. Its query bank and spans' strength as chosen on the tuning sets (results/round14_bank.json)
     "pe-core-l14-224": ModelSpec(
         "whenframe/pe-core-l14-224", 224, 99.8857, -19.9771, vision_file="onnx/vision_model_one.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, clean="none", text_openvino=True,
         bank_beta=10.0, bank_lambda=1.0, spans_lambda=0.5,
+        sources=(
+            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-L-14-336/resolve/"
+             "8eff41b3f687e50a323662c2dda5eb3588c6dd35/tokenizer.json",
+             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
+            ("onnx/text_model_int8.xml", f"{RELEASE3}/pe-core-l14-224-text-int8.xml",
+             "cc333c8de1f2496393c400ed0331ebd43a19edcce3d16236c61af357b6577938"),
+            ("onnx/text_model_int8.bin", f"{RELEASE3}/pe-core-l14-224-text-int8.bin",
+             "e0f051ef1e42c09b188f2ceaff0bde47da0425b71c5bc2c6d402f7815bb389f8"),
+            ("onnx/vision_model_one.xml", f"{RELEASE3}/pe-core-l14-224-vision.xml",
+             "f227508a370cf6185c6bbb12d9a5986d45b284428a051ab5c9155f770e9b2720"),
+            ("onnx/vision_model_one.bin", f"{RELEASE3}/pe-core-l14-224-vision.bin",
+             "e531904dc1837239f4698a8ad394bd82a73144cb508e8d83b6394aa6518b5b5e"),
+        ),
     ),
 }  # fmt: skip
 DEFAULT_MODEL = "siglip2-base"  # the encoder of a text alone (the demo's server) and of the first model's scores
@@ -180,6 +193,9 @@ DEFAULT_MODEL = "siglip2-base"  # the encoder of a text alone (the demo's server
 # together (docs/RESULTS.md, eleventh round). Libraries built in the modes of earlier versions keep their models:
 # SigLIP 2 B/16 alone (standard), B/32 (economy), both (precision), So400m (large until the eleventh round).
 DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
+# the large model (fourteenth round): SigLIP 2 B/16 and PE core L/14, searched through v3 and v6 together
+LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
+LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY}  # `whenframe index --model`
 # weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
 FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
 
@@ -199,7 +215,10 @@ class Fused:
     sound_weight: float
 
 
-FUSED = {"siglip2-base+pe-core-b16": Fused((1.0, 0.75), 0.005, 5.0, "raw", 1.5)}
+FUSED = {
+    "siglip2-base+pe-core-b16": Fused((1.0, 0.75), 0.005, 5.0, "raw", 1.5),  # v3 and v4 (eleventh round)
+    "siglip2-base+pe-core-l14-224": Fused((1.0, 2.0), 0.005, 5.0, "raw", 2.0),  # v3 and v6 (fourteenth round)
+}
 
 
 def cache_dir() -> Path:
