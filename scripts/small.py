@@ -8,8 +8,8 @@ pixels in the fifteenth, at 240 in the sixteenth), PE core L/14 for a large one,
     NNCF_PYTHON -I scripts/small.py compress --folder DIR --text-only   # L/14: its text tower alone
     python scripts/small.py one --folder DIR                       # L/14: its image tower in float, for OpenVINO
     python scripts/small.py install --folder DIR                   # into whenframe's cache, as MODELS names it
-    python scripts/small.py measured --folder DIR                  # L/14: what `release` compares with
-    python scripts/small.py release --out DIR                      # L/14, built again for the release models-3
+    python scripts/small.py measured --model M --folder DIR        # what `release` compares with (L/14, S/16 at 240)
+    python scripts/small.py release --model M --out DIR            # built again for the release models-3 or models-4
 
 `sample` decodes the ninth round's 16 frames of DiDeMo's tuning videos (the middle cached frame of the first 16
 videos with a description) at 224, 240, 256 and 384 pixels, squashed as the tool squashes frames, with one description
@@ -32,10 +32,11 @@ PE core L/14 keeps its image tower in float, as PE core B/16's (`one`: saved for
 scripts/pe_core.py's `one` saves B/16's, and its embeddings of the sample compared with the reference's); only its
 text tower's weights go to 8 bits (`compress --text-only`). Its weights, 2.7 GB in float32, are held once in memory.
 
-PE core L/14's towers are the large model's, which whenframe downloads from its release models-3: `release` builds them
-again where that release is published (.github/workflows/models.yml), by the steps the fourteenth round measured
-them through, and checks them against the towers measured, whose embeddings of fixed inputs and files' SHA-256
-`measured` wrote (models/pe-core-l14-224/check.npz and check.json).
+PE core L/14's towers are the large model's, which whenframe downloads from its release models-3, and PE core S/16's
+at 240 pixels the small model's, from models-4 (with the text tower for a browser, `web`): `release` builds them again
+where that release is published (.github/workflows/models.yml), by the steps the fourteenth or sixteenth round
+measured them through, and checks them against the towers measured, whose embeddings of fixed inputs and files'
+SHA-256 `measured` wrote (models/MODEL/check.npz and check.json).
 """
 
 from __future__ import annotations
@@ -77,15 +78,28 @@ VISION, TEXT = "onnx/vision_model.onnx", "onnx/text_model.onnx"
 VISION8, TEXT8 = "onnx/vision_model_int8.xml", "onnx/text_model_int8.xml"
 ONE = "onnx/vision_model_one.xml"  # an image tower in float, one frame at a time (PE core B/16's and L/14's)
 WEB = "onnx/text_model_web.onnx"  # the text tower for a browser: TEXT8's 8-bit weights, in ONNX
-# the large model's towers as whenframe's release models-3 serves them, and what `release` compares them with
-RELEASE_MODEL = "pe-core-l14-224"
-RELEASED = ROOT / "models" / RELEASE_MODEL
-RELEASE_ASSETS = {
-    "pe-core-l14-224-vision.xml": ONE,
-    "pe-core-l14-224-vision.bin": ONE.replace(".xml", ".bin"),
-    "pe-core-l14-224-text-int8.xml": TEXT8,
-    "pe-core-l14-224-text-int8.bin": TEXT8.replace(".xml", ".bin"),
-}
+# the towers whenframe's releases serve: each one's release, the steps after `export` and `check` that built the towers
+# measured, the image tower `measured` and `release` embed fixed images with, and each file published, by its name in
+# the release; what `release` compares them with is in models/MODEL (`measured`)
+RELEASES = {
+    "pe-core-l14-224": {  # the large model's (fourteenth round)
+        "name": "PE core L/14", "release": "models-3", "round": "fourteenth",
+        "steps": (["one"], ["compress", "--text-only"]), "image": ONE,
+        "assets": {"pe-core-l14-224-vision.xml": ONE, "pe-core-l14-224-vision.bin": ONE.replace(".xml", ".bin"),
+                   "pe-core-l14-224-text-int8.xml": TEXT8,
+                   "pe-core-l14-224-text-int8.bin": TEXT8.replace(".xml", ".bin")},
+    },
+    "pe-core-s16-240": {  # the small model's (sixteenth round), with its text tower for a browser
+        "name": "PE core S/16", "release": "models-4", "round": "sixteenth",
+        "steps": (["compress"], ["web"]), "image": VISION8,
+        "assets": {"pe-core-s16-240-vision-int8.xml": VISION8,
+                   "pe-core-s16-240-vision-int8.bin": VISION8.replace(".xml", ".bin"),
+                   "pe-core-s16-240-text-int8.xml": TEXT8,
+                   "pe-core-s16-240-text-int8.bin": TEXT8.replace(".xml", ".bin"),
+                   "pe-core-s16-240-text-web.onnx": WEB, "pe-core-s16-240-merges.txt": "merges.txt"},
+    },
+}  # fmt: skip
+RELEASE_MODEL = "pe-core-l14-224"  # `measured` and `release` without --model: the release models-3's, as it was built
 RELEASE_MIN_COSINE = 0.99999  # as the release models-1's check
 
 
@@ -438,74 +452,101 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def fixed_embeds(folder: Path) -> dict[str, np.ndarray]:
-    """The towers' embeddings of fixed inputs, the same on every machine, with OpenVINO in float32: the image
-    tower's (ONE) of scripts/pe_core.py's six check images, one at a time, and the 8-bit text tower's (TEXT8) of its
-    five sentences as whenframe tokenizes them."""
+def fixed_embeds(folder: Path, model: str = RELEASE_MODEL) -> dict[str, np.ndarray]:
+    """The towers' embeddings of fixed inputs, the same on every machine: the image tower's (RELEASES[model]["image"],
+    with OpenVINO in float32) of scripts/pe_core.py's six check images at the model's size, one at a time, the 8-bit
+    text tower's (TEXT8) of its five sentences as whenframe tokenizes them, and, for a model with a text tower for a
+    browser (WEB), that tower's with ONNX Runtime, a sentence at a time."""
     from pe_core import EXTRA, _openvino, check_inputs
 
     from whenframe.encoder import Encoder
 
     core, f32 = _openvino().Core(), {"INFERENCE_PRECISION_HINT": "f32"}
-    image = core.compile_model(core.read_model(str(folder / ONE)), "CPU", f32)
-    x = check_inputs()
+    image = core.compile_model(core.read_model(str(folder / RELEASES[model]["image"])), "CPU", f32)
+    x = check_inputs(CANDIDATES[model][1])
     images = np.concatenate([image(x[i : i + 1])[image.output(0)] for i in range(len(x))])
-    ids = Encoder(RELEASE_MODEL, folder=folder).tokenize(EXTRA).astype(np.int64)  # its towers not loaded
+    ids = Encoder(model, folder=folder).tokenize(EXTRA).astype(np.int64)  # its towers not loaded
     text = core.compile_model(core.read_model(str(folder / TEXT8)), "CPU", f32)
-    return {"images": images, "texts": text(ids)[text.output(0)], "ids": ids}
+    out = {"images": images, "texts": text(ids)[text.output(0)], "ids": ids}
+    if WEB in RELEASES[model]["assets"].values():
+        import onnxruntime as ort
+
+        session = ort.InferenceSession(str(folder / WEB), providers=["CPUExecutionProvider"])
+        out["web"] = np.concatenate([session.run(["text_embeds"], {"input_ids": ids[i : i + 1]})[0]
+                                     for i in range(len(ids))])  # fmt: skip
+    return out
 
 
 def measured(args) -> None:
-    """What `release` compares the towers it builds with: the towers measured in the fourteenth round (the folder
-    they were exported to), their embeddings of fixed inputs (models/pe-core-l14-224/check.npz) and their files'
-    SHA-256 (check.json)."""
-    folder = Path(args.folder)
+    """What `release` compares the towers it builds with: the towers a round measured (the folder they were exported
+    to), their embeddings of fixed inputs (models/MODEL/check.npz) and their files' SHA-256 (check.json)."""
+    model = args.model or RELEASE_MODEL
+    folder, dest = Path(args.folder), ROOT / "models" / model
     info = json.loads((folder / "export.json").read_text())
-    assert info["model"] == RELEASE_MODEL, info["model"]
-    e = fixed_embeds(folder)
-    np.savez_compressed(RELEASED / "check.npz", **e)
+    assert info["model"] == model, info["model"]
+    e = fixed_embeds(folder, model)
+    np.savez_compressed(dest / "check.npz", **e)
+    steps = ", ".join(f"`{' '.join(s)}`" for s in (["export"], ["check"], *RELEASES[model]["steps"]))
     record = {
-        "towers": "PE core L/14's as the fourteenth round measured them (`export`, `check`, `one`, `compress "
-                  "--text-only`)",
+        "towers": f"{RELEASES[model]['name']}'s as the {RELEASES[model]['round']} round measured them ({steps})",
         "weights": f"{info['repo']} at revision {info['revision']}",
         "exported_with": {"torch": info["torch"], "open_clip": info["open_clip_version"]},
-        "embeds": "scripts/pe_core.py's check_inputs() and EXTRA, with OpenVINO in float32 (check.npz)",
+        "embeds": "scripts/pe_core.py's check_inputs() and EXTRA, with OpenVINO in float32"
+                  + (", and the browser's text tower with ONNX Runtime" if "web" in e else "") + " (check.npz)",
         "min_cosine": RELEASE_MIN_COSINE,
         "sha256": {"tokenizer.json": sha256(folder / "tokenizer.json")}
-                  | {asset: sha256(folder / name) for asset, name in RELEASE_ASSETS.items()},
+                  | {asset: sha256(folder / name) for asset, name in RELEASES[model]["assets"].items()},
     }  # fmt: skip
-    (RELEASED / "check.json").write_text(json.dumps(record, indent=1) + "\n")
+    (dest / "check.json").write_text(json.dumps(record, indent=1) + "\n")
     print(json.dumps(record, indent=1))
 
 
+NOTES = {  # what each release's notes say of its towers
+    "pe-core-l14-224": "**PE core L/14's towers** (Meta's Perception Encoder; Apache License 2.0, "
+    "`pe-core-l14-224-LICENSE.txt` and `pe-core-l14-224-NOTICE.txt`), for OpenVINO: the image tower in float, one "
+    "image of 224 pixels at a time, and the text tower with its weights in 8 bits. `scripts/small.py release` built "
+    "them from timm/PE-Core-L-14-336's weights (revision {rev}), as the fourteenth round built the towers "
+    "whenframe's large model was measured with (docs/PROTOCOL.md).",
+    "pe-core-s16-240": "**PE core S/16's towers** (Meta's Perception Encoder; Apache License 2.0, "
+    "`pe-core-s16-240-LICENSE.txt` and `pe-core-s16-240-NOTICE.txt`): for OpenVINO, the image tower reading images "
+    "of 240 pixels and the text tower, both with their weights in 8 bits; for a browser (onnxruntime-web), the text "
+    "tower again in ONNX with the same 8-bit weights, and the merges of its tokenizer. `scripts/small.py release` "
+    "built them from timm/PE-Core-S-16-384's weights (revision {rev}), as the sixteenth round built the towers "
+    "whenframe's small model was measured with (docs/PROTOCOL.md).",
+}
+
+
 def release(args) -> None:
-    """PE core L/14's towers built again from timm's weights, for whenframe's release models-3, by the steps the
-    fourteenth round measured them through, each in a process of its own: `export` (traced on the six check images
-    and the five sentences in place of DiDeMo's sample, which sets the graph's shapes, not its values), `check`
-    against open_clip, `one` and `compress --text-only`. Then checked against the towers measured: the token ids
-    equal, and the files' SHA-256 equal to the measured files', or else their embeddings of fixed inputs at a cosine
-    of at least RELEASE_MIN_COSINE. The same bytes are the towers measured; the cosines are recorded either way, as
-    OpenVINO's 8-bit kernels differ by processor (the same text tower's bytes gave 0.99991 on GitHub's runner).
-    Writes export.json, and the release's notes.md when the check passes."""
+    """A model's towers built again from timm's weights, for its whenframe release (RELEASES), by the steps its round
+    measured them through, each in a process of its own: `export` (traced on the six check images and the five
+    sentences in place of DiDeMo's sample, which sets the graph's shapes, not its values), `check` against open_clip,
+    then L/14's `one` and `compress --text-only`, or S/16's `compress` and `web`. Then checked against the towers
+    measured: the token ids equal, and the files' SHA-256 equal to the measured files', or else their embeddings of
+    fixed inputs at a cosine of at least RELEASE_MIN_COSINE. The same bytes are the towers measured; the cosines are
+    recorded either way, as OpenVINO's 8-bit kernels differ by processor (the same text tower's bytes gave 0.99991
+    on GitHub's runner). Writes export.json, and the release's notes.md when the check passes."""
     from importlib.metadata import PackageNotFoundError, version
 
     from pe_core import EXTRA, check_inputs, cosines
 
+    model = args.model or RELEASE_MODEL
+    spec, released = RELEASES[model], ROOT / "models" / model
+    size = CANDIDATES[model][1]
     out = Path(args.out)
     sample = out / "sample"
     sample.mkdir(parents=True, exist_ok=True)
-    frames = np.round((check_inputs().transpose(0, 2, 3, 1) + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
-    np.save(sample / f"frames_{CANDIDATES[RELEASE_MODEL][1]}.npy", frames)
+    frames = np.round((check_inputs(size).transpose(0, 2, 3, 1) + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
+    np.save(sample / f"frames_{size}.npy", frames)
     (sample / "texts.json").write_text(json.dumps(EXTRA, indent=1))
-    for step in (["export", "--model", RELEASE_MODEL, "--folder", str(sample), "--out", str(out)],
-                 ["check", "--folder", str(out)], ["one", "--folder", str(out)],
-                 ["compress", "--folder", str(out), "--text-only"]):  # fmt: skip
+    after = [[step, "--folder", str(out), *flags] for step, *flags in spec["steps"]]
+    for step in (["export", "--model", model, "--folder", str(sample), "--out", str(out)],
+                 ["check", "--folder", str(out)], *after):  # fmt: skip
         subprocess.run([sys.executable, "-I", __file__, *step], check=True)
-    measured_ = json.loads((RELEASED / "check.json").read_text())
-    ref, got = np.load(RELEASED / "check.npz"), fixed_embeds(out)
-    cos = {k: float(cosines(got[k], ref[k]).min()) for k in ("images", "texts")}
+    measured_ = json.loads((released / "check.json").read_text())
+    ref, got = np.load(released / "check.npz"), fixed_embeds(out, model)
+    cos = {k: float(cosines(got[k], ref[k]).min()) for k in ("images", "texts", "web") if k in ref}
     files = {"tokenizer.json": sha256(out / "tokenizer.json")}
-    files |= {asset: sha256(out / name) for asset, name in RELEASE_ASSETS.items()}
+    files |= {asset: sha256(out / name) for asset, name in spec["assets"].items()}
 
     def installed(name: str) -> str | None:
         try:
@@ -513,8 +554,9 @@ def release(args) -> None:
         except PackageNotFoundError:
             return None
 
-    packages = ("torch", "open_clip_torch", "timm", "onnx", "openvino", "nncf", "numpy")
+    packages = ("torch", "open_clip_torch", "timm", "onnx", "onnxruntime", "openvino", "nncf", "numpy")
     record = {
+        "model": model, "release": spec["release"],
         "versions": {"python": sys.version.split()[0], **{p: installed(p) for p in packages}},
         "sha256": files, "same_bytes_as_measured": {k: v == measured_["sha256"][k] for k, v in files.items()},
         "ids_equal": bool(np.array_equal(got["ids"], ref["ids"])), "cosine_min": cos,
@@ -528,21 +570,18 @@ def release(args) -> None:
     checked = ("the same bytes" if same else
                f"embeddings of six fixed images and five sentences at a cosine of at least {min(cos.values()):.6f} to "
                f"the measured towers'")  # fmt: skip
-    rows = "\n".join(f"| `{name}` | `{files[name]}` |" for name in RELEASE_ASSETS)
+    rows = "\n".join(f"| `{name}` | `{files[name]}` |" for name in spec["assets"])
+    towers = NOTES[model].format(rev=TIMM[CANDIDATES[model][0]][1][:8])
     (out / "notes.md").write_text(f"""Files whenframe downloads that no model hub serves, built and published once \
 by the workflow Models (`.github/workflows/models.yml`); a file published here is never replaced.
 
-**PE core L/14's towers** (Meta's Perception Encoder; Apache License 2.0, `pe-core-l14-224-LICENSE.txt` and \
-`pe-core-l14-224-NOTICE.txt`), for OpenVINO: the image tower in float, one image of 224 pixels at a time, and the \
-text tower with its weights in 8 bits. `scripts/small.py release` built them from timm/PE-Core-L-14-336's weights \
-(revision {TIMM["PE-Core-L-14-336"][1][:8]}), as the fourteenth round built the towers whenframe's large model was \
-measured with (docs/PROTOCOL.md).
+{towers}
 
 | file | SHA-256 |
 |---|---|
 {rows}
 
-Checked against the towers measured (`models/pe-core-l14-224/check.json`): {checked}.
+Checked against the towers measured (`models/{model}/check.json`): {checked}.
 """)
 
 
@@ -554,7 +593,11 @@ def main() -> None:
     ap.add_argument("--annotations", help="sample: DiDeMo's didemo_train.json; web: its 200 tuning descriptions too")
     ap.add_argument("--videos", help="sample: the folder of DiDeMo's tuning videos")
     ap.add_argument("--folder", help="sample: where the sample goes; export: where it is; others: the export's")
-    ap.add_argument("--model", choices=list(CANDIDATES), help="export: the candidate")
+    ap.add_argument(
+        "--model",
+        choices=list(CANDIDATES),
+        help="export: the candidate; measured, release: the released model's (pe-core-l14-224 if none)",
+    )
     ap.add_argument("--out", help="export: the candidate's folder; release: where the towers are built")
     ap.add_argument("--text-only", action="store_true", help="compress: the text tower alone (L/14)")
     args = ap.parse_args()

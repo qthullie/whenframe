@@ -357,10 +357,11 @@ def _openvino():
     return openvino
 
 
-def check_inputs() -> np.ndarray:
-    """Six images of 224 pixels in PE's [-1, 1], the same on every machine: four of uniform noise, two smooth."""
-    noise = np.random.default_rng(0).uniform(-1.0, 1.0, (4, 3, 224, 224))
-    u = np.linspace(-1.0, 1.0, 224)
+def check_inputs(size: int = 224) -> np.ndarray:
+    """Six images of 224 pixels (or `size`) in PE's [-1, 1], the same on every machine: four of uniform noise, two
+    smooth."""
+    noise = np.random.default_rng(0).uniform(-1.0, 1.0, (4, 3, size, size))
+    u = np.linspace(-1.0, 1.0, size)
     s, p = np.add.outer(u, u) / 2, np.outer(u, u)
     smooth = np.array([[s, p, np.sin(3 * s)], [np.cos(5 * s), np.sin(7 * p), s * p]])
     return np.concatenate([noise, smooth]).astype(np.float32)
