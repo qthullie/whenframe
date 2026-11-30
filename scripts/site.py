@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from whenframe import Library, Searcher, temporal  # noqa: E402
-from whenframe.encoder import DEFAULT_LIBRARY, FUSED, MODELS  # noqa: E402
+from whenframe.encoder import FUSED, LIBRARIES, MODELS  # noqa: E402
 from whenframe.library import Settings  # noqa: E402
 
 TILE = (160, 120)
@@ -46,6 +46,12 @@ SUGGESTIONS = [
     "a vintage car in a parade", "the pyramids", "a striped lighthouse", "a leopard",
     "hot chocolate with marshmallows", "fireworks", "a castle on a hill by the sea",
 ]  # fmt: skip
+
+
+# the models whose text tower a browser runs: the small model's, from whenframe's release models-4, put beside the
+# page when the site is deployed (.github/workflows/pages.yml), with onnxruntime-web
+TEXT_TOWERS = {"pe-core-s16-240": {"onnx": "models/pe-core-s16-240-text-web.onnx",
+                                   "merges": "models/pe-core-s16-240-merges.txt", "mb": 64.9}}  # fmt: skip
 
 
 def frames_at_one_fps(path: Path) -> np.ndarray:
@@ -176,7 +182,8 @@ def preview(out: Path, scheme: str) -> None:
 def summary() -> dict:
     """The page's numbers, from the benchmark's results like the README's (scripts/tables.py, readme_compare):
     whenframe's model as it ships on DiDeMo's test, trained without Charades-STA's videos on Charades-STA, one image
-    per video's, and what others report; the large model's (`--model large`, fourteenth round) the same way."""
+    per video's, and what others report; the large model's (`--model large`, fourteenth round) and the small model's
+    (`--model small`, sixteenth round, the page's own) the same way."""
     names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
              "didemo_test")  # fmt: skip
     get = {n: json.loads((ROOT / "results" / f"{n}.json").read_text()) for n in names}
@@ -198,6 +205,12 @@ def summary() -> dict:
         large = big["large"]["didemo"]
         out["large"] = {"video": large["full"]["video"]["R@5"], "moment": large["value"],
                         "charades": big["left_out"]["large-no-charades"]["value"]}  # fmt: skip
+    f16 = ROOT / "results" / "round16_test.json"
+    little = json.loads(f16.read_text()) if f16.exists() else {}
+    if little and all(little["criteria"].values()):  # the small model ships, and this page searches with it
+        small = little["small"]["didemo"]
+        out["small"] = {"video": small["full"]["video"]["R@5"], "moment": small["value"],
+                        "charades": little["left_out"]["small16-no-charades"]["value"]}  # fmt: skip
     return out
 
 
@@ -207,7 +220,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", action="store_true", help="only make the animation of the site")
     ap.add_argument("--media", help="the folder of site/library.json's files (scripts/site_media.sh)")
-    ap.add_argument("--library", default=str(ROOT / "results" / "cache" / "site-library"))
+    ap.add_argument("--model", choices=list(LIBRARIES), default="small",
+                    help="the model the library is indexed and searched with: the small one, whose text tower the "
+                         "page runs (sixteenth round)")  # fmt: skip
+    ap.add_argument("--library", help="where the library is indexed (results/cache/site-library-MODEL)")
     ap.add_argument("--out", default=str(ROOT / "site" / "data"))
     a = ap.parse_args()
     if a.preview:
@@ -221,8 +237,10 @@ def main() -> None:
     items = json.loads((ROOT / "site" / "library.json").read_text())
     credits_page(items, ROOT / "site" / "credits.html")
 
-    # a new library, as `whenframe index` makes it: both encoders, each through its own temporal model
-    lib = Library(a.library, Settings(temporal=temporal.for_library(DEFAULT_LIBRARY)))
+    # a new library, as `whenframe index --model` makes it: each encoder through its own temporal model
+    model = LIBRARIES[a.model]
+    folder = a.library or str(ROOT / "results" / "cache" / f"site-library-{a.model}")
+    lib = Library(folder, Settings(model=model, temporal=temporal.for_library(model)))
     for it in items:
         lib.add(media / it["file"])
     videos, embs, times = lib.snapshot()
@@ -231,7 +249,7 @@ def main() -> None:
     rows = np.concatenate([np.arange(v.start, v.start + v.count) for v in order])
     searcher = Searcher(lib)
     models = lib.settings.models
-    fused = FUSED[lib.settings.model]
+    weights = FUSED[model].weights if model in FUSED else (1.0,)
 
     thumbs, item_of = [], []
     for i, (it, v) in enumerate(zip(items, order, strict=True)):
@@ -249,17 +267,18 @@ def main() -> None:
         sheet.save(out / "sheets" / f"{s // per_sheet}.webp", "WEBP", quality=72, method=6)
 
     spec = []
-    for model, weight in zip(models, fused.weights, strict=True):
-        embs[model][rows].astype("<f2").tofile(out / f"frames.{model}.bin")
-        strength = searcher.config.bank * searcher._tuned(model)[1]
-        (searcher.offsets(model) * strength)[rows].astype("<f4").tofile(out / f"offsets.{model}.bin")
+    for name, weight in zip(models, weights, strict=True):
+        embs[name][rows].astype("<f2").tofile(out / f"frames.{name}.bin")
+        strength = searcher.config.bank * searcher._tuned(name)[1]
+        (searcher.offsets(name) * strength)[rows].astype("<f4").tofile(out / f"offsets.{name}.bin")
         # one at a time, as the tool embeds a search: a batch's padding changes the last digits, enough to turn a tie
-        queries = np.concatenate([lib.encoder_for(model).encode_texts([t]) for t in SUGGESTIONS]).astype("<f4")
-        queries.tofile(out / f"queries.{model}.bin")
-        spec.append({"name": model, "dim": int(embs[model].shape[1]), "weight": weight})
+        queries = np.concatenate([lib.encoder_for(name).encode_texts([t]) for t in SUGGESTIONS]).astype("<f4")
+        queries.tofile(out / f"queries.{name}.bin")
+        spec.append({"name": name, "dim": int(embs[name].shape[1]), "weight": weight})
     first = MODELS[models[0]]
     meta = {
-        "models": spec, "temporal": lib.settings.temporal, "count": int(len(rows)),
+        "models": spec, "library": a.model, "temporal": lib.settings.temporal, "count": int(len(rows)),
+        "text_tower": TEXT_TOWERS.get(model),  # the files the page embeds a description with, when it can
         "scale": first.logit_scale, "bias": first.logit_bias,  # the first model's, for how sure a match is
         "window": searcher.config.window, "per_video": searcher.config.per_video, "moments": searcher.moments,
         "tile": list(TILE), "cols": COLS, "per_sheet": per_sheet,

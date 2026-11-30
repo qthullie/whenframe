@@ -37,4 +37,18 @@ await page.click('.chip >> text="a pipe band marching down the street"');
 await page.waitForFunction(() => document.querySelector("#status").textContent.includes("pipe band"));
 await page.waitForTimeout(400);
 await snap(12);
+if (await page.isVisible("#ask")) {  // a description of one's own, embedded in the browser by the small model
+  const typed = "fireworks over the water";
+  await page.mouse.move(0, 0);  // off the chip clicked last, which would look picked
+  await page.fill("#q", "");
+  for (let i = 2; i <= typed.length; i += 2) {
+    await page.fill("#q", typed.slice(0, i));
+    await snap();
+  }
+  await page.press("#q", "Enter");
+  await page.waitForFunction((q) => document.querySelector("#status").textContent.includes(`moments for “${q}”`), typed,
+                             { timeout: 300000 });  // prettier-ignore
+  await page.waitForTimeout(400);
+  await snap(14);
+}
 await browser.close();

@@ -1728,8 +1728,9 @@ The small model met the five criteria: its mean on the four tests is 37.93,
 costs; a search of the demo's library holds 0.29 GB instead of 1.34 GB; and
 on DiDeMo's test it puts the right video among its first five for 40.1 %
 of the descriptions, against 25.4 % for the best published system. It
-ships as `whenframe index --model small`. A new library keeps the current
-model unless `--model small` is asked.
+ships as `whenframe index --model small`, and the demo site searches with
+it in the browser. A new library keeps the current model unless
+`--model small` is asked.
 
 <!-- table round16-criteria -->
 | criterion (fixed before its test run) | measured on test | met |

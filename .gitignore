@@ -10,5 +10,7 @@ results/cache/
 /build/
 /dist/
 /site/media/
+/site/models/
+/site/ort/
 results/temporal/*.npz
 results/temporal/logs/

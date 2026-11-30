@@ -12,6 +12,17 @@
   keeps its embeddings (`whenframe stats` shows `'temporal': ''`): index the
   videos again into a new folder (or a new `/data` volume) to search them
   through whenframe's models.
+- The demo site searches with the small model, in the browser: its library
+  indexed with `--model small`, and a description of the visitor's own
+  embedded there by the small model's text tower (its 8-bit weights in ONNX,
+  run by onnxruntime-web on one thread, about 120 ms a description), which
+  the page downloads the first time (65 MB). The site's deployment takes
+  that tower from whenframe's release models-4 and onnxruntime-web from npm,
+  each checked against its SHA-256, out of git. Nothing is sent anywhere:
+  the demo's text server (`demo-server/`) is removed. For each suggestion
+  the page shows the moments `whenframe search` finds
+  (`scripts/site_check.mjs`). Descriptions in French are not translated
+  there, as they are by the tool.
 - `whenframe index --model small`: the small model, tested once in the
   sixteenth round (`scripts/round16.py`). Meta's PE core S/16 alone reads
   each frame at 240 pixels, both its towers' weights in 8 bits, its frames

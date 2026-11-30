@@ -14,7 +14,7 @@
   <a href="https://qthullie.github.io/whenframe/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site-dark.webp">
-      <img src="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site.webp" alt="The demo site: in someone's phone, 67 videos and 165 photos named VID_ and IMG_, 'a geyser shooting steam into the sky' finds the eruption, and the first moment plays its ten seconds; then 'a pipe band marching down the street' finds the parade" width="800">
+      <img src="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site.webp" alt="The demo site: in someone's phone, 67 videos and 165 photos named VID_ and IMG_, 'a geyser shooting steam into the sky' finds the eruption, and the first moment plays its ten seconds; then 'a pipe band marching down the street' finds the parade, and 'fireworks over the water', typed in, is embedded in the browser and finds the fireworks" width="800">
     </picture>
   </a>
   <br>
@@ -69,8 +69,9 @@ Every number, how it was measured, and the protocol written before each test:
   1.4 GB, and a search in 0.29 GB of memory instead of 1.34 GB. On DiDeMo it
   still finds the right video among its first five for 40.1 % of the
   descriptions, where the best published system, trained on DiDeMo and run
-  on a GPU, does for 25.4 %. It was tested once, under criteria written
-  before any of its numbers
+  on a GPU, does for 25.4 %. The demo site searches with it in your
+  browser, a description of your own included, without a server. It was
+  tested once, under criteria written before any of its numbers
   ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#sixteenth-round-the-small-model-taught-by-the-large-one)).
 
 ## Licence

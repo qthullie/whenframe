@@ -107,7 +107,9 @@ best published system, on a GPU), the right moment for 23.8 % (32.0 %)
 standard model's time, its files weigh 94 MB instead of 1.4 GB (from
 whenframe's release models-4), and a search of the demo's 232 videos and photos
 held 0.29 GB of memory instead of 1.34 GB. `--speech` and `--sounds` work with
-it as with the others, with the weights chosen for it.
+it as with the others, with the weights chosen for it. The demo site searches
+with it in the browser, a description of your own embedded there by its text
+tower (onnxruntime-web, 65 MB downloaded the first time).
 
 A library keeps the model it was built with: `--model` chooses it the first
 time a library is indexed, later runs of `whenframe index` or `watch` on it

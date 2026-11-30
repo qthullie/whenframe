@@ -1,8 +1,9 @@
-// whenframe in the browser: someone's phone library (library.json), indexed once by the tool (scripts/site.py) and
-// searched here the way the tool searches it: each model's cosine minus its query-bank offset, the two models' scores
-// standardised over the library and added (PE's with its weight), put back on SigLIP 2's scale; ten-second windows
-// around a video's best frames, a photo as its own moment. The suggestions were embedded by the tool; a description of
-// the visitor's own is embedded by the demo's text server (demo-server/, config.json), with the same text models.
+// whenframe in the browser: someone's phone library (library.json), indexed once by the tool with its small model
+// (scripts/site.py, `whenframe index --model small`) and searched here the way the tool searches it: the model's
+// cosine minus its query-bank offset (with several models, their scores standardised over the library and added, put
+// back on the first one's scale); ten-second windows around a video's best frames, a photo as its own moment. The
+// suggestions were embedded by the tool; a description of the visitor's own is embedded here, by the small model's text
+// tower (clip.js, onnxruntime-web), as the tool embeds it: it is downloaded the first time, and nothing is sent.
 const DATA = "data/", MEDIA = "media/";
 const HIDDEN_BELOW = 0.005;  // moments shown as "0 %" sure say nothing: left out, as the tool leaves them out
 const SHORTLIST = 64;  // files examined in detail, as the tool's search does
@@ -10,9 +11,10 @@ const SHOWN = 24, GALLERY = 30;
 const $ = (id) => document.getElementById(id);
 
 let meta, models, suggestions, rowsOf;
-let server = "";  // the text server's address, when there is one
 let playing = null;  // the moment being played in the dialog, which stops at its end; null for a whole video
-let asked = 0;  // the latest description sent to the server: an older answer arriving late is dropped
+let asked = 0;  // the latest description asked for: an older one embedded late is dropped
+let tower = null;  // the text tower, once its loading has started (a promise)
+let loading = null;  // what to do with the share of the tower downloaded, while it loads
 
 // float16 -> float32, through a table of the 65,536 values
 const F16 = new Float32Array(65536);
@@ -141,11 +143,11 @@ function showLibrary(all = false) {
 }
 
 function showMoments(query, qs, embedded) {
-  // embedded: the milliseconds the text server took to embed the description, or null for one embedded beforehand
+  // embedded: the milliseconds the text tower took to embed the description here, or null for one embedded beforehand
   const t0 = performance.now();
   const box = $("results");
   box.replaceChildren();
-  const by = embedded === null ? "" : `; embedded in ${embedded} ms by the demo's text server`;
+  const by = embedded === null ? "" : `; the description embedded here in ${embedded} ms`;
   const hits = search(qs);
   const took = performance.now() - t0;
   const shown = hits.filter((h) => h.confidence >= HIDDEN_BELOW).slice(0, SHOWN);
@@ -223,57 +225,78 @@ $("moment").addEventListener("close", () => {
 });
 
 function pick(query) {
-  // a description from the list, one of the visitor's own (with a text server), or none: the library
+  // a description from the list, one of the visitor's own (embedded here, when the page has a text tower), or none:
+  // the library
   query = (query || "").trim().slice(0, 200);
   const known = suggestions.findIndex((s) => s === query);
-  const asking = known >= 0 || (query && server);
-  history.replaceState(null, "", asking ? `?q=${encodeURIComponent(query)}${keep()}` : location.pathname + keep("?"));
+  const asking = known >= 0 || (query && meta.text_tower);
+  history.replaceState(null, "", asking ? `?q=${encodeURIComponent(query)}` : location.pathname);
   document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.textContent === query));
-  if (server) $("q").value = query;
+  if (meta.text_tower) $("q").value = query;
   asked++;
   if (known >= 0) showMoments(query, queriesOf(known), null);
   else if (asking) ask(query, asked);
   else showLibrary();
 }
 
-function keep(first = "&") {
-  // a server given in the address (a local one, to try the page with it) stays in the address
-  const given = new URLSearchParams(location.search).get("server");
-  return given ? `${first}server=${encodeURIComponent(given)}` : "";
+async function download(url) {
+  // a file's bytes, telling `loading` the share received
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  const total = Number(r.headers.get("content-length")) || 0;
+  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const reader = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (loading) loading(Math.min(got / total, 1));
+  }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+function textTower() {
+  // the small model's text tower and onnxruntime-web, loaded once (the browser then keeps them); a failed load is
+  // tried again at the next description
+  if (!tower) {
+    tower = (async () => {
+      const [ort, clip] = await Promise.all([import("./ort/ort.wasm.min.mjs"), import("./clip.js")]);
+      ort.env.wasm.numThreads = 1;  // a page of GitHub Pages is not cross-origin isolated: one thread, as measured
+      ort.env.wasm.wasmPaths = new URL("ort/", location.href).href;
+      return clip.TextTower.load(ort, await download(meta.text_tower.onnx), meta.text_tower.merges);
+    })();
+    tower.catch(() => { tower = null; });
+  }
+  return tower;
 }
 
 async function ask(query, turn) {
-  // the visitor's own description: embedded by the text server, then searched here like the others
-  $("status").textContent = `Embedding “${query}” on the demo's text server…`;
+  // the visitor's own description: embedded here by the text tower, then searched like the others
   $("results").replaceChildren();
-  let why = "";  // what the server said, when it said why
+  const say = (text) => { if (turn === asked) $("status").textContent = text; };
+  const size = `${Math.round(meta.text_tower.mb)} MB`;
+  loading = (share) => say(`Downloading whenframe's small model to embed your description here: ` +
+                           `${Math.round(100 * share)} % of ${size}, once.`);
+  say(`Embedding “${query}” in your browser…`);
   try {
-    const r = await fetch(`${server}/embed?q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(60000) });
-    const body = await r.json();
-    if (turn !== asked) return;  // the visitor has moved on
-    if (!r.ok) throw new Error((why = body.error || ""));
-    const qs = models.map((m) => {
-      const b64 = (body.vectors || {})[m.name];
-      if (!b64) throw new Error((why = "it answered with other models"));
-      const bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const v = new Float32Array(bytes.buffer);
-      if (v.length !== m.dim) throw new Error((why = "it answered with other models"));
-      return v;
-    });
-    showMoments(query, qs, body.ms);
-  } catch {
+    const t = await textTower();
     if (turn !== asked) return;
-    $("status").textContent = `The demo's text server did not answer${why ? `: ${why}` : ""}. ` +
-      "The descriptions below work without it.";
+    say(`Embedding “${query}” in your browser…`);
+    const t0 = performance.now();
+    const v = await t.embed(query);
+    if (turn !== asked) return;
+    showMoments(query, [v], Math.round(performance.now() - t0));
+  } catch {
+    say("This browser could not run whenframe's small model. The descriptions below work without it.");
   }
-}
-
-function textServer(config) {
-  // the server the site was deployed with (config.json), or a local one given in the address (?server=)
-  const given = new URLSearchParams(location.search).get("server");
-  if (given && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(given)) return given.replace(/\/$/, "");
-  return (config.text_server || "").replace(/\/$/, "");
 }
 
 // ---- the model's numbers ----
@@ -281,18 +304,19 @@ function textServer(config) {
 function numbers(sum) {
   $("t-video").textContent = pct(sum.video);
   $("t-moment").textContent = pct(sum.moment);
-  // the large model's row, when it ships (--model large)
+  // the large and the small models' rows, once each ships (--model large, --model small)
   const large = (key) => sum.large ? [["whenframe, large", sum.large[key], "--model large, on a CPU", true]] : [];
+  const small = (key) => sum.small ? [["whenframe, small", sum.small[key], "--model small: this page's", true]] : [];
   const panels = [
     { title: "Find the video among 979 personal videos", sub: "DiDeMo test: the right video in the first five",
-      rows: [...large("video"), ["whenframe", sum.video, "on a CPU", true],
+      rows: [...large("video"), ["whenframe", sum.video, "on a CPU", true], ...small("video"),
              ["One image per video", sum.one_image, "its middle frame, SigLIP 2 B/16, on a CPU"],
              [sum.published.name, sum.published["R@5"], "trained on DiDeMo, on a GPU, as its authors report"]] },
     { title: "Find the moment among 979 videos", sub: "DiDeMo test: the right seconds in the first five, all videos at once",
-      rows: [...large("moment"), ["whenframe", sum.moment, "on a CPU", true],
+      rows: [...large("moment"), ["whenframe", sum.moment, "on a CPU", true], ...small("moment"),
              ["One keyframe per shot", sum.keyframe, "as home video tools index videos, on a CPU"]] },
     { title: "Place the moment in a given video", sub: "Charades-STA, never trained on it: the first answer right",
-      rows: [...large("charades"), ["whenframe", sum.charades, "on a CPU", true],
+      rows: [...large("charades"), ["whenframe", sum.charades, "on a CPU", true], ...small("charades"),
              ...sum.charades_others.map((x) => [x.name, x.R1, "as its authors report"])] },
   ];
   const top = Math.max(...panels.flatMap((p) => p.rows.map((r) => r[1])));
@@ -337,7 +361,6 @@ function numbers(sum) {
 
 async function start() {
   const get = (name, kind) => fetch(DATA + name).then((r) => (kind === "json" ? r.json() : r.arrayBuffer()));
-  const config = fetch("config.json").then((r) => r.json()).catch(() => ({}));
   $("status").textContent = "Loading the library's index…";
   [meta, suggestions] = await Promise.all([get("frames.json", "json"), get("queries.json", "json")]);
   models = await Promise.all(meta.models.map(async (m) => {
@@ -347,12 +370,11 @@ async function start() {
   }));
   rowsOf = meta.items.map(() => []);
   meta.item.forEach((f, i) => rowsOf[f].push(i));
-  server = textServer(await config);
-  if (server) {
+  if (meta.text_tower) {
     $("ask").hidden = false;
     $("privacy").hidden = false;
     $("how").textContent = "Describe a moment in your own words, or pick one below:";
-    fetch(`${server}/health`).catch(() => {});  // wakes a server that sleeps while the visitor reads
+    $("q").addEventListener("focus", () => textTower(), { once: true });  // loads while the visitor types
   }
   const videos = meta.items.filter((x) => x.kind === "video");
   const minutes = Math.round(videos.reduce((t, x) => t + x.duration, 0) / 60);
