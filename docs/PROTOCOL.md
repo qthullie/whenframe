@@ -2309,6 +2309,35 @@ Read as fixed above, criterion 48 compares 38.65 with three times 23.03,
 69.09: the large model costs 1.68 times what the current model costs. The
 test records it with criteria 49 and 50.
 
+### The test
+
+**Run once** (`scripts/round14.py test`; `results/round14_test.json`), on
+30 November from 11:43 UTC, after the record above was pushed:
+
+- 48: indexing with the large model costs 38.65 CPU minutes per hour of
+  video with what it hears, 1.68 times the current model's 23.03, where at
+  most three times was asked (met);
+- 49: its mean on the four tests is 46.04 (DiDeMo 35.0, Charades-STA 58.2,
+  YouCook2 35.9, UnAV-100 55.1), 2.34 points over the current model's
+  43.70, with 701 items better and 437 worse (sign test p = 4.8e-15) (met);
+- 50: it finds more on each of the four tests: 3.0 points more on DiDeMo,
+  2.7 on Charades-STA, 2.9 on YouCook2, 0.6 on UnAV-100 (met).
+
+The reference gave the twelfth round's numbers exactly (mean 43.70).
+Beside, deciding nothing: PE core L/14 alone has a mean of 42.99 (DiDeMo
+32.2, Charades-STA 53.1, YouCook2 30.1, UnAV-100 56.7), 1.6 points above
+the large model on UnAV-100; trained without Charades-STA's videos, the
+large model finds 53.5 on Charades-STA's test (58.2 with them), without
+YouCook2's 33.1 on YouCook2's (35.9).
+
+**Decision.** Criteria 48 to 50 are met, so whenframe ships the large model
+as `whenframe index --model large`: SigLIP 2 B/16 and PE core L/14, their
+frames through v3 and v6, PE's weight 2, PE core L/14's towers from
+whenframe's release models-3. Its mean is 2.34 points above the current
+model's, under the 3 asked for it to become the default, so the current
+model stays the default for new libraries; libraries already indexed keep
+their model. The test is not run again.
+
 ## Fifteenth round: the small model again, taught by the large one
 
 Written before any of its numbers was computed, and before the fourteenth
