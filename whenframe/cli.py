@@ -185,14 +185,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--model", choices=list(LIBRARIES), default=None,
                        help="the model a new library is indexed and searched with: standard (SigLIP 2 B/16 and PE "
                             "core B/16, through whenframe's v3 and v4; the default) or large (SigLIP 2 B/16 and PE "
-                            "core L/14, through v3 and v6: it finds more, for about LARGE_COST times the indexing "
-                            "time and 1.6 GB more to download; docs/RESULTS.md, fourteenth round); fixed for a "
-                            "library")  # fmt: skip
+                            "core L/14, through v3 and v6: 46.04 against 43.70 on the mean of the four tests, for "
+                            "about 2.5 times the indexing time, 1.7 with --speech and --sounds, and 0.9 GB more to "
+                            "download; docs/RESULTS.md, fourteenth round); fixed for a library")  # fmt: skip
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
         p.add_argument("--backend", choices=BACKENDS, default=None,
                        help="runtime of SigLIP 2's image encoder: OpenVINO (auto, the default) or ONNX Runtime; "
-                            "PE core B/16's runs with OpenVINO; also $WHENFRAME_BACKEND")  # fmt: skip
+                            "PE core's runs with OpenVINO; also $WHENFRAME_BACKEND")  # fmt: skip
         p.add_argument("--no-photos", action="store_true", help="index videos only, not the photos next to them "
                        "(fixed for a library)")  # fmt: skip
         no_temporal = (

@@ -21,10 +21,12 @@ on the Xeon of the benchmark, SigLIP 2's encoding took 4.8 CPU minutes per hour
 of video instead of 22.6 with ONNX Runtime, and the search found as many
 moments ([RESULTS.md](RESULTS.md), third round). Other processors were not
 measured. `--backend onnxruntime` runs SigLIP 2's image encoder with ONNX
-Runtime; PE core B/16's and both text towers run with OpenVINO either way.
+Runtime; PE core's image tower and both text towers run with OpenVINO either
+way.
 
 The first run downloads the models (about 1.4 GB: SigLIP 2 B/16 and PE core
-B/16, their text towers in 8 bits) into `~/.cache/whenframe` (or
+B/16, their text towers in 8 bits; 2.3 GB with `--model large`, PE core L/14
+in place of PE core B/16) into `~/.cache/whenframe` (or
 `$WHENFRAME_CACHE`), each file checked against its SHA-256, and the first
 description written in French downloads the translator (430 MB), checked the
 same way; `--speech` downloads Whisper (145 MB for base, 480 MB for small).
@@ -67,6 +69,31 @@ Libraries built by earlier versions, in their standard, economy, precision or
 large modes, keep the models they were built with: they are searched and kept
 up to date as before.
 
+### The large model
+
+```bash
+whenframe index ~/Videos --model large   # the first time a library is indexed
+```
+
+`--model large` reads each frame with Meta's PE core L/14 in place of PE core
+B/16, beside SigLIP 2 B/16, and its frames go through whenframe's model v6,
+v4's recipe trained on them, searched with v3's. On the four test sets it
+found 46.04 on the mean of their primary metrics, against 43.70 for the
+standard model, and more on each of them: on DiDeMo's test, the right video
+among the first five for 54.4 % of the descriptions instead of 50.9 %, the
+right moment for 35.0 % instead of 32.0 % ([RESULTS.md](RESULTS.md),
+"Fourteenth round"). Indexing takes about 26 CPU minutes per hour of video
+instead of 10, 2.5 times as long; with `--speech` and `--sounds`, which cost
+the same with both models, 1.7 times. Its first index downloads PE core
+L/14's towers from whenframe's release models-3 (1.63 GB, where PE core B/16's
+weigh 0.74 GB); a search holds its text tower in place of PE core B/16's,
+about the same size (358 MB, its weights in 8 bits).
+
+A library keeps the model it was built with: `--model` chooses it the first
+time a library is indexed, later runs of `whenframe index` or `watch` on it
+need not repeat it, and asking it for the other model stops with a message.
+Index into a new folder (`--library DIR`) to try the other one.
+
 The index lives in `~/.local/share/whenframe/library` (or `$WHENFRAME_LIBRARY`,
 or `--library DIR`). It takes about 11 MB per hour of video.
 A search copies it into memory as float32, about 22 MB per hour of video, when
@@ -88,7 +115,8 @@ whenframe compact    # reclaim space after videos were re-indexed or removed
 Each video's frames go through whenframe's own models before they are stored:
 two transformer layers that add to each frame's embedding what the frames
 around it show, v3 for SigLIP 2 B/16's frames and v4, the same recipe, for PE
-core B/16's; both trained on the moments described in the training videos of
+core B/16's (v6 for PE core L/14's, with `--model large`); all trained on the
+moments described in the training videos of
 DiDeMo (with TEMPO-HL's sentences), MSR-VTT, Charades-STA and YouCook2. With
 SigLIP 2 B/16 alone, v3 put the right moment among the first five of DiDeMo's
 test 29.4 % of the time instead of 27.6 %, as often as SigLIP 2 So400m
@@ -322,10 +350,12 @@ computer ([Opus-MT](https://github.com/Helsinki-NLP/Opus-MT) fr-en, greedily).
 1. ffmpeg reads one frame per second; frames that barely differ from the last
    one kept are skipped.
 2. [SigLIP 2](https://arxiv.org/abs/2502.14786) B/16 and
-   [PE core B/16](https://arxiv.org/abs/2504.13181) each embed the frames and
-   the description (OpenVINO, CPU). SigLIP's sigmoid gives each frame an
+   [PE core B/16](https://arxiv.org/abs/2504.13181) (PE core L/14 with
+   `--model large`) each embed the frames and the description (OpenVINO,
+   CPU). SigLIP's sigmoid gives each frame an
    absolute match score, so frames from different videos compare directly.
-   Then a small transformer of whenframe's own for each encoder (v3 and v4),
+   Then a small transformer of whenframe's own for each encoder (v3 and v4,
+   or v3 and v6),
    trained on the training videos of DiDeMo, MSR-VTT, Charades-STA and
    YouCook2, rewrites each frame's embedding with what the frames around it
    show (in the spirit of [CLIP4Clip](https://arxiv.org/abs/2104.08860)'s

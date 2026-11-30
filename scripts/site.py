@@ -176,7 +176,7 @@ def preview(out: Path, scheme: str) -> None:
 def summary() -> dict:
     """The page's numbers, from the benchmark's results like the README's (scripts/tables.py, readme_compare):
     whenframe's model as it ships on DiDeMo's test, trained without Charades-STA's videos on Charades-STA, one image
-    per video's, and what others report."""
+    per video's, and what others report; the large model's (`--model large`, fourteenth round) the same way."""
     names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
              "didemo_test")  # fmt: skip
     get = {n: json.loads((ROOT / "results" / f"{n}.json").read_text()) for n in names}
@@ -184,7 +184,7 @@ def summary() -> dict:
     video = shipped["full"]["video"]
     name, best = max(get["published_didemo"]["video_retrieval"].items(), key=lambda kv: kv[1]["R@5"])
     others = sorted(get["published_charades"]["zero_shot"], key=lambda x: -x["R1@0.5"])[:2]
-    return {
+    out = {
         "video": video["R@5"], "video_r1": video["R@1"],
         "moment": shipped["value"], "one_image": get["didemo_test_thumbnail"]["middle"]["R@5"],
         "published": {"name": name, "R@5": best["R@5"] / 100},
@@ -192,6 +192,13 @@ def summary() -> dict:
         "charades": r["fusion-no-charades"]["charades"]["value"],
         "charades_others": [{"name": x["short"], "R1": x["R1@0.5"] / 100} for x in others],
     }  # fmt: skip
+    f14 = ROOT / "results" / "round14_test.json"
+    big = json.loads(f14.read_text()) if f14.exists() else {}
+    if big.get("ships"):
+        large = big["large"]["didemo"]
+        out["large"] = {"video": large["full"]["video"]["R@5"], "moment": large["value"],
+                        "charades": big["left_out"]["large-no-charades"]["value"]}  # fmt: skip
+    return out
 
 
 def main() -> None:

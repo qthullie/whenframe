@@ -1226,7 +1226,8 @@ def readme_compare() -> dict[str, str]:
     twelfth round's test, measured again by the thirteenth round's), on a CPU, beside what others do on the same test
     sets: published systems as their authors report them (results/published_*.json), the home tools' ways run here on
     the same videos. On Charades-STA, beside systems never trained on it, the eleventh round's runs trained without
-    its videos (their text towers in full precision: the only measure of them)."""
+    its videos (their text towers in full precision: the only measure of them). Once the fourteenth round's large model
+    ships, its column: its test, and on Charades-STA its runs trained without those videos (fourteenth round)."""
     names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
              "didemo_test")  # fmt: skip
     files = [RESULTS / f"{n}.json" for n in names]
@@ -1247,7 +1248,14 @@ def readme_compare() -> dict[str, str]:
          f"**{pct(r['fusion-no-charades']['charades']['value'])} %**",
          " · ".join(f"{x['R1@0.5']:.1f} % {x['short']}" for x in others)],
     ]  # fmt: skip
-    return {"readme-compare": table(["", "whenframe, on a CPU", "others"], rows)}
+    f14 = RESULTS / "round14_test.json"
+    big = json.loads(f14.read_text()) if f14.exists() else {}
+    if not big.get("ships"):
+        return {"readme-compare": table(["", "whenframe, on a CPU", "others"], rows)}
+    large = big["large"]["didemo"]
+    column = [large["full"]["video"]["R@5"], large["value"], big["left_out"]["large-no-charades"]["value"]]
+    rows = [[name, shown, f"**{pct(v)} %**", rest] for (name, shown, rest), v in zip(rows, column, strict=True)]
+    return {"readme-compare": table(["", "whenframe, on a CPU", "`--model large`", "others"], rows)}
 
 
 def charades_table() -> str | None:

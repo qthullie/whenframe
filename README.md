@@ -38,11 +38,11 @@ frames that match any text marked down, both encoders' scores added. It finds
 the file, and the seconds where the moment happens.
 
 <!-- table readme-compare -->
-|  | whenframe, on a CPU | others |
-|---|---|---|
-| **Find the video** among 979 (DiDeMo, in the first 5) | **50.9 %** | 25.4 % EventFormer (2024), trained on DiDeMo, on a GPU · 30.7 % one image per video |
-| **Find the moment** among 979 videos (DiDeMo, in the first 5) | **32.0 %** | 2.3 % one keyframe per shot, as home video tools index |
-| **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
+|  | whenframe, on a CPU | `--model large` | others |
+|---|---|---|---|
+| **Find the video** among 979 (DiDeMo, in the first 5) | **50.9 %** | **54.4 %** | 25.4 % EventFormer (2024), trained on DiDeMo, on a GPU · 30.7 % one image per video |
+| **Find the moment** among 979 videos (DiDeMo, in the first 5) | **32.0 %** | **35.0 %** | 2.3 % one keyframe per shot, as home video tools index |
+| **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | **53.5 %** | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
 <!-- /table -->
 
 Every number, how it was measured, and the protocol written before each test:
@@ -50,26 +50,25 @@ Every number, how it was measured, and the protocol written before each test:
 [protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md) ·
 [tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
 
-## Two more sizes, being trained
+## A large model, and a small one being trained
 
-whenframe's model is being trained in two more sizes. Each will be tested
-once against the current one, under criteria written before any of its
-numbers ([protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md)):
-
-- **Large**, for a computer that can give indexing more time: Meta's PE core
-  L/14 in place of PE core B/16, for about two and a half times the indexing
-  time. On the four tuning sets, PE core L/14 alone has a mean of 42.74,
-  where PE core B/16 alone has 38.76. It ships as `--model large` if, on the
-  four tests, it finds at least 1 point more than the current model on
-  average and loses at most 1 point on any of them; at 3 points more, it
-  becomes the default.
-- **Small**, for a phone's browser: PE core S/16 read at 240 pixels, its
-  encoder 94.4 MB, indexing at 43 % of the current model's cost, with
-  whenframe's model trained on its frames and taught by the large one. It
-  ships as `--model small` if it reaches 85 % of the current model's mean,
-  and the demo site then searches with it in the browser, a description of
-  your own included, without a server. The first small model, at 224 pixels
-  and taught by the current model, reached 82.7 %, so it was not shipped.
+- **Large**: `whenframe index --model large` reads each frame with Meta's
+  PE core L/14 in place of PE core B/16, through whenframe's model v6
+  trained on its frames. On the four test sets it finds 46.04 on the mean of
+  their primary metrics, against 43.70, more on each of them (701 test
+  items better, 437 worse), for about two and a half times the
+  indexing time and 0.9 GB more to download. It was tested once, under
+  criteria written before any of its numbers; 2.34 points more is under the
+  3 asked for it to become the default
+  ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#fourteenth-round-a-large-model)).
+- **Small**, being trained, for a phone's browser: PE core S/16 read at 240
+  pixels, its encoder 94.4 MB, indexing at 43 % of the current model's
+  cost, with whenframe's model trained on its frames and taught by the large
+  one. It ships as `--model small` if it reaches 85 % of the current model's
+  mean, and the demo site then searches with it in the browser, a
+  description of your own included, without a server. The first small
+  model, at 224 pixels and taught by the current model, reached 82.7 %, so
+  it was not shipped.
 
 ## Licence
 

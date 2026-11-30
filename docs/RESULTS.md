@@ -50,6 +50,11 @@ from `results/didemo_test.json`; CI fails if they differ from that file.
   whenframe's model trained on its frames, it finds as much as v3 (41.69
   against 41.90) and 4.7 points less on YouCook2, so the ninth round kept
   SigLIP 2 B/16 and v3; the two together find more (eleventh round).
+- A larger encoder does, for more time: with PE core L/14 in PE core B/16's
+  place (`--model large`), the mean of the four tests is 2.34 points higher,
+  for 2.5 times the image towers' indexing time. Its gain is smallest on
+  UnAV-100 (0.6 points), whose videos none of whenframe's models trained on;
+  there PE core L/14 alone finds 1.6 points more (fourteenth round).
 - whenframe's model takes both encoders' indexing time (1.7 times SigLIP 2
   B/16's alone) and, for a search, both text towers' memory. Taught by both,
   a model on SigLIP 2 B/16's frames alone gained 0.55 points on the tuning
@@ -1594,3 +1599,100 @@ above the run without a teacher. Exported as the package would ship it, in
 float16, it found one more of YouCook2's 619 tuning steps. Stage 1, the four
 encoders alone with their files, indexing costs and text times, is recorded
 in [PROTOCOL.md](PROTOCOL.md).
+
+## Fourteenth round: a large model
+
+The fourteenth round of the protocol ([PROTOCOL.md](PROTOCOL.md)) asked
+whether a larger image encoder finds more, for at most three times the
+indexing cost (`scripts/round14.py`, `results/round14_test.json`). Meta's PE
+core L/14, its image tower read at 224 pixels, takes PE core B/16's place
+beside SigLIP 2 B/16. whenframe's model was trained again on its frames (v6,
+v4's recipe, unchanged) and searched with v3, PE's weight 2 as chosen on the
+tuning sets. EmbeddingGemma 2, tried in place of CLAP and of the transcript,
+found less on both tuning sets and was left out (part B).
+
+The large model met the three criteria: its mean on the four tests is 46.04
+against 43.70, it finds more on each of them, and indexing with what it
+hears costs 1.68 times as much. It ships as `whenframe index --model large`.
+It finds 2.34 points more, under the 3 asked for it to become the default,
+so a new library keeps the current model unless `--model large` is asked.
+
+<!-- table round14-criteria -->
+| criterion (fixed before its test run) | measured on test | met |
+|---|---|---|
+| 48. indexing with the large model costs at most three times what whenframe's model costs, with what each hears | 1.68 times (38.65 against 23.03 CPU min per hour) | yes |
+| 49. its mean is at least 1 point higher than whenframe's model's, with a sign test p < 0.05 | +2.34 points (46.04 against 43.70), p = 4.8e-15 | yes |
+| 50. it loses at most 1 point on each of the four tests | DiDeMo +3.0; Charades-STA +2.7; YouCook2 +2.9; UnAV-100 +0.6 | yes |
+<!-- /table -->
+
+### On the test sets
+
+<!-- table round14-test -->
+| test sets, ranked by the mean | DiDeMo R@5 | Charades-STA R1 | YouCook2 R@5 | UnAV-100 P@10 | mean | indexing with what it hears, CPU min per hour |
+|---|---|---|---|---|---|---|
+| the large model (SigLIP 2 B/16 and PE core L/14, v3 and v6 together) | 35.0 | 58.2 | 35.9 | 55.1 | **46.04** | 38.65 |
+| whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together) | 32.0 | 55.4 | 33.0 | 54.4 | **43.70** | 23.03 |
+| PE core L/14 alone | 32.2 | 53.1 | 30.1 | 56.7 | **42.99** |  |
+<!-- /table -->
+
+<!-- table round14-pairs -->
+| the first finds more than the second? | items better | items worse | sign test p |
+|---|---|---|---|
+| the large model (SigLIP 2 B/16 and PE core L/14, v3 and v6 together) / whenframe's model (SigLIP 2 B/16 and PE core B/16, v3 and v4 together) | 701 | 437 | 4.8e-15 |
+<!-- /table -->
+
+The large model finds 3.0 points more than the current model on DiDeMo, 2.7
+on Charades-STA, 2.9 on YouCook2 and 0.6 on UnAV-100. On DiDeMo's test, the
+right video is among its first five for 54.4 % of the descriptions (50.9 %
+for the current model, 25.4 % for EventFormer as its authors report it), and
+the right moment for 35.0 % (32.0 %). PE core L/14 alone finds 0.71 points
+less than the current model on the mean, and 1.6 points more than the large
+model on UnAV-100, whose videos none of whenframe's models trained on. The
+reference, the current model measured again by the same code, gave the
+twelfth round's numbers exactly.
+
+Indexing an hour of video takes the large model's two image towers 25.74
+CPU minutes, decoding included, against 10.11 for the current model's (2.5
+times); v3 and v6 add 0.09, as v3 and v4 do. With CLAP and the
+transcription, 12.83 for both, that is 38.65 against 23.03. PE core L/14's
+files weigh 1.63 GB, where PE core B/16's weigh 0.74 GB: its image tower in
+float, 1.27 GB, and its text tower with its weights in 8 bits, 358 MB, about
+the size of PE core B/16's, which a search holds in its place and which
+embeds a description in 41.6 ms. The models a large library downloads weigh
+2.32 GB, against 1.43 GB.
+
+### A library never seen
+
+<!-- table round14-left-out -->
+| the test of a collection left out of training | the large model | trained without it | change |
+|---|---|---|---|
+| Charades-STA, R1 at IoU >= 0.5 | 58.2 | 53.5 | -4.6 |
+| YouCook2, R@5, speech + spans | 35.9 | 33.1 | -2.8 |
+<!-- /table -->
+
+Trained without Charades-STA's videos, the large model places the moment
+first in 53.5 % of Charades-STA's test descriptions (R1 at IoU >= 0.5),
+above the systems never trained on it listed in the README (VTG-GPT 43.7,
+TFVTG 50.0) and under a 7-billion-weight vision-language model (56.8).
+
+### Stage 2, on the tuning sets
+
+<!-- table round14-tuning -->
+| tuning sets | DiDeMo R@5 | Charades-STA R1 | YouCook2 R@5 | UnAV-100 P@10 | mean |
+|---|---|---|---|---|---|
+| PE core L/14 alone | 38.8 | 53.5 | 34.1 | 44.6 | 42.74 |
+| v6: v4's recipe on PE core L/14's frames | 40.8 | 56.8 | 34.2 | 44.1 | 43.99 |
+| *v6 without Charades-STA's videos (beside)* | 41.5 | 53.1 | 33.9 | 43.6 | 43.05 |
+| *v6 without YouCook2's videos (beside)* | 41.0 | 56.2 | 32.6 | 43.8 | 43.43 |
+| v3 and v6, PE's weight 0.5 | 38.9 | 54.0 | 34.2 | 44.6 | 42.95 |
+| v3 and v6, PE's weight 0.75 | 39.4 | 54.6 | 34.2 | 45.4 | 43.41 |
+| v3 and v6, PE's weight 1 | 40.0 | 55.8 | 34.7 | 45.1 | 43.92 |
+| v3 and v6, PE's weight 1.5 | 40.7 | 55.6 | 34.1 | 44.9 | 43.83 |
+| v3 and v6, PE's weight 2: the large model (kept) | 40.9 | 56.5 | 35.1 | 45.1 | 44.41 |
+| *the large model without Charades-STA's videos (beside)* | 41.3 | 50.3 | 33.9 | 45.6 | 42.79 |
+| *the large model without YouCook2's videos (beside)* | 41.1 | 56.7 | 33.4 | 44.4 | 43.90 |
+<!-- /table -->
+
+The tuning mean was highest at the grid's largest weight for PE, 2. Stage 1
+(the encoders alone, their files and indexing costs) and part B's numbers
+are recorded in [PROTOCOL.md](PROTOCOL.md).

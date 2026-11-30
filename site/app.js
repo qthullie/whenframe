@@ -281,16 +281,18 @@ function textServer(config) {
 function numbers(sum) {
   $("t-video").textContent = pct(sum.video);
   $("t-moment").textContent = pct(sum.moment);
+  // the large model's row, when it ships (--model large)
+  const large = (key) => sum.large ? [["whenframe, large", sum.large[key], "--model large, on a CPU", true]] : [];
   const panels = [
     { title: "Find the video among 979 personal videos", sub: "DiDeMo test: the right video in the first five",
-      rows: [["whenframe", sum.video, "on a CPU", true],
+      rows: [...large("video"), ["whenframe", sum.video, "on a CPU", true],
              ["One image per video", sum.one_image, "its middle frame, SigLIP 2 B/16, on a CPU"],
              [sum.published.name, sum.published["R@5"], "trained on DiDeMo, on a GPU, as its authors report"]] },
     { title: "Find the moment among 979 videos", sub: "DiDeMo test: the right seconds in the first five, all videos at once",
-      rows: [["whenframe", sum.moment, "on a CPU", true],
+      rows: [...large("moment"), ["whenframe", sum.moment, "on a CPU", true],
              ["One keyframe per shot", sum.keyframe, "as home video tools index videos, on a CPU"]] },
     { title: "Place the moment in a given video", sub: "Charades-STA, never trained on it: the first answer right",
-      rows: [["whenframe", sum.charades, "on a CPU", true],
+      rows: [...large("charades"), ["whenframe", sum.charades, "on a CPU", true],
              ...sum.charades_others.map((x) => [x.name, x.R1, "as its authors report"])] },
   ];
   const top = Math.max(...panels.flatMap((p) => p.rows.map((r) => r[1])));

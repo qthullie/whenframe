@@ -215,9 +215,9 @@
       <details class="table"><summary>The numbers as a table</summary><table id="chart-table"></table></details>
     </figure>
     <p class="note">Where whenframe is not first: placing a moment in a video it was never trained on, a 7-billion-parameter
-      vision-language model on a GPU does better, and TFVTG, a language model with vision-language models, about as well
-      (50.0 % against 49.9 %). The protocol of each test was written before it ran, and the criteria it missed are
-      listed with the ones it met:
+      vision-language model on a GPU does better (56.8 %), and TFVTG, a language model with vision-language models,
+      about as well as the standard model (50.0 % against 49.9 %; the large model 53.5 %). The protocol of each test was
+      written before it ran, and the criteria it missed are listed with the ones it met:
       <a href="https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md">results</a> ·
       <a href="https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md">protocol</a>.</p>
   </section>
@@ -240,15 +240,16 @@ whenframe serve</pre>
       <p>MIT licence. The weights of whenframe's own models are for research and non-commercial use.</p>
     </div>
     <div class="box">
-      <h3>Two more sizes, being trained</h3>
-      <p>Each will be tested once against the current model, under criteria written before any of its numbers.</p>
+      <h3>A large model, and a small one being trained</h3>
+      <p>Each is tested once against the current model, under criteria written before any of its numbers.</p>
       <ul>
-        <li><b>Large</b>, for a computer that can give indexing more time: PE core L/14 in place of PE core B/16, for
-          about two and a half times the indexing time. It ships if it finds at least 1 point more on average on the
-          four tests, and loses at most 1 point on any of them.</li>
-        <li><b>Small</b>, for a phone's browser: PE core S/16 at 240 pixels, 94.4 MB, taught by the large one. If it
-          reaches 85 % of the current model's mean, this page searches with it, your own descriptions embedded in
-          your browser, without a server. The first small model reached 82.7 %, so it was not shipped.</li>
+        <li><b>Large</b>, shipped: <code>whenframe index --model large</code> reads each frame with PE core L/14 in
+          place of PE core B/16. On the four tests it finds 46.04 on average against 43.70, more on each of them, for
+          about two and a half times the indexing time.</li>
+        <li><b>Small</b>, being trained, for a phone's browser: PE core S/16 at 240 pixels, 94.4 MB, taught by the
+          large one. If it reaches 85 % of the current model's mean, this page searches with it, your own
+          descriptions embedded in your browser, without a server. The first small model reached 82.7 %, so it was
+          not shipped.</li>
       </ul>
     </div>
   </section>

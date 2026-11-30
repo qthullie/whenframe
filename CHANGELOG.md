@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- `whenframe index --model large`: the large model, tested once in the
+  fourteenth round (`scripts/round14.py`). Meta's PE core L/14 reads each
+  frame in place of PE core B/16, its frames through whenframe's model v6
+  (v4's recipe trained on them), searched with SigLIP 2 B/16 and v3, PE's
+  weight 2. On the four test sets its mean is 46.04 against 43.70, higher on
+  each of them (701 items better, 437 worse, sign test p = 4.8e-15), for
+  38.65 CPU minutes per hour of video with what it hears against 23.03 (1.68
+  times; 2.5 times for the image towers alone). PE core L/14's towers come
+  from whenframe's release models-3, built by GitHub Actions
+  (`scripts/small.py release`, checked against `models/pe-core-l14-224`), its
+  text tower's weights in 8 bits; a large library downloads 2.3 GB of models
+  instead of 1.4 GB. It finds 2.34 points more, under the 3 asked for it to
+  become the default, so new libraries keep the current model unless asked;
+  a library keeps the model it was built with, and asking it for the other
+  one stops with a message. The README's comparison has its column.
 - The README and the demo site give the numbers of whenframe's model as it
   ships, its text towers in 8 bits (the twelfth round's test): the right video
   among the first five for 50.9 % of DiDeMo's test descriptions, where they
