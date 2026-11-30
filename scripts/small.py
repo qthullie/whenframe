@@ -482,8 +482,10 @@ def release(args) -> None:
     """PE core L/14's towers built again from timm's weights, for whenframe's release models-3, by the steps the
     fourteenth round measured them through, each in a process of its own: `export` (traced on the six check images
     and the five sentences in place of DiDeMo's sample, which sets the graph's shapes, not its values), `check`
-    against open_clip, `one` and `compress --text-only`. Then checked against the towers measured: their embeddings
-    of fixed inputs at a cosine of at least RELEASE_MIN_COSINE, the token ids equal, the files' SHA-256 compared.
+    against open_clip, `one` and `compress --text-only`. Then checked against the towers measured: the token ids
+    equal, and the files' SHA-256 equal to the measured files', or else their embeddings of fixed inputs at a cosine
+    of at least RELEASE_MIN_COSINE. The same bytes are the towers measured; the cosines are recorded either way, as
+    OpenVINO's 8-bit kernels differ by processor (the same text tower's bytes gave 0.99991 on GitHub's runner).
     Writes export.json, and the release's notes.md when the check passes."""
     from importlib.metadata import PackageNotFoundError, version
 
@@ -517,12 +519,12 @@ def release(args) -> None:
         "sha256": files, "same_bytes_as_measured": {k: v == measured_["sha256"][k] for k, v in files.items()},
         "ids_equal": bool(np.array_equal(got["ids"], ref["ids"])), "cosine_min": cos,
     }  # fmt: skip
-    record["passed"] = record["ids_equal"] and min(cos.values()) >= RELEASE_MIN_COSINE
+    same = all(record["same_bytes_as_measured"].values())
+    record["passed"] = record["ids_equal"] and (same or min(cos.values()) >= RELEASE_MIN_COSINE)
     (out / "export.json").write_text(json.dumps(record, indent=1) + "\n")
     print(json.dumps(record, indent=1))
     if not record["passed"]:
         raise SystemExit(f"the towers built are not the towers measured: {cos}")
-    same = all(record["same_bytes_as_measured"].values())
     checked = ("the same bytes" if same else
                f"embeddings of six fixed images and five sentences at a cosine of at least {min(cos.values()):.6f} to "
                f"the measured towers'")  # fmt: skip

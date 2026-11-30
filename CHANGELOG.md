@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: `whenframe serve` built a library it was the first to open, as the
+  container's command `serve --watch /videos` does, without whenframe's
+  models (v3 and v4), and so did `search`, `stats` and `compact` run before
+  the first `index`: the library then kept those settings. `serve` now
+  builds a new library as `whenframe index` does and takes the same indexing
+  options (`--model large` among them); `search`, `stats` and `compact` say
+  that no library is there yet and create none. A library built that way
+  keeps its embeddings (`whenframe stats` shows `'temporal': ''`): index the
+  videos again into a new folder (or a new `/data` volume) to search them
+  through whenframe's models.
 - `whenframe index --model large`: the large model, tested once in the
   fourteenth round (`scripts/round14.py`). Meta's PE core L/14 reads each
   frame in place of PE core B/16, its frames through whenframe's model v6

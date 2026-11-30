@@ -29,3 +29,22 @@ def test_a_library_keeps_the_model_it_was_built_with(tmp_path):
     assert cli.open_library(options(tmp_path, "large")).settings.model == LARGE_LIBRARY
     with pytest.raises(SystemExit, match="needs a library of its own"):
         cli.open_library(options(tmp_path, "standard"))
+
+
+def test_reading_a_library_never_built_does_not_build_it(tmp_path, capsys):
+    folder = tmp_path / "none"
+    for command in (["stats"], ["compact"], ["search", "a dog jumps"]):
+        assert cli.main(["--library", str(folder), *command]) == 1
+        assert not (folder / "config.json").exists()  # built later by `whenframe index`, with whenframe's models
+    assert "no library in" in capsys.readouterr().err
+
+
+def test_serve_builds_a_new_library_as_index_does(tmp_path, monkeypatch):
+    from whenframe import server
+
+    served = []
+    monkeypatch.setattr(server, "serve", lambda lib, *args, **kwargs: served.append(lib.settings))
+    for folder, asked, built in (("standard", [], DEFAULT_LIBRARY), ("large", ["--model", "large"], LARGE_LIBRARY)):
+        assert cli.main(["--library", str(tmp_path / folder), "serve", *asked]) == 0
+        assert (served[-1].model, served[-1].temporal) == (built, temporal.for_library(built))
+    assert served[0].temporal != ""  # the container's `serve --watch /videos` builds its library through them

@@ -204,6 +204,10 @@ whenframe watch ~/Videos --once          # one pass, for cron or a systemd timer
 whenframe serve --watch ~/Videos         # the search page, with the same passes in the background
 ```
 
+`watch` and `serve` take the indexing options of `index` (`--model large`,
+`--speech`, `--sounds`...): the first of them to open a library builds it with
+them.
+
 Each pass indexes new and modified videos and forgets the ones that were
 deleted. A file modified in the last minute (`--settle`) waits for the next
 pass, so a video still being copied is not indexed half-written. If every
@@ -317,9 +321,17 @@ docker run -d --name whenframe -p 8765:8765 \
 
 The container serves the search page on port 8765 and keeps the index of
 `/videos` up to date (`serve --host 0.0.0.0 --watch /videos`); the index and the
-downloaded models live in the `/data` volume. CI
-builds the image and starts the tool in it; indexing inside the container was
-not tested.
+downloaded models live in the `/data` volume. A command given after the
+image's name replaces that one; to build the library with the large model, the
+first time:
+
+```bash
+docker run -d --name whenframe -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
+    whenframe serve --host 0.0.0.0 --watch /videos --model large
+```
+
+CI builds the image and starts the tool in it; indexing inside the container
+was not tested.
 
 ## From Python
 

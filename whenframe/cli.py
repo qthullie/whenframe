@@ -84,8 +84,19 @@ def cmd_index(args) -> int:
     return 1 if failed and failed == len(todo) else 0
 
 
+def existing_library(args) -> Library | None:
+    """The library, for the commands that read it; None and a message when none was built there yet: those commands
+    do not create one, `whenframe index`, `watch` and `serve` do, with the indexing options."""
+    if not (Path(args.library) / "config.json").exists():
+        print(f"no library in {args.library} yet: run `whenframe index <folder>` first", file=sys.stderr)
+        return None
+    return Library(args.library)
+
+
 def cmd_search(args) -> int:
-    lib = Library(args.library)
+    lib = existing_library(args)
+    if lib is None:
+        return 1
     searcher = Searcher(lib, SearchConfig(moments=args.moments, translate=not args.as_typed))
     query = " ".join(args.query)
     found = searcher.search(query, k=args.k)
@@ -110,7 +121,10 @@ def cmd_search(args) -> int:
 
 
 def cmd_stats(args) -> int:
-    s = Library(args.library).stats()
+    lib = existing_library(args)
+    if lib is None:
+        return 1
+    s = lib.stats()
     size = s["index_bytes"] / 1e6
     print(f"{s['videos']} videos ({s['hours']:.1f} h) and {s['photos']} photos, {s['embeddings']} frames indexed, "
           f"{size:.1f} MB on disk")  # fmt: skip
@@ -140,14 +154,6 @@ def cmd_watch(args) -> int:
 def cmd_serve(args) -> int:
     from .server import serve
 
-    lib = Library(args.library)
-    if args.watch:
-        import threading
-
-        from .watch import Watcher
-
-        watcher = Watcher(lib, args.watch, settle=args.settle, report=print_event)
-        threading.Thread(target=watcher.run, args=(args.every,), daemon=True).start()
     links = []
     if args.jellyfin:
         from .jellyfin import Jellyfin, path_pairs
@@ -166,12 +172,25 @@ def cmd_serve(args) -> int:
             print("--immich needs an API key in $IMMICH_API_KEY (Immich: Account Settings, API Keys)", file=sys.stderr)
             return 2
         links.append(Immich(args.immich, key, path_pairs(args.immich_path)))
+    # a library served for the first time is built as `whenframe index` builds one, its frames through whenframe's
+    # models (the container's command, `serve --watch /videos`, builds its library this way)
+    lib = open_library(args)
+    if args.watch:
+        import threading
+
+        from .watch import Watcher
+
+        watcher = Watcher(lib, args.watch, settle=args.settle, report=print_event)
+        threading.Thread(target=watcher.run, args=(args.every,), daemon=True).start()
     serve(lib, args.host, args.port, SearchConfig(moments=args.moments, translate=not args.as_typed), links=links)
     return 0
 
 
 def cmd_compact(args) -> int:
-    Library(args.library).compact()
+    lib = existing_library(args)
+    if lib is None:
+        return 1
+    lib.compact()
     return cmd_stats(args)
 
 
@@ -244,6 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     moment_options(p)
     p.add_argument("--watch", nargs="+", metavar="FOLDER", help="also keep the library in step with these folders")
     watching_options(p)
+    indexing_options(p)  # for a library served for the first time, and what --watch indexes
     p.add_argument("--jellyfin", metavar="URL", help="link each moment to its video in this Jellyfin server "
                    "(API key in $JELLYFIN_API_KEY)")  # fmt: skip
     p.add_argument("--jellyfin-path", action="append", metavar="HERE=THERE",
