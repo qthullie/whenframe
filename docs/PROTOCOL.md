@@ -2781,3 +2781,101 @@ and the spread of the logits the standard model shows for its own
 -34.01 in place of 100 and -20. The rankings, and so the test's numbers, do
 not change; a result shown under 0.5 % is left out of a search's list, as
 with the standard model.
+
+## Seventeenth round: the small model's encoder trained on a GPU, with more data
+
+Written before any of its numbers was computed.
+
+**The question.** whenframe's models have learnt on a processor, on top of
+encoders kept as their authors trained them: two transformer layers of 1.3
+million weights, which add 3 to 4 points to their encoder's mean on the four
+tests (from 34.27 to 37.93 for the small model). On a GPU, the image encoder
+itself can learn from the described moments. Trained that way, on about
+three times as many hours of described video, does the small model find
+clearly more, for the same cost?
+
+**Where it runs.** The training, and this round's measures, on a computer
+with a GPU: the GPU, its memory, the processor, the system and the versions
+of the libraries are recorded here before stage 1's numbers. The tuning sets
+and the four tests are measured there by the same code as before
+(`scripts/compare.py`), the current small model with them, measured again in
+the same run, as the reference.
+
+**The data.**
+
+- The four collections whenframe's models learnt from (DiDeMo with
+  TEMPO-HL's sentences, MSR-VTT, Charades-STA and YouCook2), read again from
+  the same copies on the Hugging Face Hub, their tuning videos left out as
+  before.
+- ActivityNet Captions (Krishna et al., ICCV 2017): the 14,926 YouTube videos
+  of its training and validation sets, 488 hours with 71,957 described
+  moments (its second validation set describes the first's videos again),
+  from friedrichor/ActivityNet_Captions on the Hugging Face Hub, published
+  for research. The 2 that are UnAV-100 videos are left out; none is one of
+  YouCook2's validation videos, and DiDeMo's and Charades-STA's videos are
+  not from YouTube (checked before this was written).
+- Every frame at the tool's instants, one a second, squashed to 240 by 240
+  pixels as the tool reads it, kept as a JPEG of quality 95; every
+  description embedded by S/16's text tower in 8 bits, as the tool embeds a
+  search.
+
+Descriptions written by a vision-language model are left to a later round:
+the eighth round's automatic descriptions taught less than people's.
+
+**What learns.**
+
+1. The image tower of PE core S/16 read at 240 pixels, from timm's weights,
+   all its weights, on the described moments: each description against the
+   mean of its moment's frames (as CLIP4Clip's mean pooling, Luo et al.,
+   2022), with SigLIP's sigmoid loss over the batch's moments (Zhai et al.,
+   2023), the other moments of the same video among its negatives, and a
+   leash that keeps each frame's embedding near the original tower's, as
+   whenframe's model's does. The text tower does not learn: the tool and the
+   demo site's browser embed descriptions with the same files as now. The
+   learnt tower and the original are averaged (WiSE-FT, Wortsman et al.,
+   2022) at the share, 0.25, 0.5, 0.75 or 1, with the highest tuning mean of
+   the tower alone.
+2. whenframe's model on its frames, by the sixteenth round's kept recipe
+   (v4's, taught by the large model at weight 10), the teacher computed on
+   that computer for every training frame.
+
+The steps, batch sizes, learning rates and the leash's weight are recorded
+here before stage 1's numbers.
+
+**Stage 1, on the tuning sets.** Three candidates: A, the current small model
+measured again; B, the image tower and whenframe's model learnt from the four
+collections only; C, the same with ActivityNet Captions. **The rule:** of B
+and C, the one with the higher tuning mean goes to stage 2 if it is at least
+1.5 points above A's; if neither is, the round ends there and nothing
+changes in whenframe.
+
+**Stage 2.** The kept candidate exported as the small model ships (its image
+tower's weights in 8 bits for OpenVINO by `scripts/small.py`'s compression,
+whenframe's model at alpha 1), measured again as exported on the tuning sets,
+its speech and sound weights chosen there; its two left-out runs (without
+Charades-STA's videos, without YouCook2's) trained by the same recipe, image
+tower included.
+
+### Test and criteria
+
+Once, on the four tests, after stage 2 is recorded here, with the four
+primary metrics. The reference is the current small model measured again in
+the same run; the standard model's mean (43.70) is reported beside.
+
+61. Its mean is at least 2 points above the current small model's, with a
+    sign test p < 0.05.
+62. It loses at most 1 point on any of the four tests against the current
+    small model.
+63. Its files to download weigh at most 150 MB, and indexing and searching
+    with it run the same operations on the same sizes as with the current
+    small model (the same graph), so cost the same.
+
+Reported beside, deciding nothing: the left-out runs on the tests they left
+out, and its mean against the standard model's.
+
+If 61 to 63 hold, it becomes the small model: `whenframe index --model small`
+builds new libraries with it (a library built with the current small model
+keeps that one), the demo site searches with it, and its image tower is
+published as a release from the computer that trained it, with the files'
+SHA-256. The test is run once. If it gains, the large model's PE core L/14 is
+trained the same way, in a round of its own.
