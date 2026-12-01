@@ -126,9 +126,10 @@ pip install -e .
    stage1`): A, B and C on the four tuning sets. If neither B nor C is 1.5
    points above A, the round ends there.
 
-**Stage 2**, only for the kept candidate (here C at 0.5): its two left-out
-runs, the tower and whenframe's model learnt again without a collection,
-and their exports sent back the same way (`lab/exports`, `lab/models`):
+**Stage 2**, only for the kept candidate (below, as an example, C kept at
+0.5): its two left-out runs, the tower and whenframe's model learnt again
+without a collection, and their exports sent back the same way
+(`lab/exports`, `lab/models`):
 
 ```bash
 for w in charades youcook2; do
