@@ -2951,7 +2951,9 @@ beside. On a tie, the smaller share is kept.
 - The teacher is the large model, v3 and v6 fused at PE's weight 2 as in
   the sixteenth round, over every training frame. Its inputs:
   - the frames, embedded on that computer by SigLIP 2 B/16 (transformers)
-    and PE core L/14 (open_clip) in PyTorch;
+    and PE core L/14 (open_clip) in PyTorch, from the frames kept at 240
+    pixels, resized to 224 (bicubic; the measuring computer decodes them at
+    224 directly);
   - the descriptions, as the measuring computer embedded them for v3 and v6:
     SigLIP 2's text tower in float, PE core L/14's in 8 bits.
 
