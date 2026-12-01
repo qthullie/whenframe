@@ -101,8 +101,9 @@ def source(dataset: str, names: list[str], work: Path):
 
     if dataset == "activitynet":
         return activitynet_videos(set(names), work)
-    if dataset == "didemo-train":
-        return ((n, p, True) for n, p in moments_data.didemo_stream(set(names), work))
+    if dataset == "didemo-train":  # its tuning videos are named with their extension, the archive's members without
+        named = {stem(n): n for n in names}
+        return ((named[n], p, True) for n, p in moments_data.didemo_stream(set(named), work))
     if dataset == "charades-tuning":
         return charades_tuning_source(names, work)
     return training_source(dataset, names, work)
