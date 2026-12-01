@@ -94,14 +94,22 @@ FUSION_B = "pe-core-b16"
 # and sixteenth rounds' S/16 at 256 and 240 pixels, embedded the same way; each encoder's own logit scale and bias
 # (CLIP's PE has none), which the losses use as the search does (whenframe/encoder.py's scales)
 ENCODER = "siglip2-base"
+# the caches of the frames, when another image tower of the encoder embedded them (seventeenth round: S/16's tower
+# trained on a GPU, its text tower the same): NAME in NAME_openvino.npz's names; None, the encoder's own
+FRAMES_OF: str | None = None
 SCALES = {"siglip2-base": (112.6689, -16.7717), "pe-core-b16": (99.9263, 0.0), "pe-core-l14-224": (99.8857, 0.0),
           **{f"pe-core-{s}-{px}": (100.0, 0.0) for s in ("s16", "t16") for px in (224, 384)},
           **{f"pe-core-s16-{px}": (100.0, 0.0) for px in (240, 256)}}  # fmt: skip
 
 
+def frames_of() -> str:
+    """The name the frames' caches are kept under: the encoder's, or that of another tower of it (--frames-of)."""
+    return FRAMES_OF or ENCODER
+
+
 def frames_file(name: str) -> str:
     """A collection's frames as the encoder embedded them: the standard caches for SigLIP 2 base."""
-    return name if ENCODER == "siglip2-base" else name.replace("_openvino", f"_{ENCODER}_openvino")
+    return name if frames_of() == "siglip2-base" else name.replace("_openvino", f"_{frames_of()}_openvino")
 
 
 def text_file(name: str) -> str:
@@ -616,7 +624,7 @@ class DiDeMo:
 
             frozen.bank = np.load(CACHE / f"didemo_bank_text_{ENCODER}.npy").astype(np.float32)
             self.text = np.load(CACHE / f"didemo_{split}_text_compare_{ENCODER}.npy").astype(np.float32)
-            ov = np.load(CACHE / f"didemo_{split}_{ENCODER}_openvino.npz")
+            ov = np.load(CACHE / f"didemo_{split}_{frames_of()}_openvino.npz")
             self.params = {**self.params, "beta": MODELS[ENCODER].bank_beta, "lam": MODELS[ENCODER].bank_lambda}
         base = replace(frozen, emb=ov["emb"][ov["times"] < didemo.SECONDS].astype(np.float32), _offsets={})
         self.kept = base.only_kept()
@@ -663,7 +671,7 @@ class Charades:
                         for _, q in found]  # fmt: skip
         self.text = np.load(CACHE / "charades_tuning_text.npy").astype(np.float32)[[i for i, _ in found]]
         if ENCODER != "siglip2-base":  # the same frames and descriptions, as scripts/compare.py embedded them
-            e = np.load(CACHE / f"charades_tuning_{ENCODER}_openvino.npz")
+            e = np.load(CACHE / f"charades_tuning_{frames_of()}_openvino.npz")
             assert np.array_equal(e["times"], self.f.times), "not the same frames"
             self.f.emb = e["emb"].astype(np.float32)
             self.text = np.load(CACHE / f"charades_tuning_text_compare_{ENCODER}.npy").astype(np.float32)
@@ -1184,6 +1192,8 @@ def main() -> None:
     ap.add_argument("--init", help="train: go on from these weights (results/temporal/NAME.npz)")
     ap.add_argument("--encoder", default="siglip2-base", choices=sorted(SCALES),
                     help="train: the image encoder whose frames the model is trained on")  # fmt: skip
+    ap.add_argument("--frames-of", help="train: the frames as another image tower of the encoder embedded them "
+                    "(NAME of its caches; seventeenth round: S/16's tower trained on a GPU)")  # fmt: skip
     ap.add_argument("--library", help="train: a library to learn, as scripts/learn.py prepared it (eighth round)")
     ap.add_argument("--library-share", type=float, default=1.0, help="train: the library's share of a batch")
     ap.add_argument("--passes", type=float, default=10.0, help="train: passes over the library's descriptions")
@@ -1202,8 +1212,9 @@ def main() -> None:
         "results (default: results/temporal_test.json)",
     )
     args = ap.parse_args()
-    global ENCODER
-    ENCODER = args.encoder
+    global ENCODER, FRAMES_OF
+    ENCODER, FRAMES_OF = args.encoder, args.frames_of
+    assert not FRAMES_OF or ENCODER != "siglip2-base", "--frames-of: another tower of an encoder other than SigLIP 2"
     args.train_annotations = args.train_annotations or args.annotations
     args.split = "train"
     {"texts": texts, "train": train, "soup": soup, "export": export, "evaluate": evaluate}[args.stage](args)

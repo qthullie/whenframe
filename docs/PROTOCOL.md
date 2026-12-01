@@ -2916,3 +2916,63 @@ tuning sets on the measuring computer, and are measured there alone (the
 search without whenframe's model, with S/16's query bank and spans as the
 tool gives them); each candidate keeps the share with the highest tuning
 mean.
+
+**Corrected before any number: where the measures run.** "Where it runs"
+above said the tuning sets and the tests are measured on the GPU computer.
+They are measured on the measuring computer, where every earlier round
+measured them and where their frames and the current small model's numbers
+are kept, by the same code. The GPU computer reads the training videos,
+learns and exports; what it sends back comes through the private repository
+qthullie/whenframe-lab.
+
+**The towers alone** (`scripts/round17.py towers`): each export is installed
+in whenframe's cache as an encoder of its own (`pe-core-s16-240-b50` for B
+at 0.5). It keeps S/16 at 240's text tower, tokenizer, query bank and
+spans' strength, which are the same files. The four tuning sets are
+embedded with the eight towers at once, each video decoded once for the
+eight, and each tower is searched alone. S/16 at 240 alone is measured again
+beside. On a tie, the smaller share is kept.
+
+**whenframe's model on the GPU computer** (`scripts/round17.py model`):
+
+- The frames are embedded by the kept share's tower with the 8-bit weights
+  its export ships, dequantized as OpenVINO computes them, in float32 on the
+  GPU (`scripts/gpu.py embed --export`). This covers the collections the
+  candidate learns from and the two sets whenframe's model is checked on
+  while it learns (DiDeMo's tuning videos, Charades-STA's held-out ones).
+  These are the frames the tool computes with that file, up to the
+  arithmetic. Each tower is first checked against OpenVINO's run of its
+  export with the same arithmetic: float32, without the dynamic quantization
+  of activations that OpenVINO applies by default to 8-bit weights. The
+  lowest cosine must be at least 0.9999. On the smoke test of the code
+  (PyTorch on a processor) it was 1.0000, while OpenVINO's own two precisions differed from each other by a
+  cosine of 0.9989. The tool's arithmetic depends on the processor: bfloat16
+  with AMX, as on the measuring computer, and float32 elsewhere.
+- The teacher is the large model, v3 and v6 fused at PE's weight 2 as in
+  the sixteenth round, over every training frame. Its inputs:
+  - the frames, embedded on that computer by SigLIP 2 B/16 (transformers)
+    and PE core L/14 (open_clip) in PyTorch;
+  - the descriptions, as the measuring computer embedded them for v3 and v6:
+    SigLIP 2's text tower in float, PE core L/14's in 8 bits.
+
+  ActivityNet Captions' descriptions are embedded on the measuring computer
+  the same way. SigLIP 2's float text tower was downloaded again at the
+  revision measured (SHA-256 checked). It gives the stored embeddings of the
+  first 64 descriptions of DiDeMo and of Charades-STA, to float16's last
+  bit.
+- The recipe is the sixteenth round's kept run's (`small16-d10`: v4's flags,
+  the teacher at weight 10). Each run's logged configuration is checked
+  against it, except for its collections, its frames and, for a left-out
+  run, its teacher. Each run keeps its best check, as in the sixteenth
+  round.
+
+**The left-out runs of stage 2**, for the kept candidate:
+
+- the image tower trained again without the collection (`scripts/gpu.py
+  finetune --without`), with the same recipe and the candidate's other
+  collections, and exported at the kept share;
+- its frames embedded as above;
+- whenframe's model trained without the collection, taught by v3's and v6's
+  runs without it, fused at the same weight.
+
+**On a tie** between B and C, B goes to stage 2.

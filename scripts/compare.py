@@ -204,14 +204,16 @@ def extract(args) -> None:
         while (item := todo.get()) is not DONE:
             name, path, temporary = item
             try:
-                out = {}
+                out, decoded = {}, {}
                 for m, enc in encoders.items():
-                    t0 = time.process_time()
-                    # DiDeMo's training videos were embedded over their first 30 seconds only
-                    seconds = 30.0 if args.dataset == "didemo-all" else None
-                    t, frames = sample_frames(path, 1.0, enc.size, seconds=seconds)
-                    at = np.isin(np.round(t, 3), np.round(want[name], 3))
-                    out[m] = (t[at], frames[at], time.process_time() - t0)
+                    if enc.size not in decoded:  # the encoders of the same size read the same frames: decoded once
+                        t0 = time.process_time()
+                        # DiDeMo's training videos were embedded over their first 30 seconds only
+                        seconds = 30.0 if args.dataset == "didemo-all" else None
+                        t, frames = sample_frames(path, 1.0, enc.size, seconds=seconds)
+                        at = np.isin(np.round(t, 3), np.round(want[name], 3))
+                        decoded[enc.size] = (t[at], frames[at], time.process_time() - t0)
+                    out[m] = decoded[enc.size]
                 ready.put((name, out, None))
             except Exception as ex:  # noqa: BLE001 - a broken file is skipped, not fatal
                 ready.put((name, None, ex))
@@ -738,6 +740,8 @@ COST14 = ROOT / "results" / "round14_cost.json"
 TUNED15 = ROOT / "results" / "round15_tuned.json"
 COST15 = ROOT / "results" / "round15_cost.json"
 TUNED16 = ROOT / "results" / "round16_tuned.json"
+# the seventeenth round's: the learnt towers alone at each share, then the candidates with whenframe's model
+TUNED17 = ROOT / "results" / "round17_tuned.json"
 COST16 = ROOT / "results" / "round16_cost.json"
 TEST11 = ROOT / "results" / "round11_test.json"
 TEST11_V5 = ROOT / "results" / "round11_test_v5.json"
@@ -790,7 +794,7 @@ def tune(args) -> None:
     Charades-STA's 500 held-out training videos (seventh round, --round 7)."""
     b = Benchmarks(args)
     path = {7: TUNED7, 8: TUNED8, 9: TUNED9, 10: TUNED10, 11: TUNED11, 13: TUNED13, 14: TUNED14,
-            15: TUNED15, 16: TUNED16}.get(args.round, TUNED)  # fmt: skip
+            15: TUNED15, 16: TUNED16, 17: TUNED17}.get(args.round, TUNED)  # fmt: skip
     out = json.loads(path.read_text()) if path.exists() else {}
     for spec in args.candidates.split(","):
         c = candidate(spec)
@@ -1007,7 +1011,7 @@ def main() -> None:
     ap.add_argument(
         "--round",
         type=int,
-        choices=[6, 7, 8, 9, 10, 11, 13, 14, 15, 16],
+        choices=[6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17],
         default=6,
         help="tune, evaluate: the sixth round's or a later one's (results/roundN_*.json; from the seventh, "
         "Charades-STA's held-out videos among the tuning sets; 10, the tenth round's screening, tunes only); cost: 9 "

@@ -7,8 +7,10 @@ described moments; and that tower exported as the small model ships it.
                                                                      # didemo-train, charades-tuning, activitynet
     python scripts/gpu.py queries --annotations-dir DIR --model-dir SIGLIP2_BASE   # ActivityNet's descriptions
     python scripts/gpu.py embed --dataset didemo-all --frames FRAMES --model pe-core-s16-240 [--tower RUN --alpha A]
-    python scripts/gpu.py finetune --frames FRAMES --out RUN [--activitynet]
+    python scripts/gpu.py finetune --frames FRAMES --out RUN [--activitynet] [--without charades|youcook2]
     python scripts/gpu.py export --tower RUN --alpha A --out DIR
+    python scripts/gpu.py embed --dataset didemo-all --frames FRAMES --export DIR --name NAME   # as DIR ships it
+    python scripts/gpu.py lab --folder LAB     # the measuring computer's files, from qthullie/whenframe-lab
 
 Each video's frames are kept as VIDEO.webps, its frames one after the other as lossless WebP (240 by 240 pixels,
 squashed as the tool reads a frame: a JPEG of quality 95 moved S/16's embedding of a frame to a cosine of 0.92 to the
@@ -264,7 +266,21 @@ def queries(args) -> None:
     print(f"{len(texts)} described moments of {len({q['video'] for q in out})} videos", flush=True)
     encode_blocks(SMALL, texts, CACHE / f"activitynet_text_{SMALL}.npy")
     encode_blocks("pe-core-l14-224", texts, CACHE / "activitynet_text_pe-core-l14-224.npy")
-    encode_blocks("siglip2-base", texts, CACHE / "activitynet_text.npy", args.model_dir)
+    encode_blocks(siglip_in_float(), texts, CACHE / "activitynet_text.npy", args.model_dir)
+
+
+def siglip_in_float() -> str:
+    """SigLIP 2 B/16 with its text tower in float (onnx/text_model.onnx of --model-dir, run by ONNX Runtime), as the
+    seventh round embedded the collections' descriptions the teacher reads (NAME_text.npy): the tool's own reads its
+    8-bit text tower since the twelfth round. Registered under a name of its own, for this process only."""
+    from dataclasses import replace
+
+    from whenframe import encoder
+
+    name = "siglip2-base-float-text"
+    encoder.MODELS[name] = replace(encoder.MODELS["siglip2-base"], text_file="onnx/text_model.onnx",
+                                   text_openvino=False, sources=())  # fmt: skip
+    return name
 
 
 # ---------------------------------------------------------------- towers in PyTorch
@@ -301,6 +317,58 @@ def tower(model: str, weights: str | None = None, alpha: float = 1.0):
     return visual.eval(), size
 
 
+def shipped(visual, folder: Path) -> int:
+    """The tower's weights replaced by the 8-bit ones its export ships (`export`: small.py compress), each dequantized
+    as OpenVINO computes it, (q - zero point) * scale: the frames then embedded as with the export's own file. Each
+    weight is found by its value in the export's ONNX (a product's matrix is kept there transposed, under a name of
+    its own), which checks that the export is this tower's. Returns how many weights were replaced."""
+    import onnx
+    import torch
+    from onnx import numpy_helper
+    from small import VISION, VISION8, compressed_weights
+
+    floats = {i.name: numpy_helper.to_array(i) for i in onnx.load(str(folder / VISION)).graph.initializer}
+    params = dict(visual.named_parameters())
+    by_value = {}
+    for k, p in params.items():
+        a = p.detach().cpu().numpy()
+        by_value[(a.shape, a.tobytes())] = (k, False)
+        if a.ndim == 2:
+            t = np.ascontiguousarray(a.T)
+            by_value[(t.shape, t.tobytes())] = (k, True)
+    n = 0
+    with torch.no_grad():
+        for name, (q, zero, scale) in compressed_weights(folder / VISION8).items():
+            w = np.ascontiguousarray(floats[name])
+            found = by_value.get((w.shape, w.tobytes()))
+            assert found, f"{folder}: {name} is none of this tower's weights (an export of another tower?)"
+            k, transposed = found
+            deq = (q.astype(np.float32) - zero.astype(np.float32)) * scale
+            # within a step of its channel, and the scale's rounding to 16 bits (a subnormal one's too)
+            assert (np.abs(deq - w) <= scale + 255 * 2.98e-8 + 1e-7).all(), f"{name}: not this weight's 8 bits"
+            params[k].copy_(torch.from_numpy(np.ascontiguousarray(deq.T) if transposed else deq))
+            n += 1
+    return n
+
+
+def check_shipped(module, folder: Path, size: int, device: str, least: float = 0.9999) -> float:
+    """The tower with its shipped weights (`shipped`) against OpenVINO's run of the export's 8-bit file in float32,
+    without the dynamic quantization of the activations it applies by default to 8-bit weights, so the same
+    arithmetic, on pe_core.check_inputs' six images: the lowest cosine, at least `least`."""
+    import torch
+    from pe_core import _openvino, check_inputs, cosines
+    from small import VISION8
+
+    x = check_inputs(size)
+    with torch.no_grad():
+        got = torch.nn.functional.normalize(module(torch.from_numpy(x).to(device)).float(), dim=-1).cpu().numpy()
+    config = {"INFERENCE_PRECISION_HINT": "f32", "DYNAMIC_QUANTIZATION_GROUP_SIZE": 0}
+    ref = _openvino().Core().compile_model(str(folder / VISION8), "CPU", config)(x)[0]
+    low = float(cosines(got, ref / np.linalg.norm(ref, axis=1, keepdims=True)).min())
+    assert low >= least, f"{folder}: the tower with its 8-bit weights is not the export's file (cosine {low:.6f})"
+    return low
+
+
 def to_input(pixels: np.ndarray, size: int, device):
     """uint8 frames (n, SIZE, SIZE, 3) -> (n, 3, size, size) in [-1, 1], resized when the tower reads another size
     (SigLIP 2 B/16's and PE core L/14's 224 pixels, for the teacher)."""
@@ -324,12 +392,28 @@ def cache_for(dataset: str, model: str) -> str:
 
 
 def embed(args) -> None:
+    """A dataset's frames embedded by an image tower: one of the encoders (--model), a finetune run's at its share
+    (--tower, --alpha), in bfloat16 on the GPU; or, with --export, a learnt tower as its export ships it (`shipped`:
+    its 8-bit weights), in float32 without TF32, checked first against OpenVINO's run of the export's own file, in
+    float32 without its dynamic quantization (the same arithmetic), on six synthetic images."""
     import instants
     import torch
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    module, size = tower(args.model, args.tower, args.alpha)
-    module = module.to(device)
+    exact = bool(args.export)
+    if exact:
+        info = json.loads((Path(args.export) / "export.json").read_text())
+        assert args.name, "--export: the name its embeddings are kept under (--name)"
+        module, size = tower(info["model"], info["tower"], info["alpha"])
+        n = shipped(module, Path(args.export))
+        torch.backends.cuda.matmul.fp32_precision = "ieee"
+        torch.backends.cudnn.conv.fp32_precision = "ieee"
+        module = module.to(device)
+        check_shipped(module, Path(args.export), size, device)
+        print(f"{args.export}: {n} weights in 8 bits, as shipped; checked against OpenVINO", flush=True)
+    else:
+        module, size = tower(args.model, args.tower, args.alpha)
+        module = module.to(device)
     name = args.name or args.model
     bundles = Bundles(Path(args.frames) / args.dataset)
     if args.dataset == "activitynet":
@@ -352,7 +436,7 @@ def embed(args) -> None:
     ahead = deque(reader.submit(read, n) for n in names[:3])
     kept, embs, times, keeps, counts, durations = [], [], [], [], [], []
     t0 = time.time()
-    with torch.no_grad(), torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+    with torch.no_grad(), torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda" and not exact):
         for i in range(len(names)):
             n, t, duration, pix = ahead.popleft().result()
             if i + 3 < len(names):
@@ -465,6 +549,7 @@ def finetune(args) -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     extra = ("msrvtt", "charades", "youcook2", "tempo") + (("activitynet",) if args.activitynet else ())
+    extra = tuple(c for c in extra if c != args.without)  # a left-out run (stage 2): without that collection
     data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment)
     visual, size = tower(SMALL)
     visual = visual.to(device).eval()  # no dropout in PE core: the same in either mode, and both passes alike
@@ -548,6 +633,51 @@ def finetune(args) -> None:
     print(f"wrote {out / 'tower.pt'}: {args.steps} steps of {args.batch} moments, {log['seconds']:.0f} s")
 
 
+# ---------------------------------------------------------------- what the measuring computer sends
+LAB = {"descriptions": CACHE, "teacher": CACHE, "checks": CACHE, "weights": ROOT / "results" / "temporal"}
+
+
+def sha256(path: Path) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(1 << 22):
+            h.update(block)
+    return h.hexdigest()
+
+
+def lab(args) -> None:
+    """The files the measuring computer sends through the private repository qthullie/whenframe-lab (never
+    published), each checked against its folder's SHA256SUMS and put where the scripts read it: descriptions/,
+    teacher/ and checks/ into results/cache, weights/ into results/temporal. A file over GitHub's 100 MB is kept
+    there in parts (NAME.000, NAME.001, ...), joined here before its check; a file in place with the same SHA-256 is
+    left as it is."""
+    root = Path(args.folder)
+    for sub, dest in LAB.items():
+        sums = root / sub / "SHA256SUMS"
+        if not sums.exists():
+            continue
+        dest.mkdir(parents=True, exist_ok=True)
+        for line in sums.read_text().splitlines():
+            digest, name = line.split(maxsplit=1)
+            name = name.lstrip("*")
+            target = dest / name
+            if target.exists() and sha256(target) == digest:
+                continue
+            parts = sorted((root / sub).glob(f"{name}.[0-9][0-9][0-9]")) or [root / sub / name]
+            tmp = target.with_name(f"{target.name}.tmp")
+            with open(tmp, "wb") as out:
+                for part in parts:
+                    with open(part, "rb") as src:
+                        shutil.copyfileobj(src, out, 1 << 22)
+            if sha256(tmp) != digest:
+                tmp.unlink()
+                raise SystemExit(f"{sub}/{name}: not the file the measuring computer sent (SHA-256)")
+            tmp.replace(target)
+            print(f"{sub}/{name} -> {target.relative_to(ROOT)}", flush=True)
+
+
 # ---------------------------------------------------------------- export, as the small model ships
 def export(args) -> None:
     """The learnt tower (averaged in at `alpha`) to ONNX at 240 pixels, as scripts/small.py export writes S/16's
@@ -576,7 +706,8 @@ def export(args) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["frames", "queries", "embed", "finetune", "export"])
+    ap.add_argument("stage", choices=["frames", "queries", "embed", "finetune", "export", "lab"])
+    ap.add_argument("--folder", help="lab: the clone of qthullie/whenframe-lab")
     ap.add_argument("--dataset", help="frames, embed: one of results/instants' datasets, or activitynet")
     ap.add_argument("--out", help="frames: where the frames go; finetune: the run's folder; export: the tower's")
     ap.add_argument("--frames", help="embed, finetune: where `frames` put the frames")
@@ -591,6 +722,8 @@ def main() -> None:
     ap.add_argument("--name", help="embed: the name the embeddings are kept under (default: --model)")
     ap.add_argument("--batch", type=int, default=256, help="embed: frames at once; finetune: moments in a batch")
     ap.add_argument("--activitynet", action="store_true", help="finetune: with ActivityNet Captions' moments")
+    ap.add_argument("--without", choices=["charades", "youcook2"], help="finetune: without that collection's videos")
+    ap.add_argument("--export", help="embed: an `export` folder, its tower embedding with its 8-bit weights")
     ap.add_argument("--steps", type=int, default=3000)
     ap.add_argument("--warmup", type=int, default=200)
     ap.add_argument("--lr", type=float, default=1e-5)
@@ -607,7 +740,8 @@ def main() -> None:
     ap.add_argument("--every", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    stages = {"frames": frames, "queries": queries, "embed": embed, "finetune": finetune, "export": export}
+    stages = {"frames": frames, "queries": queries, "embed": embed, "finetune": finetune, "export": export,
+              "lab": lab}  # fmt: skip
     stages[args.stage](args)
 
 
