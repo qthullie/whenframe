@@ -77,6 +77,8 @@ COLLECTIONS = {
     "msrvtt": ("msrvtt_openvino", ("msrvtt",), "msrvtt_teacher"),
     "charades": ("charades_train_openvino", ("charades_train",), None),
     "youcook2": ("youcook2_train_openvino", ("youcook2_train",), None),
+    # seventeenth round: ActivityNet Captions' videos (scripts/gpu.py), every frame at one a second
+    "activitynet": ("activitynet_openvino", ("activitynet",), None),
 }
 # the teacher (seventh round): SigLIP 2 So400m, its logit scale, query bank and the strength the tool gives it
 TEACHER_SCALE, TEACHER_LAM, TEACHER_BETA = 109.8812, 1.0, 50.0

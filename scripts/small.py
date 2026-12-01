@@ -266,7 +266,8 @@ def compress(args) -> None:
     """Both towers for OpenVINO with their weights in 8 bits, each compressed in a process of its own (or the text
     tower alone, `--text-only`)."""
     folder = Path(args.folder)
-    towers = ((TEXT, TEXT8),) if args.text_only else ((VISION, VISION8), (TEXT, TEXT8))
+    towers = ((TEXT, TEXT8),) if args.text_only else ((VISION, VISION8),) if args.vision_only else (
+        (VISION, VISION8), (TEXT, TEXT8))  # fmt: skip
     for source, dest in towers:
         subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "text8.py"), "compress", "--source",
                         str(folder / source), "--out", str(folder / dest)], check=True)  # fmt: skip
@@ -600,6 +601,11 @@ def main() -> None:
     )
     ap.add_argument("--out", help="export: the candidate's folder; release: where the towers are built")
     ap.add_argument("--text-only", action="store_true", help="compress: the text tower alone (L/14)")
+    ap.add_argument(
+        "--vision-only",
+        action="store_true",
+        help="compress: the image tower alone (a learnt S/16 tower, scripts/gpu.py export)",
+    )
     args = ap.parse_args()
     stages = {"sample": sample, "export": export, "check": check, "compress": compress, "one": one, "install": install,
               "web": web, "measured": measured, "release": release}  # fmt: skip

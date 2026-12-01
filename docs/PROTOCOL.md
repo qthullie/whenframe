@@ -2815,9 +2815,12 @@ the same run, as the reference.
   YouCook2's validation videos, and DiDeMo's and Charades-STA's videos are
   not from YouTube (checked before this was written).
 - Every frame at the tool's instants, one a second, squashed to 240 by 240
-  pixels as the tool reads it, kept as a JPEG of quality 95; every
-  description embedded by S/16's text tower in 8 bits, as the tool embeds a
-  search.
+  pixels as the tool reads it, kept losslessly (WebP); every description
+  embedded by S/16's text tower in 8 bits, as the tool embeds a search.
+  Corrected before any number: this said a JPEG of quality 95, which moved
+  S/16's embedding of a frame to a cosine of 0.92 to 0.95 to the raw
+  frame's (a Charades-STA tuning video, checked while the code was written;
+  the same frames losslessly: 1.0000).
 
 Descriptions written by a vision-language model are left to a later round:
 the eighth round's automatic descriptions taught less than people's.
