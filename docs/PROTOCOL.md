@@ -2900,6 +2900,16 @@ is computed. The descriptions are the ones whenframe's model learnt from
 (`results/cache`), ActivityNet Captions' added for C (`scripts/gpu.py
 queries`).
 
+**The GPU computer:** an NVIDIA GeForce RTX 4060 Ti with 8 GB of memory,
+Windows 11 Pro, 32 GB of memory, Python 3.13, PyTorch 2.15.0 built for CUDA
+13.2 (its driver: CUDA 13.3), and the libraries of [GPU.md](GPU.md). On 8 GB
+a batch's 256 moments cannot be embedded at once: they are embedded in parts
+of 32 without their activations, the loss's gradient taken at the moments'
+embeddings, then each part embedded again with that gradient carried
+through it (GradCache, Gao et al., 2021). That is the same gradient as the
+whole batch's, checked on a small batch before any number (a relative
+difference of 2e-4 at most, from the order of the sums).
+
 **The share of the learnt tower.** B's and C's towers at 0.25, 0.5, 0.75 and
 1 are each exported as the small model ships (8-bit weights), embed the four
 tuning sets on the measuring computer, and are measured there alone (the

@@ -212,15 +212,37 @@ class Bundles:
 
     def pixels(self, name: str, index) -> np.ndarray:
         """(n, SIZE, SIZE, 3) uint8: the video's frames at these positions."""
-        from PIL import Image
-
         _, offsets, _ = self.video(name)
-        out = np.empty((len(index), SIZE, SIZE, 3), np.uint8)
+        index = list(index)
         with open(self.folder / f"{stem(name)}.webps", "rb") as f:
-            for k, i in enumerate(index):
+            blobs = []
+            for i in index:
                 f.seek(int(offsets[i]))
-                out[k] = np.asarray(Image.open(io.BytesIO(f.read(int(offsets[i + 1] - offsets[i])))).convert("RGB"))
+                blobs.append(f.read(int(offsets[i + 1] - offsets[i])))
+        out = np.empty((len(index), SIZE, SIZE, 3), np.uint8)
+        for k, frame in enumerate(decoders().map(decoded, blobs)):
+            out[k] = frame
         return out
+
+
+POOL = None
+
+
+def decoders():
+    """The threads frames are decoded on (WebP is decoded outside Python's lock)."""
+    global POOL
+    if POOL is None:
+        import os
+        from concurrent.futures import ThreadPoolExecutor
+
+        POOL = ThreadPoolExecutor(max(1, min(12, os.cpu_count() or 2)))
+    return POOL
+
+
+def decoded(blob: bytes) -> np.ndarray:
+    from PIL import Image
+
+    return np.asarray(Image.open(io.BytesIO(blob)).convert("RGB"))
 
 
 def queries(args) -> None:
@@ -318,14 +340,24 @@ def embed(args) -> None:
         names = [n for n in inst["names"].tolist() if bundles.has(n)]
         keep_of = {n: inst["keep"][s : s + c] for n, s, c in
                    zip(inst["names"].tolist(), inst["starts"], inst["counts"], strict=True)}  # fmt: skip
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+
+    def read(n: str):
+        t, _, duration = bundles.video(n)
+        return n, t, duration, bundles.pixels(n, range(len(t))) if len(t) else None
+
+    reader = ThreadPoolExecutor(1)  # the next videos decoded while the GPU embeds this one
+    ahead = deque(reader.submit(read, n) for n in names[:3])
     kept, embs, times, keeps, counts, durations = [], [], [], [], [], []
     t0 = time.time()
     with torch.no_grad(), torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
-        for i, n in enumerate(names):
-            t, offsets, duration = bundles.video(n)
-            if not len(t):  # a video without a frame at the instants: nothing to embed
+        for i in range(len(names)):
+            n, t, duration, pix = ahead.popleft().result()
+            if i + 3 < len(names):
+                ahead.append(reader.submit(read, names[i + 3]))
+            if pix is None:  # a video without a frame at the instants: nothing to embed
                 continue
-            pix = bundles.pixels(n, range(len(t)))
             out = []
             for s in range(0, len(pix), args.batch):
                 e = module(to_input(pix[s : s + args.batch], size, device)).float()
@@ -434,7 +466,7 @@ def finetune(args) -> None:
     extra = ("msrvtt", "charades", "youcook2", "tempo") + (("activitynet",) if args.activitynet else ())
     data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment)
     visual, size = tower(SMALL)
-    visual = visual.to(device).train()
+    visual = visual.to(device).eval()  # no dropout in PE core: the same in either mode, and both passes alike
     if args.checkpointing and hasattr(visual, "set_grad_checkpointing"):
         visual.set_grad_checkpointing(True)
     scale = torch.nn.Parameter(torch.tensor(math.log(100.0), device=device))  # PE core's logit scale, and a bias
@@ -449,39 +481,63 @@ def finetune(args) -> None:
             return (step + 1) / args.warmup
         return 0.5 * (1.0 + math.cos(math.pi * (step - args.warmup) / max(1, args.steps - args.warmup)))
 
-    text = torch.from_numpy(data.v.text.astype(np.float32))
-    text = F.normalize(text, dim=-1)
+    text = F.normalize(torch.from_numpy(data.v.text.astype(np.float32)), dim=-1)
     original = data.v.emb  # the original tower's embeddings of every frame (gpu.py embed --model pe-core-s16-240)
-    log = {"args": vars(args), "moments": {c: n for c, (n, _) in data.v.mixed.items()}, "steps": []}
+    log = {"args": vars(args), "moments": data.kept, "steps": []}
+
+    def moments_of(x, valid):
+        """A part of the batch: its frames' embeddings, and each moment's, the mean of its frames' (normalised)."""
+        with torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+            f = F.normalize(visual(x).float(), dim=-1)
+        frames_ = torch.zeros(*valid.shape, f.shape[1], device=device)
+        frames_[valid] = f
+        w = valid.float().unsqueeze(-1)
+        return f, F.normalize((frames_ * w).sum(1) / w.sum(1).clamp(min=1.0), dim=-1)
+
+    def drawn():
+        rows, texts = data.batch(args.batch)
+        return rows, texts, data.pixels(rows)
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    reader = ThreadPoolExecutor(1)  # the next batch drawn and decoded while the GPU learns from this one
+    coming = reader.submit(drawn)
     t0 = time.time()
     for step in range(args.steps):
         for g, lr in zip(opt.param_groups, lr_at, strict=True):
             g["lr"] = lr * rate(step)
-        rows, texts = data.batch(args.batch)
-        valid = torch.from_numpy(rows >= 0).to(device)
-        x = to_input(data.pixels(rows), size, device)
-        with torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
-            f = visual(x).float()
-        f = F.normalize(f, dim=-1)
-        frames_ = torch.zeros(*rows.shape, f.shape[1], device=device)
-        frames_[valid] = f
-        w = valid.float().unsqueeze(-1)
-        moment = F.normalize((frames_ * w).sum(1) / w.sum(1).clamp(min=1.0), dim=-1)
+        rows, texts, pix = coming.result()
+        coming = reader.submit(drawn)
+        valid = rows >= 0
+        first = np.concatenate([[0], np.cumsum(valid.sum(1))])  # each moment's first frame in pix
+        parts = [(a, min(a + args.micro, len(rows))) for a in range(0, len(rows), args.micro)]
+        # the batch's moments embedded in parts without their activations, the loss's gradient taken at the moments'
+        # embeddings, then each part embedded again with them and that gradient carried through it: the same
+        # gradient as the whole batch at once, on a GPU too small to hold it (GradCache, Gao et al., 2021)
+        with torch.no_grad():
+            m_all = torch.cat([moments_of(to_input(pix[first[a] : first[b]], size, device),
+                                          torch.from_numpy(valid[a:b]).to(device))[1] for a, b in parts])  # fmt: skip
+        m_all.requires_grad_(True)
         t = text[torch.from_numpy(texts)].to(device)
-        logits = scale.exp() * moment @ t.T + bias
+        logits = scale.exp() * m_all @ t.T + bias
         same = torch.from_numpy(texts[:, None] == texts[None, :]).to(device)  # a description drawn twice: its own
-        labels = 2.0 * same.float() - 1.0
-        siglip = -F.logsigmoid(labels * logits).sum() / len(texts)
-        old = torch.from_numpy(original[rows[rows >= 0]].astype(np.float32)).to(device)
-        leash = (1.0 - (f * F.normalize(old, dim=-1)).sum(-1)).mean()
-        loss = siglip + args.leash * leash
+        siglip = -F.logsigmoid((2.0 * same.float() - 1.0) * logits).sum() / len(texts)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        siglip.backward()
+        grad = m_all.grad
+        old = F.normalize(torch.from_numpy(original[rows[valid]].astype(np.float32)), dim=-1)
+        frames_in_batch, leash_sum = int(valid.sum()), 0.0
+        for a, b in parts:
+            f, m = moments_of(to_input(pix[first[a] : first[b]], size, device), torch.from_numpy(valid[a:b]).to(device))
+            leash = (1.0 - (f * old[first[a] : first[b]].to(device)).sum(-1)).sum() / frames_in_batch
+            ((m * grad[a:b]).sum() + args.leash * leash).backward()
+            leash_sum += leash.item()
         torch.nn.utils.clip_grad_norm_(visual.parameters(), 1.0)
         opt.step()
         if (step + 1) % args.every == 0 or step + 1 == args.steps:
-            entry = {"step": step + 1, "loss": loss.item(), "siglip": siglip.item(), "leash": leash.item(),
-                     "scale": scale.exp().item(), "bias": bias.item(), "seconds": time.time() - t0}  # fmt: skip
+            entry = {"step": step + 1, "loss": siglip.item() + args.leash * leash_sum, "siglip": siglip.item(),
+                     "leash": leash_sum, "scale": scale.exp().item(), "bias": bias.item(),
+                     "seconds": time.time() - t0}  # fmt: skip
             log["steps"].append(entry)
             print(json.dumps(entry), flush=True)
     torch.save({k: v.detach().cpu() for k, v in visual.state_dict().items()}, out / "tower.pt")
@@ -541,6 +597,12 @@ def main() -> None:
     ap.add_argument("--leash", type=float, default=1.0)
     ap.add_argument("--frames-per-moment", type=int, default=8)
     ap.add_argument("--checkpointing", action="store_true", help="finetune: recompute activations (less memory)")
+    ap.add_argument(
+        "--micro",
+        type=int,
+        default=32,
+        help="finetune: moments embedded at once (the batch in parts, the same gradient: less memory)",
+    )
     ap.add_argument("--every", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()

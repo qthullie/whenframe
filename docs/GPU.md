@@ -18,8 +18,9 @@ GPU computer reads the videos, learns, and exports. These are its steps.
 ```bash
 git clone https://github.com/qthullie/whenframe && cd whenframe
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
-# PyTorch's CUDA build for the driver (pytorch.org lists the index for each CUDA version)
-pip install torch==2.15.0 torchvision --index-url https://download.pytorch.org/whl/cu128
+# PyTorch's CUDA build for the driver (pytorch.org lists the index for each CUDA version): cu132 for a CUDA 13
+# driver, as on the seventeenth round's computer (Windows 11, Python 3.13), where cu128 stops at 2.11
+pip install torch==2.15.0 torchvision --index-url https://download.pytorch.org/whl/cu132
 pip install open_clip_torch==4.2.2 timm==1.0.31 safetensors==0.8.0 onnx==1.23.2 onnxruntime==1.29.0 \
     openvino==2026.4.1 numpy==2.5.3 transformers pillow jax
 pip install --no-deps nncf==3.4.0                   # NNCF pins numpy below 2.5: installed without its pins
@@ -44,9 +45,16 @@ pip install -e .
    left out and said.
 
 2. **The descriptions** come from the measuring computer, which keeps them
-   (`results/cache`: each collection's `*_queries.json` and its embeddings by
-   S/16's, SigLIP 2 B/16's and PE core L/14's text towers), through a draft
-   release of this repository, never published.
+   (`results/cache`: each collection's `*_queries.json`, their embeddings by
+   S/16's text tower and S/16's query bank), through the private repository
+   qthullie/whenframe-lab, never published:
+
+   ```bash
+   git pull                                          # the scripts as the measuring computer last changed them
+   git clone https://github.com/qthullie/whenframe-lab lab
+   cd lab/descriptions && sha256sum -c SHA256SUMS && cd ../..
+   cp lab/descriptions/*.json lab/descriptions/*.npy results/cache/
+   ```
 
 3. **The embeddings** of every frame by the original tower (what the leash
    holds each frame near), and by the teacher's two encoders:
@@ -68,9 +76,15 @@ pip install -e .
    python scripts/gpu.py finetune --frames FRAMES --out runs/C --activitynet
    ```
 
+   A batch's 256 moments are embedded 32 at a time (`--micro`), the loss's
+   gradient carried back to each part, which gives the same gradient as the
+   whole batch at once; if the GPU's memory still runs out, `--micro 16` or
+   `--checkpointing` changes nothing of what is learnt.
+
 5. **The exports**, at each share of the learnt tower (0.25, 0.5, 0.75, 1),
    as the small model ships them; they go back to the measuring computer
-   through the same draft release:
+   through qthullie/whenframe-lab (`exports/NAME/`: `onnx/vision_model_int8.xml`
+   and `.bin`, and `export.json`):
 
    ```bash
    python scripts/gpu.py export --tower runs/B --alpha 0.5 --out exports/B-0.5
