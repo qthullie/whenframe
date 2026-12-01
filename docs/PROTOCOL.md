@@ -2882,3 +2882,27 @@ keeps that one), the demo site searches with it, and its image tower is
 published as a release from the computer that trained it, with the files'
 SHA-256. The test is run once. If it gains, the large model's PE core L/14 is
 trained the same way, in a round of its own.
+
+### Recorded before stage 1's numbers
+
+**The tower's training** (`scripts/gpu.py finetune`, the steps in
+[GPU.md](GPU.md)), the same for B and C: 3,000 steps of 256 described
+moments, each with up to 8 of its frames drawn at random; the collections
+drawn by the square root of their numbers of descriptions, as whenframe's
+model draws them; half of the moments with another moment of the same video
+in the batch. AdamW (betas 0.9 and 0.98, weight decay 0.05), the tower's
+learning rate 1e-5 after 200 steps of warm-up, then down to 0 along a
+cosine; the sigmoid loss's scale and bias learnt from 100 and -20, at 100
+times the tower's rate; the leash's weight 1; bfloat16 on the GPU, the
+gradients clipped at 1; seed 0. Activations are recomputed (gradient
+checkpointing) if the GPU's memory needs it, which changes nothing of what
+is computed. The descriptions are the ones whenframe's model learnt from
+(`results/cache`), ActivityNet Captions' added for C (`scripts/gpu.py
+queries`).
+
+**The share of the learnt tower.** B's and C's towers at 0.25, 0.5, 0.75 and
+1 are each exported as the small model ships (8-bit weights), embed the four
+tuning sets on the measuring computer, and are measured there alone (the
+search without whenframe's model, with S/16's query bank and spans as the
+tool gives them); each candidate keeps the share with the highest tuning
+mean.
