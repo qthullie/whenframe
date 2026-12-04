@@ -1,4 +1,4 @@
-"""Reading frames out of video files with ffmpeg.
+"""Reading frames and sound out of video files with ffmpeg.
 
 Frames are decoded, resampled in time and resized by ffmpeg itself and arrive
 as raw RGB bytes, so nothing else in the package touches a codec.
@@ -127,6 +127,15 @@ def drop_repeats(frames: np.ndarray, threshold: float = 4.0, max_gap: int = 4) -
     if len(frames) == 0:
         return np.zeros(0, dtype=np.int64)
     return RepeatFilter(threshold, max_gap)(thumbnails(frames))
+
+
+def read_audio(path: str | Path, rate: int, start: float = 0.0, seconds: float | None = None) -> np.ndarray:
+    """The sound track from `start`, mono at `rate` Hz, float32; empty when there is none."""
+    limit = ["-t", f"{seconds:.3f}"] if seconds is not None else []
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.3f}", *limit, "-i", str(path),
+           "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]  # fmt: skip
+    run = subprocess.run(cmd, capture_output=True)
+    return np.frombuffer(run.stdout, dtype=np.float32) if run.returncode == 0 else np.zeros(0, np.float32)
 
 
 def is_photo(path: str | Path) -> bool:

@@ -14,6 +14,7 @@ request, and the server listens on localhost unless told otherwise.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import mimetypes
 import subprocess
@@ -177,8 +178,7 @@ def serve(library: Library, host: str = "127.0.0.1", port: int = 8765, config: S
     httpd = ThreadingHTTPServer((host, port), handler(app))
     print(f"whenframe: searching {len(app.paths())} videos at http://{host}:{port} (Ctrl-C to stop)", flush=True)
     try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        with contextlib.suppress(KeyboardInterrupt):
+            httpd.serve_forever()
     finally:
         httpd.server_close()

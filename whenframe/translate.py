@@ -17,10 +17,9 @@ from pathlib import Path
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # see encoder.py
 
 import numpy as np  # noqa: E402
-import onnxruntime as ort  # noqa: E402
 from tokenizers import Tokenizer  # noqa: E402
 
-from .encoder import cache_dir, download  # noqa: E402
+from .encoder import download, model_folder, ort_session  # noqa: E402
 
 # Opus-MT fr-en as Xenova exports it to ONNX (Helsinki-NLP/opus-mt-fr-en, Apache 2.0), at the revision measured in
 # the twelfth round, in the precision chosen there on the tuning sets; each file's SHA-256 is checked
@@ -81,12 +80,8 @@ class Translator:
         if (spec.get("normalizer") or {}).get("precompiled_charsmap", "") is None:
             spec["normalizer"] = None  # an empty "Precompiled" normaliser does nothing, and the library refuses it
         self.tokenizer = Tokenizer.from_str(json.dumps(spec))
-        opts = ort.SessionOptions()
-        if threads:
-            opts.intra_op_num_threads = threads
-        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        self.encoder = ort.InferenceSession(str(folder / "onnx" / encoder), opts, providers=["CPUExecutionProvider"])
-        self.decoder = ort.InferenceSession(str(folder / "onnx" / decoder), opts, providers=["CPUExecutionProvider"])
+        self.encoder = ort_session(folder / "onnx" / encoder, threads)
+        self.decoder = ort_session(folder / "onnx" / decoder, threads)
 
     def __call__(self, texts: list[str], batch: int = 16, max_tokens: int = 64) -> list[str]:
         out = []
@@ -118,7 +113,7 @@ class Translator:
 
 def fetch() -> Path:
     """The translator's files, downloaded once into the cache (about 430 MB)."""
-    folder = cache_dir() / "models" / REPO.replace("/", "--")
+    folder = model_folder(REPO)
     for name, digest in FILES.items():
         download(f"https://huggingface.co/{REPO}/resolve/{REVISION}/{name}", folder / name, digest)
     return folder

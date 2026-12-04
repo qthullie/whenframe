@@ -23,12 +23,9 @@ def to_float32(x: np.ndarray) -> np.ndarray:
         return np.asarray(x, dtype=np.float32)
     global _session
     if _session is None:
-        import onnxruntime as ort
+        from .encoder import ort_session
 
-        opts = ort.SessionOptions()
-        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        model = resources.files("whenframe.data").joinpath("cast16.onnx").read_bytes()
-        _session = ort.InferenceSession(model, opts, providers=["CPUExecutionProvider"])
+        _session = ort_session(resources.files("whenframe.data").joinpath("cast16.onnx").read_bytes())
     return _session.run(None, {"half": np.ascontiguousarray(x)})[0]
 
 

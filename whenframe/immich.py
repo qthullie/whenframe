@@ -23,6 +23,8 @@ import threading
 import time
 import urllib.request
 
+from .links import their_path
+
 
 class Immich:
     name = "Immich"
@@ -45,10 +47,7 @@ class Immich:
 
     def their_path(self, path: str) -> str:
         """Where Immich sees a file whenframe indexed."""
-        for here, there in self.paths:
-            if path == here or path.startswith(here + "/"):
-                return there + path[len(here) :]
-        return path
+        return their_path(path, self.paths)
 
     def _find(self, theirs: str) -> str | None:
         page = self._post("/api/search/metadata", {"originalPath": theirs, "size": 50, "withDeleted": False})

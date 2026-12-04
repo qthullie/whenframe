@@ -16,12 +16,12 @@ from __future__ import annotations
 
 import re
 import sqlite3
-import subprocess
 from dataclasses import dataclass
 
 import numpy as np
 
 from .encoder import fetch_files
+from .video import read_audio
 
 WHISPER = {"base": "Systran/faster-whisper-base", "small": "Systran/faster-whisper-small"}
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
@@ -70,14 +70,6 @@ class SpeechConfig:
     normalise: str = "raw"  # "raw": BM25 as it is; "best": divided by the query's best segment
 
 
-def audio(path: str, start: float, seconds: float) -> np.ndarray:
-    """The sound of `seconds` from `start`, mono, 16 kHz, float32; empty when there is none."""
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", str(path),
-           "-vn", "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"]  # fmt: skip
-    run = subprocess.run(cmd, capture_output=True)
-    return np.frombuffer(run.stdout, dtype=np.float32) if run.returncode == 0 else np.zeros(0, np.float32)
-
-
 class Transcriber:
     def __init__(self, size: str = "base", threads: int | None = None, folder: str | None = None):
         from faster_whisper import WhisperModel  # optional dependency: whenframe[speech]
@@ -90,7 +82,7 @@ class Transcriber:
         """(start, end, text) of every stretch of speech in the video."""
         out, t = [], 0.0
         while not duration or t < duration:
-            sound = audio(path, t, CHUNK)
+            sound = read_audio(path, RATE, t, CHUNK)
             if len(sound) < RATE // 10:  # no sound track, or its end
                 break
             segments, _ = self.model.transcribe(sound, vad_filter=True, beam_size=1)

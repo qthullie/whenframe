@@ -90,8 +90,7 @@ SIGLIP2_BASE = (
 )  # the revision measured
 
 MODELS = {
-    # SigLIP 2 B/16: onnx-community's image tower, and its text tower with its weights in 8 bits (twelfth round,
-    # scripts/text8.py), which whenframe's release models-2 serves
+    # SigLIP 2 B/16; the 8-bit text tower comes from our models-2 release (scripts/text8.py)
     "siglip2-base": ModelSpec(
         "onnx-community/siglip2-base-patch16-224-ONNX", 224, 112.6689, -16.7717, spans_lambda=0.5,
         text_file="onnx/text_model_int8.xml", text_openvino=True,
@@ -119,17 +118,14 @@ MODELS = {
         text_input="text", text_dtype="int32", image_output="embedding", text_output="embedding",
         clean="lower", weights_folder="textual", text_openvino=True, sound_weight=1.5,
     ),
-    # Meta's Perception Encoder, PE core B/16 (Apache License 2.0), measured in the ninth to twelfth rounds:
-    # timm/PE-Core-B-16's tokenizer, its image tower exported again from timm/PE-Core-B-16's weights, for OpenVINO,
-    # one frame at a time (scripts/pe_core.py), and onnx-community's text tower with its weights in 8 bits (twelfth
-    # round, scripts/text8.py), which no model hub serves: whenframe's releases models-1 and models-2 do, built there
-    # again to the same bytes (.github/workflows/models.yml). CLIP has no bias of its own: the bias only places the
-    # probability shown with a result, at even odds for a cosine of 0.2.
+    # Meta's PE core B/16 (Apache 2.0). Our releases models-1 and models-2 serve its OpenVINO image tower
+    # (scripts/pe_core.py) and 8-bit text tower, rebuilt byte for byte by .github/workflows/models.yml. CLIP-style
+    # models have no bias: this one only sets the confidence shown, at even odds for a cosine of 0.2.
     "pe-core-b16": ModelSpec(
         "onnx-community/PE-Core-B16-224-ONNX", 224, 99.9263, -19.9853, vision_file="onnx/vision_model_one.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, clean="none", text_openvino=True,
-        # its query bank and spans' strength as chosen on the tuning sets (results/round9_bank.json)
+        # tuned in results/round9_bank.json
         bank_beta=50.0, bank_lambda=1.0, spans_lambda=0.5,
         sources=(
             ("tokenizer.json", "https://huggingface.co/timm/PE-Core-B-16/resolve/"
@@ -145,11 +141,8 @@ MODELS = {
              "dde7ec6a300b4fe7a1c4cccfa3f27fe62adbdbc7b6ea9ccea1fbb6db29e00bc1"),
         ),
     ),
-    # the thirteenth round's candidates for a small model (docs/PROTOCOL.md, scripts/small.py): PE core S/16 and
-    # T/16 (Apache License 2.0), exported here from timm's weights with their image tower at 224 or 384 pixels, both
-    # towers' weights in 8 bits; measured from files in whenframe's cache, which no release serves. Each one's
-    # query bank (beta, strength) and spans' strength as chosen on the tuning sets (results/round13_bank.json); the
-    # fifteenth round's S/16 at 256 pixels with those its stage 1 chose (results/round15_bank.json)
+    # research candidates for the small model (scripts/small.py), read from the local cache: no release serves
+    # them. Query bank (beta, strength) and spans' strength from results/round13_bank.json and round15_bank.json
     **{
         f"pe-core-{size_name}-{pixels}": ModelSpec(
             f"whenframe/pe-core-{size_name}-{pixels}", pixels, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
@@ -163,13 +156,9 @@ MODELS = {
             ("s16", 256): (50.0, 0.5, 0.25),
         }.items()
     },
-    # the small model's (sixteenth round, docs/PROTOCOL.md): PE core S/16 (Apache License 2.0), exported from timm's
-    # weights with its image tower at 240 pixels, both towers' weights in 8 bits (scripts/small.py), which no model
-    # hub serves: whenframe's release models-4 does, built there again (.github/workflows/models.yml), with its text
-    # tower for a browser (the demo site's). Its query bank and spans' strength as its stage 1 chose them on the
-    # tuning sets (results/round16_bank.json); the probability shown with a result set after the test so that a
-    # description's first frames are shown as sure as with the standard model (results/round16_display.json): a
-    # search's ranking does not use it
+    # the small model: PE core S/16 at 240 pixels, both towers in 8 bits (scripts/small.py), served by our models-4
+    # release. Query bank from results/round16_bank.json. The scale and bias only set the confidence shown, matched
+    # to the standard model's (results/round16_display.json); the ranking does not use them.
     "pe-core-s16-240": ModelSpec(
         "whenframe/pe-core-s16-240", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
@@ -189,11 +178,8 @@ MODELS = {
              "e10f8bccb48dcf8d11e7593402c05544485a9fef202832d1ba0b491f84187c5b"),
         ),
     ),
-    # the large model's (fourteenth round, docs/PROTOCOL.md): PE core L/14 (Apache License 2.0), exported from timm's
-    # weights with its image tower at 224 pixels in float, one frame at a time as PE core B/16's, and its text tower's
-    # weights in 8 bits (scripts/small.py), which no model hub serves: whenframe's release models-3 does, built there
-    # again (.github/workflows/models.yml); its logit scale open_clip's, the bias at even odds for a cosine of 0.2 as
-    # PE core B/16's. Its query bank and spans' strength as chosen on the tuning sets (results/round14_bank.json)
+    # the large model's second encoder: PE core L/14 (Apache 2.0), float image tower and 8-bit text tower, served by
+    # our models-3 release. Bias as PE core B/16's; query bank from results/round14_bank.json
     "pe-core-l14-224": ModelSpec(
         "whenframe/pe-core-l14-224", 224, 99.8857, -19.9771, vision_file="onnx/vision_model_one.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
@@ -214,15 +200,12 @@ MODELS = {
         ),
     ),
 }  # fmt: skip
-DEFAULT_MODEL = "siglip2-base"  # the encoder of a text alone (the demo's server) and of the first model's scores
-# what a new library is indexed with: SigLIP 2 B/16 and PE core B/16, searched through whenframe's models v3 and v4
-# together (docs/RESULTS.md, eleventh round). Libraries built in the modes of earlier versions keep their models:
-# SigLIP 2 B/16 alone (standard), B/32 (economy), both (precision), So400m (large until the eleventh round).
+DEFAULT_MODEL = "siglip2-base"  # used when there is only a text to encode (the demo's server)
+# A new library uses SigLIP 2 B/16 + PE core B/16, through whenframe's temporal models v3 and v4. Libraries built by
+# earlier versions keep their models: B/16 alone, B/32, both, or So400m.
 DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
-# the large model (fourteenth round): SigLIP 2 B/16 and PE core L/14, searched through v3 and v6 together
-LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
-# the small model (sixteenth round): PE core S/16 at 240 pixels alone, searched through the model taught by the large
-SMALL_LIBRARY = "pe-core-s16-240"
+LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"  # through v3 and v6
+SMALL_LIBRARY = "pe-core-s16-240"  # through a temporal model taught by the large one
 LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY}  # `whenframe index --model`
 # weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
 FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
@@ -230,11 +213,11 @@ FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
 
 @dataclass(frozen=True)
 class Fused:
-    """Several models searched as the tenth and eleventh rounds measured them together (scripts/compare.py,
-    `fused`): each model's corrected scores standardised over the library and added with its weight, the sum
-    standardised again and put back on the first model's scale (its mean and spread), so that the speech weight
-    means what it means with one model; with the speech settings and sound weight chosen with them on the tuning
-    sets."""
+    """How several models are searched together (scripts/compare.py, `fused`).
+
+    Each model's corrected scores are standardised over the library and summed with these weights. The sum is
+    standardised again and put back on the first model's scale, so the speech weight keeps the meaning it has with
+    a single model."""
 
     weights: tuple[float, ...]  # in the order of the models
     speech_weight: float
@@ -254,10 +237,15 @@ def cache_dir() -> Path:
     return Path(root)
 
 
+def model_folder(repo: str) -> Path:
+    """Where a model's files are kept in the cache."""
+    return cache_dir() / "models" / repo.replace("/", "--")
+
+
 def fetch(spec: ModelSpec) -> Path:
     """Download the model files once into the cache and return their folder."""
     if spec.sources:
-        folder = cache_dir() / "models" / spec.repo.replace("/", "--")
+        folder = model_folder(spec.repo)
         for name, url, digest in spec.sources:
             download(url, folder / name, digest)
         return folder
@@ -286,7 +274,7 @@ def download(url: str, dest: Path, sha256: str = "") -> None:
 
 def fetch_files(repo: str, names: tuple[str, ...]) -> Path:
     """Download files of a Hugging Face repository once into the cache and return their folder."""
-    folder = cache_dir() / "models" / repo.replace("/", "--")
+    folder = model_folder(repo)
     for name in names:
         download(f"https://huggingface.co/{repo}/resolve/main/{name}", folder / name)
     return folder
@@ -294,7 +282,7 @@ def fetch_files(repo: str, names: tuple[str, ...]) -> Path:
 
 def fetch_folder(repo: str, sub: str) -> Path:
     """Download every file of a folder of a Hugging Face repository once, as listed by the Hub."""
-    folder = cache_dir() / "models" / repo.replace("/", "--")
+    folder = model_folder(repo)
     done = folder / sub / ".complete"
     if not done.exists():
         url = f"https://huggingface.co/api/models/{repo}/tree/main/{sub}"
@@ -305,14 +293,16 @@ def fetch_folder(repo: str, sub: str) -> Path:
     return folder
 
 
-def _session(path: Path, threads: int | None) -> ort.InferenceSession:
+def ort_session(model: Path | bytes, threads: int | None = None) -> ort.InferenceSession:
+    """An ONNX Runtime session on the CPU, from a file or the model's bytes."""
     opts = ort.SessionOptions()
     if threads:
         opts.intra_op_num_threads = threads
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     # idle threads sleep instead of spinning: as fast here, and less CPU burnt on a shared machine
     opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
+    source = model if isinstance(model, bytes) else str(model)
+    return ort.InferenceSession(source, opts, providers=["CPUExecutionProvider"])
 
 
 BACKENDS = ("auto", "onnxruntime", "openvino")
@@ -341,13 +331,13 @@ def _import_openvino():
     return openvino
 
 
-class _OnnxRuntime:
+class OnnxRuntimeTower:
     """A tower run by ONNX Runtime, on any number of inputs at once or, if its graph says so, one at a time."""
 
     precision = "f32"
 
     def __init__(self, path: Path, input: str, output: str, threads: int | None):
-        self._session = _session(path, threads)
+        self._session = ort_session(path, threads)
         self._input, self._output = input, output
         self.one_at_a_time = next(i for i in self._session.get_inputs() if i.name == input).shape[0] == 1
         self.dim = next(o for o in self._session.get_outputs() if o.name == output).shape[-1]
@@ -359,7 +349,7 @@ class _OnnxRuntime:
         return self._session.run([self._output], {self._input: x})[0]
 
 
-class _OpenVINO:
+class OpenVinoTower:
     """A tower compiled by OpenVINO, in the precision OpenVINO picks for this processor.
 
     A graph that takes one input at a time runs several at once, each in a request
@@ -416,7 +406,8 @@ def clean(text: str, how: str) -> str:
     return text
 
 
-def _normalize(x: np.ndarray) -> np.ndarray:
+def normalize(x: np.ndarray) -> np.ndarray:
+    """Each row scaled to unit length."""
     return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
 
 
@@ -428,7 +419,7 @@ class Encoder:
         self.backend = backend_name(backend)
         folder = Path(folder) if folder else fetch(self.spec)
         self._vision_path = folder / self.spec.vision_file
-        self._vision = None  # loaded when the first frames come: searching only needs the text tower
+        self._vision = None
         self._text = None
         self._text_path = folder / self.spec.text_file
         self._threads = threads
@@ -444,14 +435,17 @@ class Encoder:
         return self.spec.image_size
 
     @property
-    def images(self) -> _OnnxRuntime | _OpenVINO:
-        """The image tower, loaded on first use."""
+    def images(self) -> OnnxRuntimeTower | OpenVinoTower:
+        """The image tower, loaded on first use: searching only needs the text tower."""
         if self._vision is None:
-            # a tower exported for OpenVINO (.xml) runs with it whatever the backend
-            openvino = self.backend == "openvino" or self._vision_path.suffix == ".xml"
-            runtime = _OpenVINO if openvino else _OnnxRuntime
-            self._vision = runtime(self._vision_path, self.spec.image_input, self.spec.image_output, self._threads)
+            self._vision = self._tower(self._vision_path, self.spec.image_input, self.spec.image_output,
+                                       self.backend == "openvino")  # fmt: skip
         return self._vision
+
+    def _tower(self, path: Path, input: str, output: str, openvino: bool) -> OnnxRuntimeTower | OpenVinoTower:
+        # a tower exported for OpenVINO (.xml) runs with it whatever the backend
+        runtime = OpenVinoTower if openvino or path.suffix == ".xml" else OnnxRuntimeTower
+        return runtime(path, input, output, self._threads)
 
     def encode_images(self, frames: np.ndarray, batch: int = 32) -> np.ndarray:
         """uint8 (n, size, size, 3) RGB -> unit vectors (n, d)."""
@@ -462,19 +456,17 @@ class Encoder:
             out.append(self.images(np.ascontiguousarray(x.transpose(0, 3, 1, 2))))
         if not out:
             return np.zeros((0, self.dim), dtype=np.float32)
-        return _normalize(np.concatenate(out))
+        return normalize(np.concatenate(out))
 
     def tokenize(self, texts: list[str]) -> np.ndarray:
         texts = [clean(t, self.spec.clean) for t in texts]
         return np.array([e.ids for e in self._tokenizer.encode_batch(texts)], dtype=self.spec.text_dtype)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
-        if self._text is None:  # the text tower is only needed at query time
-            # a tower saved for OpenVINO (.xml) runs with it whatever the backend
-            openvino = self._text_path.suffix == ".xml" or (self.backend == "openvino" and self.spec.text_openvino)
-            runtime = _OpenVINO if openvino else _OnnxRuntime
-            self._text = runtime(self._text_path, self.spec.text_input, self.spec.text_output, self._threads)
-        return _normalize(self._text(self.tokenize(texts)))
+        if self._text is None:  # only needed at query time
+            self._text = self._tower(self._text_path, self.spec.text_input, self.spec.text_output,
+                                     self.backend == "openvino" and self.spec.text_openvino)  # fmt: skip
+        return normalize(self._text(self.tokenize(texts)))
 
     @property
     def dim(self) -> int:

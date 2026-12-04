@@ -18,13 +18,13 @@ videos (docs/PROTOCOL.md, fourth round).
 
 from __future__ import annotations
 
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from .encoder import _normalize, _OnnxRuntime, _OpenVINO, _session, backend_name, fetch_files
+from .encoder import OnnxRuntimeTower, OpenVinoTower, backend_name, fetch_files, normalize, ort_session
+from .video import read_audio
 
 REPO = "Xenova/larger_clap_general"
 FILES = ("tokenizer.json", "onnx/audio_model.onnx", "onnx/text_model.onnx")
@@ -102,12 +102,7 @@ def features(clip: np.ndarray) -> np.ndarray:
 
 def sound(path: str | Path, start: float = 0.0, seconds: float | None = None) -> np.ndarray:
     """The sound track, mono, 48 kHz, float32; empty when there is none."""
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.3f}"]
-    if seconds is not None:
-        cmd += ["-t", f"{seconds:.3f}"]
-    cmd += ["-i", str(path), "-vn", "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"]
-    run = subprocess.run(cmd, capture_output=True)
-    return np.frombuffer(run.stdout, dtype=np.float32) if run.returncode == 0 else np.zeros(0, np.float32)
+    return read_audio(path, RATE, start, seconds)
 
 
 def windows(wave: np.ndarray, length: float, hop: float) -> tuple[np.ndarray, list[np.ndarray]]:
@@ -202,7 +197,7 @@ class Clap:
 
         folder = Path(folder) if folder else fetch_files(REPO, FILES)
         self.backend = backend_name(backend)
-        runtime = _OpenVINO if self.backend == "openvino" else _OnnxRuntime
+        runtime = OpenVinoTower if self.backend == "openvino" else OnnxRuntimeTower
         self._audio = runtime(folder / "onnx" / "audio_model.onnx", "input_features", "audio_embeds", threads)
         self._text_path = folder / "onnx" / "text_model.onnx"
         self._text = None
@@ -217,12 +212,12 @@ class Clap:
             out.append(self._audio(np.stack([features(c) for c in clips[i : i + batch]])))
         if not out:
             return np.zeros((0, self.dim), dtype=np.float32)
-        return _normalize(np.concatenate(out)).astype(np.float32)
+        return normalize(np.concatenate(out)).astype(np.float32)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
         """Unit vectors (n, 512). One text at a time: the exported tower takes no attention mask."""
         if self._text is None:
-            self._text = _session(self._text_path, None)
+            self._text = ort_session(self._text_path)
         out = [self._text.run(["text_embeds"], {"input_ids": np.array([self._tokenizer.encode(t).ids])})[0]
                for t in texts]  # fmt: skip
-        return _normalize(np.concatenate(out)).astype(np.float32)
+        return normalize(np.concatenate(out)).astype(np.float32)

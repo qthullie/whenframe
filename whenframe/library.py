@@ -19,7 +19,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -40,8 +40,7 @@ class Settings:
     speech: str = ""  # Whisper model transcribing the videos ("base", "small"), or "" for none
     photos: bool = True  # photos are indexed with the videos, each as a single frame
     sounds: bool = False  # CLAP embeds windows of the sound tracks, to search what is heard
-    # whenframe's temporal models, run over each video's frames: one per model, in the models' order and joined by
-    # "+" ("" for none; a single name is the first model's)
+    # the temporal model of each image model, "+"-joined in the same order ("" for none)
     temporal: str = ""
 
     @property
@@ -91,8 +90,7 @@ class Library:
                 raise ValueError(f"{self.folder} was built with {stored}; use a new folder for other settings")
             self.settings = stored
         else:
-            self.settings = settings or Settings()
-            cfg.write_text(json.dumps(asdict(self.settings), indent=1))
+            self._save_settings(settings or Settings())
         # `whenframe serve` reads the library from several threads; writes come from one indexer
         self.db = sqlite3.connect(self.folder / "library.sqlite", check_same_thread=False)
         self.db.executescript(SCHEMA + speech.SCHEMA + sounds.SCHEMA)
@@ -135,14 +133,16 @@ class Library:
         if size not in speech.WHISPER:
             raise ValueError(f"unknown Whisper model {size!r}; one of {', '.join(speech.WHISPER)}")
         if self.settings.speech != size:
-            self.settings = Settings(**{**asdict(self.settings), "speech": size})
-            (self.folder / "config.json").write_text(json.dumps(asdict(self.settings), indent=1))
+            self._save_settings(replace(self.settings, speech=size))
 
     def enable_sounds(self) -> None:
         """Embed the sound tracks of this library's videos with CLAP from now on (and of those not done yet)."""
         if not self.settings.sounds:
-            self.settings = Settings(**{**asdict(self.settings), "sounds": True})
-            (self.folder / "config.json").write_text(json.dumps(asdict(self.settings), indent=1))
+            self._save_settings(replace(self.settings, sounds=True))
+
+    def _save_settings(self, settings: Settings) -> None:
+        self.settings = settings
+        (self.folder / "config.json").write_text(json.dumps(asdict(settings), indent=1))
 
     @property
     def listener(self):
@@ -208,7 +208,7 @@ class Library:
                         self.db.execute(f"delete from {table} where video_id = ?", before)  # noqa: S608
                     self.db.commit()
         if self.needs_sounds(path):
-            video = video or next(v for v in self.videos() if v.path == str(path))
+            video = video or self._video(path)
             heard = self.listener(str(path), video.duration)
             with self._lock:
                 self.db.execute("delete from sound where video_id = ?", (video.id,))
@@ -219,7 +219,7 @@ class Library:
                 self.db.commit()
                 self._heard = None
         if self.needs_transcript(path):
-            video = video or next(v for v in self.videos() if v.path == str(path))
+            video = video or self._video(path)
             said = self.transcriber(str(path), video.duration)
             with self._lock:
                 self.db.execute("delete from speech where video_id = ?", (video.id,))
@@ -229,6 +229,9 @@ class Library:
                                 (video.id, self.settings.speech, time.time()))  # fmt: skip
                 self.db.commit()
         return video
+
+    def _video(self, path: Path) -> Video:
+        return next(v for v in self.videos() if v.path == str(path))
 
     def speech_hits(self, query: str) -> list[tuple[int, float, float, float, str]]:
         """Segments of speech matching the query (speech.segment_scores)."""

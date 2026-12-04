@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -144,36 +145,38 @@ def cmd_watch(args) -> int:
         watcher.sync()
         return 0
     print(f"watching {', '.join(map(str, watcher.roots))} every {args.every:g} s (Ctrl-C to stop)", flush=True)
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         watcher.run(args.every)
-    except KeyboardInterrupt:
-        pass
     return 0
 
 
+def api_key(flag: str, env: str, where: str) -> str | None:
+    key = os.environ.get(env)
+    if not key:
+        print(f"--{flag} needs an API key in ${env} ({where})", file=sys.stderr)
+    return key
+
+
 def cmd_serve(args) -> int:
+    from .links import path_pairs
     from .server import serve
 
     links = []
     if args.jellyfin:
-        from .jellyfin import Jellyfin, path_pairs
+        from .jellyfin import Jellyfin
 
-        key = os.environ.get("JELLYFIN_API_KEY")
+        key = api_key("jellyfin", "JELLYFIN_API_KEY", "Jellyfin: Dashboard, API Keys")
         if not key:
-            print("--jellyfin needs an API key in $JELLYFIN_API_KEY (Jellyfin: Dashboard, API Keys)", file=sys.stderr)
             return 2
         links.append(Jellyfin(args.jellyfin, key, path_pairs(args.jellyfin_path)))
     if args.immich:
         from .immich import Immich
-        from .jellyfin import path_pairs
 
-        key = os.environ.get("IMMICH_API_KEY")
+        key = api_key("immich", "IMMICH_API_KEY", "Immich: Account Settings, API Keys")
         if not key:
-            print("--immich needs an API key in $IMMICH_API_KEY (Immich: Account Settings, API Keys)", file=sys.stderr)
             return 2
         links.append(Immich(args.immich, key, path_pairs(args.immich_path)))
-    # a library served for the first time is built as `whenframe index` builds one, its frames through whenframe's
-    # models (the container's command, `serve --watch /videos`, builds its library this way)
+    # a new library is built as `whenframe index` builds one (the container runs `serve --watch /videos`)
     lib = open_library(args)
     if args.watch:
         import threading
@@ -202,14 +205,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def indexing_options(p: argparse.ArgumentParser) -> None:
         p.add_argument("--model", choices=list(LIBRARIES), default=None,
-                       help="the model a new library is indexed and searched with: standard (SigLIP 2 B/16 and PE "
-                            "core B/16, through whenframe's v3 and v4; the default), large (SigLIP 2 B/16 and PE "
-                            "core L/14, through v3 and v6: 46.04 against 43.70 on the mean of the four tests, for "
-                            "about 2.5 times the indexing time, 1.7 with --speech and --sounds, and 0.9 GB more to "
-                            "download; docs/RESULTS.md, fourteenth round) or small (PE core S/16 read at 240 pixels, "
-                            "through whenframe's model taught by the large one: 37.93 against 43.70, for 43 %% of the "
-                            "indexing time, 94 MB to download in place of 1.4 GB, and a search in a quarter of the "
-                            "memory; sixteenth round); fixed for a library")  # fmt: skip
+                       help="standard (the default), large (finds more, indexes about 2.5 times slower, 0.9 GB "
+                            "more to download) or small (finds less, indexes twice as fast, 94 MB to download); "
+                            "fixed for a library, see docs/RESULTS.md")  # fmt: skip
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
         p.add_argument("--backend", choices=BACKENDS, default=None,

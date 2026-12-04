@@ -20,6 +20,10 @@ import time
 import urllib.parse
 import urllib.request
 
+from .links import path_pairs, their_path
+
+__all__ = ["Jellyfin", "path_pairs"]
+
 KINDS = "Movie,Episode,Video,MusicVideo"
 
 
@@ -61,10 +65,7 @@ class Jellyfin:
 
     def their_path(self, path: str) -> str:
         """Where Jellyfin sees a file whenframe indexed."""
-        for here, there in self.paths:
-            if path == here or path.startswith(here + "/"):
-                return there + path[len(here) :]
-        return path
+        return their_path(path, self.paths)
 
     def link(self, path: str) -> str | None:
         """The page of this video in Jellyfin's web client, if Jellyfin has it."""
@@ -83,14 +84,3 @@ class Jellyfin:
         if not item:
             return None
         return f"{self.url}/web/#/details?id={item}" + (f"&serverId={self._server}" if self._server else "")
-
-
-def path_pairs(specs: list[str] | None) -> list[tuple[str, str]]:
-    """["/srv/videos=/media", ...] -> [("/srv/videos", "/media"), ...]"""
-    pairs = []
-    for spec in specs or []:
-        here, sep, there = spec.partition("=")
-        if not sep or not here or not there:
-            raise ValueError(f"expected HERE=THERE, got {spec!r}")
-        pairs.append((here, there))
-    return pairs

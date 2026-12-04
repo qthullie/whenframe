@@ -157,13 +157,13 @@ def test_a_text_tower_saved_for_openvino_runs_with_it_whatever_the_backend(tiny,
         def __call__(self, ids):
             return np.ones((len(ids), 4), np.float32)
 
-    monkeypatch.setattr(enc, "_OpenVINO", type("_OpenVINO", (Tower,), {}))
-    monkeypatch.setattr(enc, "_OnnxRuntime", type("_OnnxRuntime", (Tower,), {}))
+    monkeypatch.setattr(enc, "OpenVinoTower", type("OpenVinoTower", (Tower,), {}))
+    monkeypatch.setattr(enc, "OnnxRuntimeTower", type("OnnxRuntimeTower", (Tower,), {}))
     eight = enc.ModelSpec("test/tiny", 8, 10.0, 0.0, text_file="onnx/text.xml", text_openvino=True)
     monkeypatch.setitem(enc.MODELS, "tiny-text8", eight)
     enc.Encoder("tiny-text8", folder=tiny, backend="onnxruntime").encode_texts(["a"])
     enc.Encoder("tiny", folder=tiny, backend="onnxruntime").encode_texts(["a"])
-    assert used == [("_OpenVINO", ".xml"), ("_OnnxRuntime", ".onnx")]
+    assert used == [("OpenVinoTower", ".xml"), ("OnnxRuntimeTower", ".onnx")]
 
 
 @pytest.mark.skipif(importlib.util.find_spec("openvino") is None, reason="OpenVINO is not installed")
@@ -174,4 +174,4 @@ def test_a_tower_exported_for_openvino_runs_with_it_whatever_the_backend(tiny, m
     monkeypatch.setitem(enc.MODELS, "tiny-xml", enc.ModelSpec("test/tiny", 8, 10.0, 0.0, vision_file="onnx/tiny.xml"))
     e = enc.Encoder("tiny-xml", folder=tiny, backend="onnxruntime")
     want = enc.Encoder("tiny", folder=tiny, backend="onnxruntime").encode_images(frames())
-    assert isinstance(e.images, enc._OpenVINO) and (want * e.encode_images(frames())).sum(axis=1).min() > 0.999
+    assert isinstance(e.images, enc.OpenVinoTower) and (want * e.encode_images(frames())).sum(axis=1).min() > 0.999

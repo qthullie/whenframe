@@ -61,11 +61,10 @@ class SearchConfig:
 
 
 def chosen(library: Library) -> tuple[SpeechConfig, SoundConfig]:
-    """The speech settings and the sound weight chosen with the library's model on YouCook2's and UnAV-100's tuning
-    sets (docs/RESULTS.md, sixth, seventh and tenth rounds): those of its models together when they were measured
-    together (encoder.FUSED); its temporal model's, kept in the model's file, when its frames go through one; else
-    its image model's (encoder.MODELS); the defaults for other models searched together, for which none were
-    chosen."""
+    """The speech and sound settings tuned for the library's models (on YouCook2 and UnAV-100).
+
+    In order: the settings of the fused models (encoder.FUSED), those stored in the temporal model's file, those of
+    the image model (encoder.MODELS). Models never tuned together get the defaults."""
     models = library.settings.models
     fused = FUSED.get(library.settings.model)
     if fused:
@@ -121,6 +120,11 @@ def scores(emb: np.ndarray, q: np.ndarray, block: int = BLOCK) -> np.ndarray:
     for i in range(0, len(emb), block):
         out[i : i + block] = to_float32(emb[i : i + block]) @ q
     return out
+
+
+def _rows_of(videos: list[Video]) -> dict[int, tuple[int, int]]:
+    """Each video's rows in the frame files, as (first row, count), by video id."""
+    return {v.id: (v.start, v.count) for v in videos}
 
 
 def standardise(x: np.ndarray) -> np.ndarray:
@@ -231,7 +235,7 @@ class Searcher:
             return np.zeros_like(ranking), []
         hits = self.library.speech_hits(query)
         cfg = self.config.speech
-        said = frame_speech(times, {v.id: (v.start, v.count) for v in videos}, hits, cfg)
+        said = frame_speech(times, _rows_of(videos), hits, cfg)
         # the weight was tuned on one model's corrected scores; several models' are standardised first, unless they
         # were put back on the first model's scale
         scale = 1.0 if self._on_first_scale else 1.0 / max(float(self._first_corrected.std()), 1e-9)
@@ -246,7 +250,7 @@ class Searcher:
         if heard is None:
             heard = emb @ self.library.listener.clap.encode_texts([query])[0]
         length = self.config.sound.length
-        cos = sounds.frame_scores(times, {v.id: (v.start, v.count) for v in videos}, ids, starts, heard, length)
+        cos = sounds.frame_scores(times, _rows_of(videos), ids, starts, heard, length)
         return sounds.standardised(cos)
 
     def search(self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None,
@@ -263,9 +267,9 @@ class Searcher:
         ranking = ranking + extra + self.config.sound.weight * float(ranking.std()) * loud
         first = raw[self.models[0]]
         prob = self.library.encoder.probability
-        best = np.array([ranking[v.start : v.start + v.count].max() for v in videos])
+        video_best = np.array([ranking[v.start : v.start + v.count].max() for v in videos])
         hits = []
-        for i in np.argsort(-best)[: self.config.shortlist]:
+        for i in np.argsort(-video_best)[: self.config.shortlist]:
             v = videos[i]
             t, r = times[v.start : v.start + v.count], first[v.start : v.start + v.count]
             g = ranking[v.start : v.start + v.count]
@@ -273,10 +277,9 @@ class Searcher:
                 inside = np.flatnonzero((t >= s.start) & (t < s.end))
                 inside = inside if len(inside) else np.arange(len(t))
                 top = r[inside].max()
-                best = inside[np.argmax(g[inside])]
-                at = float(t[best])
-                hit = Hit(v.path, s.start, s.end, self.rank_score(s), float(prob(np.float64(top))), v.id, at,
-                          photo=v.duration == 0, heard=float(loud[v.start + best]))  # fmt: skip
+                frame = inside[np.argmax(g[inside])]
+                hit = Hit(v.path, s.start, s.end, self.rank_score(s), float(prob(np.float64(top))), v.id,
+                          float(t[frame]), photo=v.duration == 0, heard=float(loud[v.start + frame]))  # fmt: skip
                 hits.append(hit)
         hits.sort(key=lambda h: -h.score)
         return [self._with_quote(h, segments) for h in hits[:k]]
