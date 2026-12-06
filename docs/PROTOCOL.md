@@ -2978,3 +2978,52 @@ beside. On a tie, the smaller share is kept.
   runs without it, fused at the same weight.
 
 **On a tie** between B and C, B goes to stage 2.
+
+### The towers alone: their numbers and the shares kept
+
+**Checked before their numbers.**
+
+- The GPU computer's eight exports have the shipped graph, as criterion 63
+  asks. Their XML lists the same 3,340 layers as the small model's image
+  tower, with the same operations, attributes and output shapes in the same
+  order. Once Windows' line endings are removed, it has the same lines; only
+  the order in which it lists the edges between layers differs. Their
+  weights' files weigh the same as the shipped one, 24,362,516 bytes.
+- Between A's measure and this step, the package's code changed: helpers
+  were shared and Windows supported. The files touched include the encoder,
+  the decoding of videos, the query bank and whenframe's model. A's measure
+  is in `results/round17_tuned.json`: 36.28, and 32.43 for S/16 at 240
+  alone, the sixteenth round's numbers. The measuring computer also started
+  again on another processor, an Intel Xeon at 2.30 GHz with 4 cores and
+  AMX, so OpenVINO still computes in bfloat16. With both changes:
+  - the package's 113 tests pass;
+  - three of DiDeMo's tuning videos, decoded and embedded again by S/16 at
+    240, give the cached frames' embeddings to the last bit;
+  - A and S/16 at 240 alone, measured again, give their four numbers to the
+    last digit, with the same weights of speech and of sound.
+
+**Their numbers** (`scripts/round17.py towers`). The files are
+`results/round17_towers.json`, with each export's files and their SHA-256,
+`results/round17_tuned.json` and `results/round17_shares.json`. The eight
+towers embedded the four tuning sets at the same videos and instants as S/16
+at 240: DiDeMo's 14,439 frames, Charades-STA's 15,657, YouCook2's 65,142 and
+UnAV-100's 13,779. Each tower was searched alone, with the weights of speech
+and of sound chosen there.
+
+| alone, on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean | speech, sound |
+|---|---|---|---|---|---|---|
+| S/16 at 240 (measured again) | 25.5 | 36.7 | 24.9 | 42.6 | 32.43 | 0.01, 2 |
+| B at 0.25 | 27.0 | 39.8 | 25.8 | 42.1 | 33.68 | 0.01, 2 |
+| B at 0.5 | 28.3 | 42.1 | 27.9 | 40.8 | 34.77 | 0.01, 1.5 |
+| B at 0.75 | 28.2 | 44.4 | 26.8 | 42.6 | 35.51 | 0.01, 2 |
+| B at 1 | 26.4 | 42.4 | 27.6 | 41.8 | 34.57 | 0.01, 2 |
+| C at 0.25 | 26.4 | 40.3 | 25.5 | 41.3 | 33.38 | 0.01, 1.5 |
+| C at 0.5 | 27.8 | 42.5 | 26.5 | 41.8 | 34.66 | 0.005, 1.5 |
+| C at 0.75 | 27.3 | 42.0 | 27.0 | 41.3 | 34.39 | 0.005, 2 |
+| C at 1 | 26.9 | 41.9 | 27.0 | 41.3 | 34.28 | 0.01, 2 |
+
+**The shares kept.** B keeps 0.75, with a tuning mean of 35.51, and C keeps
+0.5, with 34.66. whenframe's model learns from these towers' frames on the
+GPU computer. Reported beside, deciding nothing: alone, the learnt tower
+adds 3.08 points to the mean of S/16 at 240 for B and 2.23 for C. Stage 1's
+rule compares B and C to A with whenframe's model.
