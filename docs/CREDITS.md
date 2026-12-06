@@ -75,6 +75,6 @@
 ## Licence
 
 MIT, except the weights of whenframe's own models
-(`whenframe/data/temporal-siglip2-base.npz`, `temporal-pe-core-b16.npz` and
-`temporal-pe-core-l14-224.npz`; `--no-temporal` does without them): research and non-commercial use, as the
+(`whenframe/data/temporal-siglip2-base.npz`, `temporal-pe-core-b16.npz`,
+`temporal-pe-core-l14-224.npz` and `temporal-pe-core-s16-240.npz`; `--no-temporal` does without them): research and non-commercial use, as the
 videos they were trained on.

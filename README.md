@@ -21,6 +21,8 @@
   <sub>Real videos and photos, shared on Flickr under CC BY 2.0 (YFCC100M; <a href="https://qthullie.github.io/whenframe/credits.html">credits</a>), searched in the browser.</sub>
 </p>
 
+## Quickstart
+
 ```bash
 pip install git+https://github.com/qthullie/whenframe   # Python 3.10+ and ffmpeg
 whenframe index ~/Videos
@@ -29,13 +31,32 @@ whenframe search "le chien saute dans la piscine"   # French is translated on yo
 whenframe serve                                     # the same search in your browser
 ```
 
-## The model
+Or in a container, serving the search page and keeping the index up to date:
 
-whenframe searches with a model of its own: two image encoders that see
-differently (Google's SigLIP 2 and Meta's Perception Encoder), each frame
-rewritten by whenframe's own models with what the frames around it show,
-frames that match any text marked down, both encoders' scores added. It finds
-the file, and the seconds where the moment happens.
+```bash
+docker build -t whenframe https://github.com/qthullie/whenframe.git
+docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenframe
+```
+
+## What it does
+
+- **Finds the moment, not just the file**: each result is a video and the
+  seconds where the description happens, ranked across the whole library.
+  Photos are searched alongside.
+- **Runs on a CPU**, indexing once and searching in a fraction of a second.
+  After the models are downloaded, nothing goes over the network.
+- **Hears too** (optional): what is said, transcribed by Whisper
+  (`--speech`), and what is heard, embedded by CLAP (`--sounds`), count in
+  the search.
+- **Keeps up**: `whenframe watch` or `serve --watch` index new and changed
+  files in the background.
+- **Fits in a home server**: links each moment to the same video in
+  [Jellyfin](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-jellyfin) or [Immich](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-immich).
+
+## Results
+
+Measured on public benchmarks, on test videos the model never saw, with a
+protocol written before each test.
 
 <!-- table readme-compare -->
 |  | whenframe, on a CPU | `--model large` | `--model small` | others |
@@ -45,36 +66,42 @@ the file, and the seconds where the moment happens.
 | **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | **53.5 %** | 41.3 % | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
 <!-- /table -->
 
-Every number, how it was measured, and the protocol written before each test:
-[results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md) ·
-[protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md) ·
-[tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
+Every number, how it was measured, and the ideas that were tried and not
+kept: [results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md) · [protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md).
 
-## A large model, and a small one
+## Choose a model
 
-- **Large**: `whenframe index --model large` reads each frame with Meta's
-  PE core L/14 in place of PE core B/16, through whenframe's model v6
-  trained on its frames. On the four test sets it finds 46.04 on the mean of
-  their primary metrics, against 43.70, more on each of them (701 test
-  items better, 437 worse), for about two and a half times the
-  indexing time and 0.9 GB more to download. It was tested once, under
-  criteria written before any of its numbers; 2.34 points more is under the
-  3 asked for it to become the default
-  ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#fourteenth-round-a-large-model)).
-- **Small**, for phones and slow computers: `whenframe index --model small`
-  reads each frame with Meta's PE core S/16 alone, at 240 pixels, through
-  whenframe's model trained on its frames and taught by the large one. On
-  the four test sets it finds 37.93 on the mean, 86.8 % of the current
-  model's, for 43 % of the indexing time, 94 MB to download instead of
-  1.4 GB, and a search in 0.29 GB of memory instead of 1.34 GB. On DiDeMo it
-  still finds the right video among its first five for 40.1 % of the
-  descriptions, where the best published system, trained on DiDeMo and run
-  on a GPU, does for 25.4 %. The demo site searches with it in your
-  browser, a description of your own included, without a server. It was
-  tested once, under criteria written before any of its numbers
-  ([results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md#sixteenth-round-the-small-model-taught-by-the-large-one)).
+A library keeps the model it was built with; `--model` chooses it the first
+time a folder is indexed.
+
+| `whenframe index --model` | Image encoders | Mean of the four tests | Indexing time | Download |
+|---|---|---|---|---|
+| `standard` (default) | SigLIP 2 B/16 + PE core B/16 | 43.70 | 1× | 1.4 GB |
+| `large` | SigLIP 2 B/16 + PE core L/14 | 46.04 | about 2.5× | 2.3 GB |
+| `small`, for phones and slow computers | PE core S/16 at 240 px | 37.93 | 0.43× | 94 MB |
+
+The four tests are DiDeMo, Charades-STA, YouCook2 and UnAV-100, each by its
+primary metric. The large model finds more on each of them (sign test
+p = 4.8e-15); the small one searches the demo site in your browser.
+
+## How it works
+
+1. Frames are read at one a second and embedded by frozen image encoders
+   (Google's SigLIP 2, Meta's Perception Encoder), with OpenVINO on the CPU.
+2. whenframe's **temporal model**, a small transformer, rewrites each frame's
+   embedding with what the frames around it show, so that "starts to dance"
+   need not be read from a single image.
+3. A description is embedded by the encoders' text towers. Frames that match
+   almost any description (a dim room, an empty sky) are marked down, the
+   encoders' scores are combined, and moments are placed around the best
+   frames.
+
+The whole index is about 11 MB per hour of video.
+[Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md) · [related work](https://github.com/qthullie/whenframe/blob/main/docs/RESEARCH.md).
 
 ## Licence
 
-MIT licence. The weights of whenframe's own models are for research and
-non-commercial use ([credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md)).
+The code is under the MIT licence. The weights of whenframe's temporal models
+were trained on research datasets and are for research and non-commercial use
+([credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md)); `whenframe index --no-temporal` does without
+them.

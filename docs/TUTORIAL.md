@@ -114,10 +114,11 @@ tower (onnxruntime-web, 65 MB downloaded the first time).
 A library keeps the model it was built with: `--model` chooses it the first
 time a library is indexed, later runs of `whenframe index` or `watch` on it
 need not repeat it, and asking it for another model stops with a message.
-Index into a new folder (`--library DIR`) to try another one.
+To try another one, index into a new folder: `whenframe --library DIR index ~/Videos --model large`
+(`--library` comes before the command).
 
 The index lives in `~/.local/share/whenframe/library` (or `$WHENFRAME_LIBRARY`,
-or `--library DIR`). It takes about 11 MB per hour of video.
+or `whenframe --library DIR ...`). It takes about 11 MB per hour of video.
 A search copies it into memory as float32, about 22 MB per hour of video, when
 that fits in a quarter of the computer's memory (`WHENFRAME_MEMORY=2`, in
 gigabytes, sets another limit); a larger library is read from its files a block
