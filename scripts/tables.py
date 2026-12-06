@@ -1437,14 +1437,14 @@ def main() -> int:
 
     stale = []
     for doc in DOCS:
-        text = doc.read_text()
+        text = doc.read_text(encoding="utf-8")
         new = re.sub(r"<!-- table ([\w-]+) -->.*?<!-- /table -->", fill, text, flags=re.S)
         if new == text:
             continue
         if "--check" in sys.argv:
             stale.append(doc.relative_to(ROOT))
         else:
-            doc.write_text(new)
+            doc.write_text(new, encoding="utf-8")
             print(f"updated {doc.relative_to(ROOT)}")
     if stale:
         print(f"out of date: {', '.join(map(str, stale))}; run python scripts/tables.py")
