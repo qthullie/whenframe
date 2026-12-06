@@ -56,8 +56,7 @@ class SearchConfig:
     # library's model on the tuning sets (chosen, below)
     speech: SpeechConfig | None = None
     sound: SoundConfig | None = None
-    # a description taken for French is translated into English on the computer, then searched (twelfth round)
-    translate: bool = True
+    translate: bool = True  # a description taken for French is translated into English on the computer first
 
 
 def chosen(library: Library) -> tuple[SpeechConfig, SoundConfig]:
@@ -84,8 +83,8 @@ def chosen(library: Library) -> tuple[SpeechConfig, SoundConfig]:
     return SpeechConfig(pad=spec.speech_pad), SoundConfig(weight=spec.sound_weight)
 
 
-# Windows did better on DiDeMo's clips of at most 30 seconds, spans on YouCook2's videos of 289 seconds
-# (median): any threshold between the two gives each benchmark its best (docs/RESULTS.md, fourth round).
+# windows did better on DiDeMo's clips of at most 30 seconds, spans on YouCook2's videos of 289 seconds (median);
+# any threshold between the two gives each benchmark its best (docs/RESULTS.md)
 AUTO_SPANS = 60.0
 
 
@@ -142,8 +141,9 @@ class Searcher:
         self.models = library.settings.models
         banks = banks or {}
         self.banks = {m: banks[m] if m in banks else qbank.load(m) for m in self.models}
-        self._offsets = {}
+        self._offsets: dict[str, tuple[int, np.ndarray]] = {}  # by model: (library generation, offsets)
         self._english: dict[str, str] = {}
+        self._first_corrected = np.zeros(0, np.float32)  # the first model's corrected scores, of the last search
 
     def searched_as(self, query: str) -> str:
         """The description as it is searched: translated into English if it is taken for French (and the search
@@ -166,7 +166,7 @@ class Searcher:
     def _tuned(self, model: str) -> tuple[float, float]:
         """The query bank's beta and strength for this model, as tuned for the kind of moments placed."""
         spec = MODELS.get(model)
-        beta = self.config.beta or (spec.bank_beta if spec else 50.0)
+        beta = self.config.beta if self.config.beta is not None else qbank.beta(model)
         if spec is None:
             return beta, 1.0
         if self.moments == "spans" and spec.spans_lambda is not None:
@@ -176,10 +176,10 @@ class Searcher:
     def offsets(self, model: str) -> np.ndarray | None:
         if self.config.bank <= 0 or self.banks.get(model) is None:
             return None
-        _, embs, _ = self.library.snapshot()
-        if model not in self._offsets or len(self._offsets[model]) != len(embs[model]):
-            self._offsets[model] = self.library.offsets(model, self.banks[model], self._tuned(model)[0])
-        return self._offsets[model]
+        generation = self.library.generation
+        if self._offsets.get(model, (None,))[0] != generation:
+            self._offsets[model] = (generation, self.library.offsets(model, self.banks[model], self._tuned(model)[0]))
+        return self._offsets[model][1]
 
     def frame_scores(self, query: str) -> dict[str, np.ndarray]:
         """Cosine similarity of every indexed frame with the query, for each model."""
@@ -218,7 +218,7 @@ class Searcher:
         sl = slice(video.start, video.start + video.count)
         t, v = times[sl].astype(np.float64), scores[sl].astype(np.float64)
         if video.duration == 0:  # a photo
-            return [Span(0.0, 0.0, float(v.max()), float(v.max()), float(v.max()))]
+            return [Span(0.0, 0.0, float(v.max()), float(v.max()))]
         if self.moments == "windows":
             return windows(t, v, video.duration, c.window, c.per_video, 1.0 / self.library.settings.fps)
         grid, values = on_grid(t, v, video.duration, c.step)

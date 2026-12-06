@@ -13,7 +13,7 @@ computed here with numpy, as transformers' ClapFeatureExtractor computes them.
 Optional: `whenframe index --sounds`. A search then adds CLAP's score of the
 window around each frame, standardised over the library, to the frame's own
 standardised score, with the weight and window length chosen on UnAV-100 tuning
-videos (docs/PROTOCOL.md, fourth round).
+videos (docs/PROTOCOL.md).
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ create table if not exists heard (video_id integer primary key, length real not 
 
 @dataclass(frozen=True)
 class SoundConfig:
-    # chosen on UnAV-100 tuning videos among 14 combinations (results/unav_tuned.json)
+    # chosen on UnAV-100 tuning videos among 14 combinations
     length: float = 5.0  # seconds per window; windows overlap by half
     weight: float = 2.0  # of the standardised sound score, added to the frames' standardised score
 
@@ -189,8 +189,7 @@ def standardised(scores: np.ndarray) -> np.ndarray:
 
 
 class Clap:
-    """CLAP's two towers. The audio tower runs with OpenVINO when it is installed: in bfloat16 on this
-    machine, 121 ms of CPU time per window instead of 566 with ONNX Runtime (features apart, 34 ms)."""
+    """CLAP's two towers; the audio tower runs with OpenVINO by default, about four times faster."""
 
     def __init__(self, folder: str | Path | None = None, threads: int | None = None, backend: str | None = None):
         from tokenizers import Tokenizer

@@ -15,6 +15,7 @@ rows behind, which `compact()` removes.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -63,6 +64,9 @@ class Video:
     count: int
 
 
+COMPACT_ABOVE = 0.25  # share of dead rows in the frame files that is worth a compaction
+MTIME_TOLERANCE = 1e-6  # seconds: a file whose time moved more than this has changed
+
 SCHEMA = """
 create table if not exists videos (
     id integer primary key,
@@ -85,7 +89,7 @@ class Library:
         self.folder.mkdir(parents=True, exist_ok=True)
         cfg = self.folder / "config.json"
         if cfg.exists():
-            stored = Settings(**json.loads(cfg.read_text()))
+            stored = Settings(**json.loads(cfg.read_text(encoding="utf-8")))
             if settings and settings != stored:
                 raise ValueError(f"{self.folder} was built with {stored}; use a new folder for other settings")
             self.settings = stored
@@ -103,6 +107,7 @@ class Library:
         if encoder is not None:
             self._encoders[self.settings.models[0]] = encoder
         self._cache = None
+        self.generation = 0  # counts the changes to the frame files: a search's cached corrections follow it
         self._temporal = None  # the first model's temporal model's weights, loaded when first needed
         self._temporals: dict[str, dict] = {}  # the other models'
 
@@ -142,7 +147,7 @@ class Library:
 
     def _save_settings(self, settings: Settings) -> None:
         self.settings = settings
-        (self.folder / "config.json").write_text(json.dumps(asdict(settings), indent=1))
+        (self.folder / "config.json").write_text(json.dumps(asdict(settings), indent=1), encoding="utf-8")
 
     @property
     def listener(self):
@@ -157,9 +162,10 @@ class Library:
         return self._transcriber
 
     def encoder_for(self, model: str) -> Encoder:
-        if model not in self._encoders:
-            self._encoders[model] = Encoder(model, backend=self.backend)
-        return self._encoders[model]
+        with self._lock:  # `serve --watch` indexes and searches from two threads: one encoder each model
+            if model not in self._encoders:
+                self._encoders[model] = Encoder(model, backend=self.backend)
+            return self._encoders[model]
 
     @property
     def encoder(self) -> Encoder:
@@ -171,16 +177,22 @@ class Library:
         f = self.folder / "times.f32"
         return f.stat().st_size // 4 if f.exists() else 0
 
+    def needs_work(self, path: Path) -> bool:
+        """Whether the file is new or changed, or still to be transcribed or heard."""
+        return self.needs_indexing(path) or self.needs_transcript(path) or self.needs_sounds(path)
+
     def needs_indexing(self, path: Path) -> bool:
         st = path.stat()
-        row = self.db.execute("select size, mtime from videos where path = ?", (str(path),)).fetchone()
-        return row is None or row[0] != st.st_size or abs(row[1] - st.st_mtime) > 1e-6
+        with self._lock:
+            row = self.db.execute("select size, mtime from videos where path = ?", (str(path),)).fetchone()
+        return row is None or row[0] != st.st_size or abs(row[1] - st.st_mtime) > MTIME_TOLERANCE
 
     def needs_transcript(self, path: Path) -> bool:
         if not self.settings.speech or is_photo(path):
             return False
-        row = self.db.execute("select t.model from videos v left join transcribed t on t.video_id = v.id"
-                              " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
+        with self._lock:
+            row = self.db.execute("select t.model from videos v left join transcribed t on t.video_id = v.id"
+                                  " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
         return row is None or row[0] != self.settings.speech
 
     @property
@@ -190,8 +202,9 @@ class Library:
     def needs_sounds(self, path: Path) -> bool:
         if not self.settings.sounds or is_photo(path):
             return False
-        row = self.db.execute("select h.length from videos v left join heard h on h.video_id = v.id"
-                              " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
+        with self._lock:
+            row = self.db.execute("select h.length from videos v left join heard h on h.video_id = v.id"
+                                  " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
         return row is None or row[0] != self.sound_config.length
 
     def add(self, path: str | Path) -> Video | None:
@@ -200,8 +213,10 @@ class Library:
         path = Path(path).resolve()
         video = None
         if self.needs_indexing(path):
-            before = self.db.execute("select id from videos where path = ?", (str(path),)).fetchone()
-            video = self._add_frames(path)
+            st = path.stat()  # before reading it: a file changed while it is read is read again next time
+            with self._lock:
+                before = self.db.execute("select id from videos where path = ?", (str(path),)).fetchone()
+            video = self._add_frames(path, st)
             if before:  # a changed file: what was heard and said in the old one goes
                 with self._lock:
                     for table in ("heard", "transcribed"):
@@ -231,7 +246,10 @@ class Library:
         return video
 
     def _video(self, path: Path) -> Video:
-        return next(v for v in self.videos() if v.path == str(path))
+        with self._lock:
+            row = self.db.execute("select id, path, duration, start, count from videos where path = ?",
+                                  (str(path),)).fetchone()  # fmt: skip
+        return Video(*row)
 
     def speech_hits(self, query: str) -> list[tuple[int, float, float, float, str]]:
         """Segments of speech matching the query (speech.segment_scores)."""
@@ -256,9 +274,9 @@ class Library:
         with self._lock:
             return self.db.execute("select 1 from sound limit 1").fetchone() is not None
 
-    def _add_frames(self, path: Path) -> Video:
+    def _add_frames(self, path: Path, st: os.stat_result) -> Video:
         if is_photo(path):
-            return self._add_photo(path)
+            return self._add_photo(path, st)
         info = probe(path)
         s = self.settings
         encoders = [self.encoder_for(m) for m in s.models]
@@ -289,19 +307,19 @@ class Library:
         for model in s.temporal_models:
             adapted = temporal.apply(self.temporal_for(model), embs[model].astype(np.float32), times)
             embs[model] = adapted.astype(np.float16)
-        return self._store(path, embs, times, info.duration or float(seen / s.fps))
+        return self._store(path, st, embs, times, info.duration or float(seen / s.fps))
 
-    def _add_photo(self, path: Path) -> Video:
+    def _add_photo(self, path: Path, st: os.stat_result) -> Video:
         """A photo is a video of one frame and no duration: its moment is the photo itself."""
         embs = {}
         for model in self.settings.models:
             enc = self.encoder_for(model)
             embs[model] = enc.encode_images(read_photo(path, enc.size)).astype(np.float16)
-        return self._store(path, embs, np.zeros(1, dtype=np.float32), 0.0)
+        return self._store(path, st, embs, np.zeros(1, dtype=np.float32), 0.0)
 
-    def _store(self, path: Path, embs: dict[str, np.ndarray], times: np.ndarray, duration: float) -> Video:
+    def _store(self, path: Path, st: os.stat_result, embs: dict[str, np.ndarray], times: np.ndarray,
+               duration: float) -> Video:  # fmt: skip
         s = self.settings
-        st = path.stat()
         with self._lock:  # readers see the video with all its rows, or not at all
             start = self._rows()
             for model in s.models:
@@ -319,6 +337,7 @@ class Library:
             )
             self.db.commit()
             self._cache = None
+            self.generation += 1
             vid = self.db.execute("select id from videos where path = ?", (str(path),)).fetchone()[0]
             for model in s.models:  # the query bank's correction of the new frames, now rather than at a search
                 bank = qbank.load(model)
@@ -346,6 +365,7 @@ class Library:
                 self.db.execute("delete from videos where id = ?", row)
             self.db.commit()
             self._cache = None
+            self.generation += 1
             self._heard = None
 
     def dead_rows(self) -> int:
@@ -358,7 +378,7 @@ class Library:
         with self._lock:
             self._compact()
 
-    def compact_if_needed(self, share: float = 0.25) -> bool:
+    def compact_if_needed(self, share: float = COMPACT_ABOVE) -> bool:
         """Compact when more than `share` of the rows are dead; True if it did."""
         with self._lock:
             rows = self._rows()
@@ -368,10 +388,10 @@ class Library:
             return True
 
     def _compact(self) -> None:
-        """Each file is written anew beside the old one, then put in its place: a search still reading the
-        old one, mapped in memory, keeps reading it."""
+        """Every file is written anew beside the old one first, then each is put in its place."""
         videos = self.videos()
-        keep = np.concatenate([np.arange(v.start, v.start + v.count) for v in videos]) if videos else np.zeros(0, int)
+        rows = [np.arange(v.start, v.start + v.count) for v in videos]
+        keep = np.concatenate(rows) if rows else np.zeros(0, dtype=np.int64)
         times = np.fromfile(self.folder / "times.f32", dtype=np.float32)
         new = {}
         for model in self.settings.models:
@@ -382,18 +402,22 @@ class Library:
                 done = np.fromfile(path, dtype=np.float32)
                 new[path.name] = done[keep] if len(done) == len(times) else None
         new["times.f32"] = times[keep]  # last: its length is the number of rows
-        for name, rows in new.items():
-            if rows is None:
+        for name, kept in new.items():
+            if kept is not None:
+                kept.tofile(self.folder / f"{name}.tmp")
+        del emb  # Windows refuses to replace a file while it is mapped in memory
+        self._cache = None
+        for name, kept in new.items():
+            if kept is None:
                 (self.folder / name).unlink()
-                continue
-            tmp = self.folder / f"{name}.tmp"
-            rows.tofile(tmp)
-            tmp.replace(self.folder / name)
+            else:
+                (self.folder / f"{name}.tmp").replace(self.folder / name)
         starts = np.concatenate([[0], np.cumsum([v.count for v in videos])[:-1]]) if videos else []
         self.db.executemany("update videos set start = ? where id = ?",
                             [(int(s), v.id) for s, v in zip(starts, videos, strict=True)])  # fmt: skip
         self.db.commit()
         self._cache = None
+        self.generation += 1
 
     # ------------------------------------------------------------------ reading
     def videos(self) -> list[Video]:
@@ -443,9 +467,14 @@ class Library:
         if len(done) > len(emb):
             done = done[:0]
         if len(done) < len(emb):
-            done = np.concatenate([done, qbank.offsets(emb[len(done) :], bank, beta)])
-            done.tofile(path)
-            meta.write_text(json.dumps(key))
+            new = qbank.offsets(emb[len(done) :], bank, beta)
+            if len(done):  # only the new rows are written
+                with open(path, "ab") as f:
+                    f.write(new.tobytes())
+            else:
+                new.tofile(path)
+                meta.write_text(json.dumps(key))
+            done = np.concatenate([done, new])
         return done
 
     def stats(self) -> dict:

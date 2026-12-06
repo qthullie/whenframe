@@ -14,32 +14,26 @@ Written and tested against Jellyfin 10.11.
 from __future__ import annotations
 
 import json
-import sys
-import threading
 import time
 import urllib.parse
 import urllib.request
 
-from .links import path_pairs, their_path
-
-__all__ = ["Jellyfin", "path_pairs"]
+from .links import MediaServer
 
 KINDS = "Movie,Episode,Video,MusicVideo"
+PAGE = 1000  # items asked for at a time
+UNLISTED = 60.0  # seconds before a video Jellyfin did not list sends for the list again
 
 
-class Jellyfin:
+class Jellyfin(MediaServer):
     name = "Jellyfin"
 
     def __init__(self, url: str, key: str, paths: list[tuple[str, str]] | None = None, refresh: float = 600.0):
-        self.url = url.rstrip("/")
-        self.key = key
-        self.paths = [(here.rstrip("/"), there.rstrip("/")) for here, there in paths or []]
+        super().__init__(url, key, paths)
         self.refresh = refresh
         self._ids: dict[str, str] = {}
         self._server = ""
         self._loaded = float("-inf")
-        self._warned = False
-        self._lock = threading.Lock()
 
     def _get(self, endpoint: str, **params) -> dict:
         query = urllib.parse.urlencode(params)
@@ -52,7 +46,7 @@ class Jellyfin:
         ids, server, start = {}, "", 0
         while True:
             page = self._get("/Items", Recursive="true", IncludeItemTypes=KINDS, Fields="Path", EnableImages="false",
-                             EnableUserData="false", StartIndex=start, Limit=1000)  # fmt: skip
+                             EnableUserData="false", StartIndex=start, Limit=PAGE)  # fmt: skip
             items = page.get("Items", [])
             for item in items:
                 if item.get("Path"):
@@ -63,23 +57,17 @@ class Jellyfin:
                 break
         self._ids, self._server, self._loaded = ids, server, time.monotonic()
 
-    def their_path(self, path: str) -> str:
-        """Where Jellyfin sees a file whenframe indexed."""
-        return their_path(path, self.paths)
-
     def link(self, path: str) -> str | None:
         """The page of this video in Jellyfin's web client, if Jellyfin has it."""
         theirs = self.their_path(path)
         with self._lock:
             age = time.monotonic() - self._loaded
-            if age > self.refresh or (theirs not in self._ids and age > 60):
+            if age > self.refresh or (theirs not in self._ids and age > UNLISTED):
                 try:
                     self._load()
-                except (OSError, ValueError) as e:  # unreachable or wrong key: no links, and say it once
+                except (OSError, ValueError) as e:
                     self._loaded = time.monotonic()
-                    if not self._warned:
-                        print(f"whenframe: no links to Jellyfin at {self.url}: {e}", file=sys.stderr, flush=True)
-                        self._warned = True
+                    self.warn_once(e)
             item = self._ids.get(theirs)
         if not item:
             return None

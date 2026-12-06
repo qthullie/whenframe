@@ -1,28 +1,24 @@
 """Descriptions written in French, searched in English: Opus-MT (Helsinki-NLP, Apache 2.0) run with ONNX Runtime.
 
-SigLIP 2 read many languages in training; PE core B/16's text tower and CLAP read English. A description the tool
-takes for French (`is_french`) is translated into English on the computer, greedily, a sentence at a time, and
-searched as an English one (docs/PROTOCOL.md, twelfth round). Nothing leaves the computer: the translator is
-downloaded once, like the models.
+SigLIP 2 read many languages in training; PE core's text tower and CLAP read English. A description taken for French
+(`is_french`) is translated into English on the computer, greedily, and searched as an English one. Nothing leaves
+the computer: the translator is downloaded once, like the models.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 import threading
 from pathlib import Path
 
-os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # see encoder.py
+import numpy as np
+from tokenizers import Tokenizer
 
-import numpy as np  # noqa: E402
-from tokenizers import Tokenizer  # noqa: E402
+from .encoder import download, model_folder, ort_session
 
-from .encoder import download, model_folder, ort_session  # noqa: E402
-
-# Opus-MT fr-en as Xenova exports it to ONNX (Helsinki-NLP/opus-mt-fr-en, Apache 2.0), at the revision measured in
-# the twelfth round, in the precision chosen there on the tuning sets; each file's SHA-256 is checked
+# Opus-MT fr-en as Xenova exports it to ONNX (Helsinki-NLP/opus-mt-fr-en, Apache 2.0), at the revision measured;
+# each file's SHA-256 is checked
 REPO = "Xenova/opus-mt-fr-en"
 REVISION = "6b166a182780e118c997879d0ad5be4b53671644"
 ENCODER, DECODER = "encoder_model.onnx", "decoder_model.onnx"  # full precision (its 8-bit export found less)
@@ -33,11 +29,9 @@ FILES = {
     f"onnx/{DECODER}": "1844d3c6f595df70cd0745084afa8fd9e98227bce7ac8fb9a3f1ddd41bcd171b",
 }
 
-# The marks of a French description, and of an English one (docs/PROTOCOL.md, twelfth round): French's function
-# words, and words frequent in descriptions of videos and photos that English does not have; English's function
-# words. Words common to both languages count for neither (a, on, son, pour, plus). Each accented letter and each
-# elision (l', d', qu', s'...) is a French mark too. Fixed on the tuning sets' descriptions in both languages: no
-# English one has any of these French marks.
+# What marks a description as French or as English: function words, and for French also common words of video
+# descriptions that English lacks, each accented letter and each elision (l', d', qu'...). Words both languages
+# share (a, on, son, pour, plus) count for neither. No English description of the tuning sets has a French mark.
 FRENCH = frozenset(
     """le la les un une des du de au aux et ou en y dans sur sous avec sans par qui que quoi dont où
 est sont était ont fait font va vont peut il elle ils elles lui eux nous vous je tu moi toi sa ses leur leurs ce cet
@@ -74,9 +68,9 @@ class Translator:
     def __init__(self, folder: str | Path, encoder: str = "encoder_model.onnx", decoder: str = "decoder_model.onnx",
                  threads: int | None = None):  # fmt: skip
         folder = Path(folder)
-        cfg = json.loads((folder / "config.json").read_text())
+        cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         self.start, self.eos, self.pad = cfg["decoder_start_token_id"], cfg["eos_token_id"], cfg["pad_token_id"]
-        spec = json.loads((folder / "tokenizer.json").read_text())
+        spec = json.loads((folder / "tokenizer.json").read_text(encoding="utf-8"))
         if (spec.get("normalizer") or {}).get("precompiled_charsmap", "") is None:
             spec["normalizer"] = None  # an empty "Precompiled" normaliser does nothing, and the library refuses it
         self.tokenizer = Tokenizer.from_str(json.dumps(spec))

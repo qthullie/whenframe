@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -141,7 +142,7 @@ def test_unchanged_videos_are_not_indexed_twice_and_compaction_keeps_results(vid
     lib.add(videos / "b.mp4")
     lib.remove(videos / "a.mp4")
     lib.compact()
-    assert [v.path.split("/")[-1] for v in lib.videos()] == ["b.mp4"]
+    assert [Path(v.path).name for v in lib.videos()] == ["b.mp4"]
     assert Searcher(lib).search("green", k=1)[0].path.endswith("b.mp4")
 
 

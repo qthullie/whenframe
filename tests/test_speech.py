@@ -2,6 +2,7 @@
 
 import shutil
 import sqlite3
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -42,7 +43,7 @@ class FakeTranscriber:
 
     def __call__(self, path, duration):
         self.calls.append(path)
-        return self.said.get(path.rsplit("/", 1)[-1], [])
+        return self.said.get(Path(path).name, [])
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")

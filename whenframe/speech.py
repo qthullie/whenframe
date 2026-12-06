@@ -9,7 +9,7 @@ A search matches the description's words against the segments with BM25, and a
 frame's score becomes its image score plus `weight` times the best score of the
 segments said around it (from `pad` seconds before it starts to `pad` seconds
 after it ends). The weight and the pad were chosen on YouCook2 tuning videos
-(docs/PROTOCOL.md, third round).
+(docs/PROTOCOL.md).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import numpy as np
 from .encoder import fetch_files
 from .video import read_audio
 
+QUIET = 0.1  # seconds: less sound than this is the end of the track
 WHISPER = {"base": "Systran/faster-whisper-base", "small": "Systran/faster-whisper-small"}
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 CHUNK = 600.0  # seconds of audio transcribed at a time
@@ -59,12 +60,12 @@ au aux avec ce ces cet cette dans de des du elle en est et eux il ils je la le l
 nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous y
 """.split()
 )
-WORD = re.compile(r"\w+", re.UNICODE)
+WORD = re.compile(r"\w+")
 
 
 @dataclass(frozen=True)
 class SpeechConfig:
-    # chosen on the YouCook2 tuning videos among 24 combinations (results/youcook2_tuned.json)
+    # chosen on YouCook2 tuning videos among 24 combinations
     weight: float = 0.005
     pad: float = 0.0  # seconds
     normalise: str = "raw"  # "raw": BM25 as it is; "best": divided by the query's best segment
@@ -74,7 +75,6 @@ class Transcriber:
     def __init__(self, size: str = "base", threads: int | None = None, folder: str | None = None):
         from faster_whisper import WhisperModel  # optional dependency: whenframe[speech]
 
-        self.size = size
         folder = folder or str(fetch_files(WHISPER[size], WHISPER_FILES))
         self.model = WhisperModel(folder, device="cpu", compute_type="int8", cpu_threads=threads or 0)
 
@@ -83,7 +83,7 @@ class Transcriber:
         out, t = [], 0.0
         while not duration or t < duration:
             sound = read_audio(path, RATE, t, CHUNK)
-            if len(sound) < RATE // 10:  # no sound track, or its end
+            if len(sound) < QUIET * RATE:  # no sound track, or its end
                 break
             segments, _ = self.model.transcribe(sound, vad_filter=True, beam_size=1)
             out += [(t + s.start, t + s.end, s.text.strip()) for s in segments if s.text.strip()]
@@ -126,6 +126,8 @@ def frame_scores(times: np.ndarray, ranges: dict[int, tuple[int, int]], hits, co
         if video not in ranges:
             continue
         first, count = ranges[video]
+        if count == 0:
+            continue
         t = times[first : first + count]
         until = np.r_[t[1:], t[-1] + 1.0]
         near = (start < until + config.pad) & (end > t - config.pad)

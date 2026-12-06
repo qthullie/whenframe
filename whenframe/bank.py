@@ -16,6 +16,7 @@ embeddings of 4,096 descriptions from the DiDeMo training split, one per model
 
 from __future__ import annotations
 
+import functools
 import hashlib
 from importlib import resources
 
@@ -23,6 +24,7 @@ import numpy as np
 
 from .half import to_float32
 
+DEFAULT_BETA = 50.0  # for a model the bank was never tuned for
 BANKS = {
     "siglip2-base": "bank-siglip2-base.npy",
     "siglip2-b32": "bank-siglip2-b32.npy",
@@ -33,13 +35,16 @@ BANKS = {
 }
 
 
+@functools.cache
 def load(model: str) -> np.ndarray | None:
-    """The bank for a model's text space, or None when there is none."""
+    """The bank for a model's text space, or None when there is none (read once, never to be changed)."""
     name = BANKS.get(model)
     if name is None:
         return None
     with resources.files("whenframe.data").joinpath(name).open("rb") as f:
-        return np.load(f).astype(np.float32)
+        bank = np.load(f).astype(np.float32)
+    bank.flags.writeable = False
+    return bank
 
 
 def beta(model: str) -> float:
@@ -47,7 +52,7 @@ def beta(model: str) -> float:
     from .encoder import MODELS
 
     spec = MODELS.get(model)
-    return spec.bank_beta if spec else 50.0
+    return spec.bank_beta if spec else DEFAULT_BETA
 
 
 def digest(bank: np.ndarray) -> str:

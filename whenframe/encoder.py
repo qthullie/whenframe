@@ -24,8 +24,8 @@ The image towers run with OpenVINO, which computes in bfloat16 on processors
 that do so natively (AMX, AVX512-BF16) and in float32 elsewhere; SigLIP 2's can
 run with ONNX Runtime instead (`--backend onnxruntime`), PE core B/16's, exported
 for OpenVINO, cannot. The text towers run with ONNX Runtime in float32, but
-So400m's and PE's, which OpenVINO runs faster (So400m's ten times on this
-machine, 74 ms a text instead of 721) when it runs the image towers.
+So400m's and PE's, which OpenVINO runs several times faster, when it runs the
+image towers.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ class ModelSpec:
     bank_lambda: float = 1.0
     spans_lambda: float | None = None  # its strength when moments are adaptive spans; None: as bank_lambda
     # what is said and what is heard in a search, as chosen with this model on YouCook2's and UnAV-100's tuning
-    # sets (sixth round, results/compare_tuned.json); a temporal model's file brings its own (whenframe/temporal.py)
+    # sets (results/compare_tuned.json); a temporal model's file brings its own (whenframe/temporal.py)
     speech_pad: float = 0.0  # seconds before and after a frame in which what is said counts
     sound_weight: float = 2.0  # of CLAP's standardised score, added to the frames'
 
@@ -201,10 +201,10 @@ MODELS = {
     ),
 }  # fmt: skip
 DEFAULT_MODEL = "siglip2-base"  # used when there is only a text to encode (the demo's server)
-# A new library uses SigLIP 2 B/16 + PE core B/16, through whenframe's temporal models v3 and v4. Libraries built by
-# earlier versions keep their models: B/16 alone, B/32, both, or So400m.
+# A new library uses SigLIP 2 B/16 + PE core B/16, each through its temporal model. Libraries built by earlier
+# versions keep their models: B/16 alone, B/32, both, or So400m.
 DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
-LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"  # through v3 and v6
+LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
 SMALL_LIBRARY = "pe-core-s16-240"  # through a temporal model taught by the large one
 LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY}  # `whenframe index --model`
 # weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
@@ -227,8 +227,8 @@ class Fused:
 
 
 FUSED = {
-    "siglip2-base+pe-core-b16": Fused((1.0, 0.75), 0.005, 5.0, "raw", 1.5),  # v3 and v4 (eleventh round)
-    "siglip2-base+pe-core-l14-224": Fused((1.0, 2.0), 0.005, 5.0, "raw", 2.0),  # v3 and v6 (fourteenth round)
+    "siglip2-base+pe-core-b16": Fused((1.0, 0.75), 0.005, 5.0, "raw", 1.5),
+    "siglip2-base+pe-core-l14-224": Fused((1.0, 2.0), 0.005, 5.0, "raw", 2.0),
 }
 
 
@@ -353,8 +353,8 @@ class OpenVinoTower:
     """A tower compiled by OpenVINO, in the precision OpenVINO picks for this processor.
 
     A graph that takes one input at a time runs several at once, each in a request
-    of its own (OpenVINO's throughput mode): 321 ms of CPU time per frame instead
-    of 426 for SigLIP 2 So400m on 4 cores.
+    of its own (OpenVINO's throughput mode), which costs less CPU time per frame
+    than one request after another.
     """
 
     def __init__(self, path: Path, input: str, output: str, threads: int | None):

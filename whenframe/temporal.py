@@ -5,10 +5,9 @@ dance" must be read from a single image. This model reads the embeddings of a
 video's frames together, a window of WINDOW frames at a time, with their times
 in seconds, and adds to each frame's embedding what its neighbours say; the sum
 is normalised again and searched as before, in SigLIP 2's own space, against the
-same text embeddings and query bank. It is small (1.4 million weights, about
-half a millisecond of CPU per frame against some 80 for SigLIP 2's image tower)
-and was trained on DiDeMo's training videos (scripts/temporal.py,
-docs/PROTOCOL.md and docs/RESULTS.md, fifth round).
+same text embeddings and query bank. It is small (about 1.4 million weights, a
+fraction of the image tower's cost per frame) and was trained on DiDeMo's
+training videos (scripts/temporal.py, docs/PROTOCOL.md and docs/RESULTS.md).
 
 Two transformer layers over the frames, as CLIP4Clip's temporal transformer
 (Luo et al., 2021), with its output projection initialised at zero so that the
@@ -27,10 +26,10 @@ import numpy as np
 from .encoder import normalize
 
 WINDOW, STRIDE = 32, 16  # frames read together, and how far the next window starts
-# the image encoders a temporal model was trained for: v3, v4, v6 and the small model's
+# the image encoders a temporal model was trained for
 MODELS = {"siglip2-base": "temporal-siglip2-base", "pe-core-b16": "temporal-pe-core-b16",
           "pe-core-l14-224": "temporal-pe-core-l14-224", "pe-core-s16-240": "temporal-pe-core-s16-240"}  # fmt: skip
-# the libraries measured through them: v3 alone, v4 alone, v3+v4, v3+v6 (the large model) and the small model
+# the libraries measured through them: each standard encoder alone, the standard, large and small models
 MEASURED = ("siglip2-base", "pe-core-b16", "siglip2-base+pe-core-b16", "siglip2-base+pe-core-l14-224",
             "pe-core-s16-240")  # fmt: skip
 PERIODS = (2.0, 4.0, 8.0, 16.0, 32.0, 64.0)  # seconds: the times' sines and cosines at these periods

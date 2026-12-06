@@ -28,13 +28,13 @@ class Span:
     start: float
     end: float
     peak: float  # highest value of the curve inside the span
-    mean: float  # mean value inside the span
     floor: float  # the video's background level
 
 
 def on_grid(times: np.ndarray, values: np.ndarray, duration: float, step: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
     """Hold each sample until the next one, on a grid of `step` seconds covering [0, duration]."""
-    duration = max(float(duration), float(times[-1]) + step if len(times) else step)
+    last = float(times[-1]) + step if len(times) else step
+    duration = max(float(duration), last)
     grid = np.arange(0.0, duration, step)
     idx = np.searchsorted(times, grid + 1e-6, side="right") - 1
     return grid, values[np.clip(idx, 0, len(values) - 1)]
@@ -74,7 +74,7 @@ def spans(grid: np.ndarray, curve: np.ndarray, step: float, alpha: float = 0.6, 
         if end - start < min_length:
             pad = (min_length - (end - start)) / 2
             start, end = max(0.0, start - pad), min(float(grid[-1]) + step, end + pad)
-        out.append(Span(start, end, peak, float(curve[lo : hi + 1].mean()), floor))
+        out.append(Span(start, end, peak, floor))
         free[lo : hi + 1] = False
     return out
 
@@ -99,8 +99,6 @@ def windows(times: np.ndarray, values: np.ndarray, duration: float, length: floa
         t = float(times[i])
         start = min(max(0.0, t + frame_length / 2 - length / 2), max(0.0, duration - length))
         end = min(duration, start + length)
-        inside = (times >= start) & (times < end)
-        mean = float(values[inside].mean()) if inside.any() else float(values[i])
-        out.append(Span(start, end, float(values[i]), mean, floor))
+        out.append(Span(start, end, float(values[i]), floor))
         left[np.abs(times - t) < length] = -np.inf
     return out

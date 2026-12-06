@@ -8,6 +8,7 @@ with the package (data/cast16.onnx, written by scripts/cast16.py) runs instead.
 from __future__ import annotations
 
 import os
+import sys
 from importlib import resources
 
 import numpy as np
@@ -15,6 +16,7 @@ import numpy as np
 _session = None
 
 BLOCK = 1 << 16  # rows converted at a time: 200 MB of float32 for 768 dimensions
+FALLBACK_BUDGET = 2e9  # bytes, when the machine's memory cannot be read
 
 
 def to_float32(x: np.ndarray) -> np.ndarray:
@@ -42,7 +44,24 @@ def memory_budget() -> float:
     of the machine's memory."""
     if os.environ.get("WHENFRAME_MEMORY"):
         return float(os.environ["WHENFRAME_MEMORY"]) * 1e9
+    total = _physical_memory()
+    return total / 4 if total else FALLBACK_BUDGET
+
+
+def _physical_memory() -> int:
+    """The machine's memory in bytes, 0 when it cannot be read."""
+    if sys.platform == "win32":
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                        ("available", ctypes.c_ulonglong), ("page_total", ctypes.c_ulonglong),
+                        ("page_available", ctypes.c_ulonglong), ("virtual_total", ctypes.c_ulonglong),
+                        ("virtual_available", ctypes.c_ulonglong), ("extended", ctypes.c_ulonglong)]  # fmt: skip
+
+        status = MemoryStatus(length=ctypes.sizeof(MemoryStatus))
+        return status.total if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else 0
     try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 4
-    except (ValueError, OSError, AttributeError):  # not a POSIX system
-        return 2e9
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError, AttributeError):
+        return 0

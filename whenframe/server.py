@@ -9,7 +9,9 @@ Endpoints, all read-only:
     /video?id=ID           the video file itself, with byte ranges so the browser can seek
 
 Videos are looked up by their id in the library, never by a path taken from the
-request, and the server listens on localhost unless told otherwise.
+request. The server listens on this computer only unless told otherwise, and then
+answers only requests addressed to it by that name, so that a web page cannot
+reach it through a DNS name of its own.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import contextlib
 import json
 import mimetypes
 import subprocess
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -31,7 +34,13 @@ from .library import Library
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .video import is_photo
 
-CHUNK = 1 << 20
+CHUNK = 1 << 20  # bytes of a video sent at a time
+THUMBNAILS = 512  # kept in memory
+THUMBNAIL_SECONDS = 30  # at most, for ffmpeg to give one
+RESULTS, MOST_RESULTS = 12, 50  # moments a search returns by default, and at most
+LOCAL_NAMES = ("localhost", "127.0.0.1", "[::1]")
+# results change with the library, the page with whenframe's version; thumbnails and videos keep
+CACHING = {"application/json": "no-store", "text/html": "no-cache"}
 
 
 def thumbnail(path: str, at: float, width: int = 480) -> bytes:
@@ -39,7 +48,7 @@ def thumbnail(path: str, at: float, width: int = 480) -> bytes:
     seek = [] if is_photo(path) else ["-ss", f"{max(at, 0.0):.2f}"]
     cmd = ["ffmpeg", "-v", "error", "-nostdin", *seek, "-i", path, "-frames:v", "1",
            "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]  # fmt: skip
-    return subprocess.run(cmd, capture_output=True, timeout=30).stdout
+    return subprocess.run(cmd, capture_output=True, timeout=THUMBNAIL_SECONDS).stdout
 
 
 class App:
@@ -81,12 +90,14 @@ class App:
         if jpeg:
             with self.thumbs_lock:
                 self.thumbs[key] = jpeg
-                while len(self.thumbs) > 512:
+                while len(self.thumbs) > THUMBNAILS:
                     self.thumbs.popitem(last=False)
         return jpeg or None
 
 
-def handler(app: App) -> type[BaseHTTPRequestHandler]:
+def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
+    """The request handler; `local` when the server listens on this computer only."""
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "whenframe"
 
@@ -97,7 +108,7 @@ def handler(app: App) -> type[BaseHTTPRequestHandler]:
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store" if kind.startswith("application/json") else "max-age=3600")
+            self.send_header("Cache-Control", CACHING.get(kind.split(";")[0], "max-age=3600"))
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -110,14 +121,24 @@ def handler(app: App) -> type[BaseHTTPRequestHandler]:
         def do_HEAD(self) -> None:  # noqa: N802
             self.do_GET()
 
+        def addressed_here(self) -> bool:
+            """Whether the request names this computer, as a browser does for http://localhost:PORT."""
+            if not local:
+                return True
+            host = self.headers.get("Host", "")
+            name = host[: host.find("]") + 1] if host.startswith("[") else host.split(":")[0]
+            return name in LOCAL_NAMES
+
         def do_GET(self) -> None:  # noqa: N802
+            if not self.addressed_here():
+                return self.fail(HTTPStatus.FORBIDDEN)
             url = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/":
                     self.send(200, app.page, "text/html; charset=utf-8")
                 elif url.path == "/api/search":
-                    k = min(max(int(q.get("k", 12)), 1), 50)
+                    k = min(max(int(q.get("k", RESULTS)), 1), MOST_RESULTS)
                     body = json.dumps(app.search(q.get("q", "").strip(), k)).encode()
                     self.send(200, body, "application/json")
                 elif url.path == "/api/stats":
@@ -136,6 +157,10 @@ def handler(app: App) -> type[BaseHTTPRequestHandler]:
                 self.fail(HTTPStatus.BAD_REQUEST)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the browser moved on
+            except Exception as e:  # noqa: BLE001 - one request failing must not stop the server
+                print(f"whenframe: {url.path} failed: {e!r}", file=sys.stderr, flush=True)
+                with contextlib.suppress(OSError):
+                    self.fail(HTTPStatus.INTERNAL_SERVER_ERROR)
 
         def video(self, video: int) -> None:
             path = app.paths().get(video)
@@ -144,9 +169,9 @@ def handler(app: App) -> type[BaseHTTPRequestHandler]:
             size = Path(path).stat().st_size
             kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
             start, end = 0, size - 1
-            ranged = self.headers.get("Range", "")
-            if ranged.startswith("bytes="):
-                first, _, last = ranged[6:].split(",")[0].partition("-")
+            ranged = self.headers.get("Range", "").startswith("bytes=")
+            if ranged:
+                first, _, last = self.headers["Range"][6:].split(",")[0].partition("-")
                 start = int(first) if first else max(size - int(last), 0)
                 end = int(last) if first and last else size - 1
                 if start > end or start >= size:
@@ -175,7 +200,7 @@ def serve(library: Library, host: str = "127.0.0.1", port: int = 8765, config: S
           links: list | None = None) -> None:  # fmt: skip
     app = App(library, config, links)
     app.searcher.search("warm up", k=1)  # loads the text model and the bank offsets before the first visitor
-    httpd = ThreadingHTTPServer((host, port), handler(app))
+    httpd = ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))
     print(f"whenframe: searching {len(app.paths())} videos at http://{host}:{port} (Ctrl-C to stop)", flush=True)
     try:
         with contextlib.suppress(KeyboardInterrupt):

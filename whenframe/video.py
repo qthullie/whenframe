@@ -26,17 +26,15 @@ class VideoError(RuntimeError):
 @dataclass(frozen=True)
 class VideoInfo:
     duration: float
-    width: int
-    height: int
 
 
 def probe(path: str | Path) -> VideoInfo:
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=width,height,duration:format=duration",
+        "-show_entries", "stream=duration:format=duration",
         "-of", "json", str(path),
     ]  # fmt: skip
-    out = subprocess.run(cmd, capture_output=True, text=True)
+    out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise VideoError(f"{path}: {out.stderr.strip() or 'ffprobe failed'}")
     meta = json.loads(out.stdout)
@@ -45,7 +43,7 @@ def probe(path: str | Path) -> VideoInfo:
         raise VideoError(f"{path}: no video stream")
     s = streams[0]
     duration = float(s.get("duration") or meta.get("format", {}).get("duration") or 0.0)
-    return VideoInfo(duration, int(s.get("width", 0)), int(s.get("height", 0)))
+    return VideoInfo(duration)
 
 
 def iter_frames(path: str | Path, fps: float = 1.0, size: int = 224, chunk: int = 256, seconds: float | None = None):
@@ -135,7 +133,12 @@ def read_audio(path: str | Path, rate: int, start: float = 0.0, seconds: float |
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.3f}", *limit, "-i", str(path),
            "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]  # fmt: skip
     run = subprocess.run(cmd, capture_output=True)
-    return np.frombuffer(run.stdout, dtype=np.float32) if run.returncode == 0 else np.zeros(0, np.float32)
+    if run.returncode == 0:
+        return np.frombuffer(run.stdout, dtype=np.float32)
+    err = run.stderr.decode(errors="replace").strip()
+    if "does not contain any stream" in err:  # no sound track
+        return np.zeros(0, np.float32)
+    raise VideoError(f"{path}: {err or 'ffmpeg failed'}")
 
 
 def is_photo(path: str | Path) -> bool:
@@ -160,7 +163,7 @@ def find_media(paths: list[str | Path], photos: bool = True) -> list[Path]:
     for p in map(Path, paths):
         if p.is_dir():
             found.extend(f for f in sorted(p.rglob("*")) if f.suffix.lower() in kinds and f.is_file())
-        elif p.is_file() and (photos or not is_photo(p)):
+        elif p.is_file() and p.suffix.lower() in kinds:
             found.append(p)
     return found
 

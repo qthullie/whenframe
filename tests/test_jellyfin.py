@@ -1,5 +1,6 @@
 """Links to Jellyfin, against a stand-in server answering as Jellyfin 10.11 does."""
 
+import argparse
 import json
 import threading
 import urllib.parse
@@ -7,7 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from whenframe.jellyfin import Jellyfin, path_pairs
+from whenframe.jellyfin import Jellyfin
+from whenframe.links import path_pair, their_path
 
 ITEMS = [  # as Jellyfin 10.11.3 lists two home videos (trimmed)
     {"Name": "garden", "ServerId": "d35c4444", "Id": "4e600627", "Path": "/media/garden.mp4", "Type": "Video"},
@@ -62,7 +64,12 @@ def test_a_wrong_key_or_no_server_gives_no_link(jellyfin, capsys):
     assert Jellyfin("http://127.0.0.1:9", "secret").link("/media/garden.mp4") is None
 
 
-def test_path_pairs():
-    assert path_pairs(["/srv/videos=/media", "/mnt/a=/b"]) == [("/srv/videos", "/media"), ("/mnt/a", "/b")]
-    with pytest.raises(ValueError):
-        path_pairs(["/srv/videos"])
+def test_a_folder_is_mapped_to_where_the_other_server_sees_it(monkeypatch):
+    assert path_pair("/srv/videos=/media") == ("/srv/videos", "/media")
+    with pytest.raises(argparse.ArgumentTypeError):
+        path_pair("/srv/videos")
+    pairs = [("/srv/videos/", "/media")]
+    assert their_path("/srv/videos/a/b.mp4", pairs) == "/media/a/b.mp4"
+    assert their_path("/srv/videos2/b.mp4", pairs) == "/srv/videos2/b.mp4"
+    monkeypatch.setattr("os.sep", "\\")  # a Windows computer, a server in a Linux container
+    assert their_path(r"D:\Videos\2024\b.mp4", [(r"D:\Videos", "/media")]) == "/media/2024/b.mp4"

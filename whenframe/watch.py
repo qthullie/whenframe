@@ -12,7 +12,7 @@ for an unmounted disk or share, and nothing under it is forgotten.
 
 from __future__ import annotations
 
-import threading
+import sys
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -22,7 +22,7 @@ from .library import Library
 from .video import find_media
 
 SETTLE = 60.0  # seconds a file has to stay unchanged before it is indexed
-COMPACT_ABOVE = 0.25  # share of dead rows in the index files that triggers a compaction
+EVERY = 300.0  # seconds between two passes
 
 
 @dataclass
@@ -54,6 +54,10 @@ class Watcher:
         for root in self.roots:
             mine = [p for p in indexed if _inside(p, root)]
             gone = [p for p in mine if not p.exists()]
+            if root.is_file():
+                result.unavailable.append(root)
+                self.report("unavailable", root, "skipped: a file, not a folder")
+                continue
             if not root.is_dir() or (mine and len(gone) == len(mine)):
                 result.unavailable.append(root)
                 self.report("unavailable", root, "skipped: missing, or every video in it is gone")
@@ -66,8 +70,7 @@ class Watcher:
             for p in find_media([root], photos=self.library.settings.photos):
                 p = p.resolve()
                 try:
-                    lib = self.library
-                    if not (lib.needs_indexing(p) or lib.needs_transcript(p) or lib.needs_sounds(p)):
+                    if not self.library.needs_work(p):
                         continue
                     st = p.stat()
                 except OSError:  # gone since the folder was listed
@@ -78,7 +81,7 @@ class Watcher:
                 if self._failed.get(p) == (st.st_size, st.st_mtime):
                     continue
                 self.library.add_many([p], lambda path, video, err, st=st: self._done(result, path, video, err, st))
-        self.library.compact_if_needed(COMPACT_ABOVE)
+        self.library.compact_if_needed()
         return result
 
     def _done(self, result: Pass, path: Path, video, err, st) -> None:
@@ -91,10 +94,13 @@ class Watcher:
             result.indexed.append(path)
             self.report("indexed", path, f"{video.count} frames")
 
-    def run(self, every: float = 300.0, stop: threading.Event | None = None) -> None:
-        """Passes every `every` seconds until `stop` is set (or forever)."""
-        stop = stop or threading.Event()
+    def run(self, every: float = EVERY) -> None:
+        """A pass every `every` seconds, forever. A pass that fails is reported and the next one goes ahead: under
+        `whenframe serve --watch` nothing else would notice."""
         while True:
-            self.sync()
-            if stop.wait(every):
-                return
+            try:
+                self.sync()
+            except Exception as e:  # noqa: BLE001
+                print(f"whenframe: a pass over {', '.join(map(str, self.roots))} failed: {e}", file=sys.stderr,
+                      flush=True)  # fmt: skip
+            time.sleep(every)
