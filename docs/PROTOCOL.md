@@ -3027,3 +3027,18 @@ and of sound chosen there.
 GPU computer. Reported beside, deciding nothing: alone, the learnt tower
 adds 3.08 points to the mean of S/16 at 240 for B and 2.23 for C. Stage 1's
 rule compares B and C to A with whenframe's model.
+
+### Stage 1: whenframe's model on B's and C's frames
+
+**Recorded before its numbers.**
+
+- The GPU computer sent its two runs, `small17-b` and `small17-c`, through
+  qthullie/whenframe-lab, with their logs and their exports at alpha 1. The
+  measuring computer checked their SHA-256. Each run's logged configuration
+  is the recipe's (`small16-d10`) but for its name, its frames (B's tower at
+  0.75, C's at 0.5) and, for C, ActivityNet Captions among its collections.
+  B kept its check at step 5,000 of 6,000, and C at step 5,500.
+- Corrected: "Where it runs" said the GPU computer's processor would be
+  recorded here before stage 1's numbers. The measuring computer never
+  received it, so it is not recorded. Everything measured runs on the
+  measuring computer.
