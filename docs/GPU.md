@@ -126,6 +126,9 @@ pip install -e .
    stage1`): A, B and C on the four tuning sets. If neither B nor C is 1.5
    points above A, the round ends there.
 
+   It ended there: B was 1.17 points above A and C 0.84
+   ([PROTOCOL.md](PROTOCOL.md)). Stage 2's steps below were not run.
+
 **Stage 2**, only for the kept candidate (below, as an example, C kept at
 0.5): its two left-out runs, the tower and whenframe's model learnt again
 without a collection, and their exports sent back the same way

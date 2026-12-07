@@ -3042,3 +3042,27 @@ rule compares B and C to A with whenframe's model.
   recorded here before stage 1's numbers. The measuring computer never
   received it, so it is not recorded. Everything measured runs on the
   measuring computer.
+
+**Stage 1's numbers** (`scripts/round17.py stage1`). The files are
+`results/round17_tuned.json`, `results/round17_stage1.json` and the runs'
+logs, `results/temporal/small17-b.json` and `small17-c.json`. Each
+candidate was searched with its run at alpha 1, with the weights of speech
+and of sound chosen on the tuning sets.
+
+| on the tuning sets | DiDeMo | Charades-STA | YouCook2 | UnAV-100 | mean | speech, sound |
+|---|---|---|---|---|---|---|
+| A, the current small model (measured again) | 28.8 | 47.7 | 26.8 | 41.8 | 36.28 | 0.005, 1.5 |
+| B: B's tower at 0.75 + whenframe's model | 30.3 | 48.5 | 28.4 | 42.6 | 37.46 | 0.05, 1.5 |
+| C: C's tower at 0.5 + whenframe's model | 30.4 | 45.7 | 29.2 | 43.1 | 37.12 | 0.05, 1.5 |
+
+**The rule.** B has the higher mean, 37.46, which is 1.17 points above A's
+36.28; C is 0.84 above. Neither is at least 1.5 points above A (37.78), so
+the round ends here:
+
+- nothing is exported for stage 2;
+- no left-out run is trained;
+- the test is not run;
+- nothing changes in whenframe.
+
+Reported beside, deciding nothing: whenframe's model adds 3.85 points to
+the original tower's mean, but 1.95 to B's tower and 2.46 to C's.

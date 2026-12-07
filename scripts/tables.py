@@ -1300,6 +1300,31 @@ def round16_tables() -> dict[str, str]:
     return out
 
 
+def round17_tables() -> dict[str, str]:
+    """The seventeenth round, which ended at stage 1: the small model's image tower learnt on a GPU from the four
+    collections (B) or with ActivityNet Captions too (C), at the share kept for it, with whenframe's model on its
+    frames, against the current small model (A) on the tuning sets; each tower alone beside."""
+    fs, ft = RESULTS / "round17_stage1.json", RESULTS / "round17_towers.json"
+    if not (fs.exists() and ft.exists()):
+        return {}
+    s, t, cols = json.loads(fs.read_text()), json.loads(ft.read_text()), ("didemo", "charades", "youcook2", "unav")
+    a = s["A"]["mean"]
+    what = {"B": "the four collections", "C": "the four collections and ActivityNet Captions"}
+
+    def row(name: str, x: dict) -> list[str]:
+        against = "" if x is s["A"] else f"{100 * (x['mean'] - a):+.2f}"
+        return [name, *(pct(x[c]) for c in cols), f"{100 * x['mean']:.2f}", against]
+
+    rows = [row("A, the current small model (PE core S/16 at 240 + whenframe's model)", s["A"])]
+    for c, r in s["candidates"].items():
+        rows.append(row(f"{c}: the tower learnt from {what[c]}, at {r['alpha']:g}, + whenframe's model", r["tuning"]))
+    rows.append(row("*beside: PE core S/16 at 240 alone*", t["original"]))
+    for c, r in s["candidates"].items():
+        rows.append(row(f"*beside: {c}'s tower alone, at {r['alpha']:g}*", t["towers"][r["tower"]]["tuning"]))
+    head = ["tuning sets", "DiDeMo R@5", "Charades-STA R1", "YouCook2 R@5", "UnAV-100 P@10", "mean", "against A"]
+    return {"round17-tuning": table(head, rows)}
+
+
 def readme_compare() -> dict[str, str]:
     """The README's comparison: whenframe's model as it ships (v3 and v4 together, their text towers in 8 bits: the
     twelfth round's test, measured again by the thirteenth round's), on a CPU, beside what others do on the same test
@@ -1425,6 +1450,7 @@ def main() -> int:
     tables.update(round13_tables())
     tables.update(round14_tables())
     tables.update(round16_tables())
+    tables.update(round17_tables())
     tables.update(published_tables())
     tables.update(readme_compare())
     f2 = RESULTS / "didemo_test_round2.json"

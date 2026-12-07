@@ -723,6 +723,8 @@ model for the test, on all of them (`results/temporal/*.json`).
 | small16-no-charades: adapter | 6000 x 128 | 1 | 2 | 30 | 4500 | 29.9 | 49.6 | 48.7 | 0.976 |
 | small16-no-youcook2: adapter | 6000 x 128 | 1 | 2 | 30 | 5500 | 29.5 | 49.8 | 49.6 | 0.976 |
 | small16-noteacher: adapter | 6000 x 128 | 1 | 2 | 30 | 6000 | 28.4 | 47.7 | 48.8 | 0.994 |
+| small17-b: adapter | 6000 x 128 | 1 | 2 | 30 | 5000 | 30.6 | 51.4 | 49.2 | 0.974 |
+| small17-c: adapter | 6000 x 128 | 1 | 2 | 30 | 5500 | 31.1 | 50.9 | 48.9 | 0.982 |
 | temporal-siglip2-base: adapter | 3000 x 128 | 1 | 2 | 100 | 1750 | 34.1 | 53.9 | 49.9 | 0.998 |
 | v2-infonce-s1: adapter | 3000 x 128 | 1 | 2 | 100 | 1500 | 33.4 | 52.7 | 48.9 | 0.999 |
 | v2-infonce-s2: adapter | 3000 x 128 | 1 | 2 | 100 | 1250 | 33.0 | 52.6 | 48.5 | 0.999 |
@@ -1815,3 +1817,51 @@ tuning mean, 0.75 points above the run without a teacher; exported as the
 package ships it, in float16, it found the same on the four tuning sets, to
 the last digit. Stage 1, the two encoders alone with their files, indexing
 costs and text times, is recorded in [PROTOCOL.md](PROTOCOL.md).
+
+## Seventeenth round: the small model's image tower trained on a GPU
+
+The seventeenth round of the protocol ([PROTOCOL.md](PROTOCOL.md)) asked
+whether the small model finds clearly more, for the same cost, when PE core
+S/16's image tower itself learns from the described moments
+(`scripts/gpu.py`, `scripts/round17.py`, `results/round17_stage1.json`).
+On an NVIDIA RTX 4060 Ti, the tower learnt from one of two sets of
+collections:
+
+- B: the four collections whenframe's model learns from;
+- C: those and ActivityNet Captions, about three times as many hours of
+  described video.
+
+Each learnt tower was averaged with the original, at the share with the
+highest tuning mean of the tower alone (`results/round17_towers.json`).
+whenframe's model then learnt on its frames by the sixteenth round's recipe.
+The rule asked the better of B and C to be at least 1.5 points above the
+current small model (A) on the four tuning sets.
+
+<!-- table round17-tuning -->
+| tuning sets | DiDeMo R@5 | Charades-STA R1 | YouCook2 R@5 | UnAV-100 P@10 | mean | against A |
+|---|---|---|---|---|---|---|
+| A, the current small model (PE core S/16 at 240 + whenframe's model) | 28.8 | 47.7 | 26.8 | 41.8 | 36.28 |  |
+| B: the tower learnt from the four collections, at 0.75, + whenframe's model | 30.3 | 48.5 | 28.4 | 42.6 | 37.46 | +1.17 |
+| C: the tower learnt from the four collections and ActivityNet Captions, at 0.5, + whenframe's model | 30.4 | 45.7 | 29.2 | 43.1 | 37.12 | +0.84 |
+| *beside: PE core S/16 at 240 alone* | 25.5 | 36.7 | 24.9 | 42.6 | 32.43 | -3.85 |
+| *beside: B's tower alone, at 0.75* | 28.2 | 44.4 | 26.8 | 42.6 | 35.51 | -0.77 |
+| *beside: C's tower alone, at 0.5* | 27.8 | 42.5 | 26.5 | 41.8 | 34.66 | -1.63 |
+<!-- /table -->
+
+**The round ends at stage 1, and nothing changes in whenframe.** B is 1.17
+points above A and C 0.84, where 1.5 were asked, so no test was run. The
+two gains overlap:
+
+- alone, the learnt tower adds 3.08 points to the original tower's mean
+  for B and 2.23 for C;
+- whenframe's model adds 3.85 points on the original tower, but only 1.95
+  on B's tower and 2.46 on C's.
+
+ActivityNet Captions did not help: C is below B, both alone and with
+whenframe's model. With the model, C finds more than B on YouCook2 (29.2
+against 28.4) and on UnAV-100 (43.1 against 42.6), and less on Charades-STA
+(45.7 against 48.5).
+
+These are tuning numbers, measured on the same computer and by the same code
+as every earlier round's. Each tower's four shares are in
+[PROTOCOL.md](PROTOCOL.md).
