@@ -67,6 +67,8 @@ TRAIN = CACHE / "didemo_all_openvino.npz"
 TEXTS = CACHE / "didemo_all_text.npy"
 QUERIES = CACHE / "didemo_all_queries.json"
 OUT = ROOT / "results" / "temporal"
+LICENCES = ROOT / "results" / "didemo_licences.json"  # each DiDeMo video's licence on Flickr (scripts/licences.py)
+OPEN = ("by", "by-sa")  # licences that allow any use, commercial too, with credit (and, for by-sa, alike)
 SEGMENT = 5.0  # DiDeMo's moments are counted in 5-second segments
 FIXED = ("scale", "bias", "lam", "beta")  # SigLIP 2's logit scale and bias, the search's bank correction
 # the training collections: their frames, their sets of descriptions (NAME_queries.json, NAME_text.npy and, as the
@@ -79,6 +81,8 @@ COLLECTIONS = {
     "youcook2": ("youcook2_train_openvino", ("youcook2_train",), None),
     # seventeenth round: ActivityNet Captions' videos (scripts/gpu.py), every frame at one a second
     "activitynet": ("activitynet_openvino", ("activitynet",), None),
+    # the open models: FineVideo's YouTube videos under CC BY, every frame at one a second (scripts/finevideo.py)
+    "finevideo": ("finevideo_openvino", ("finevideo",), None),
 }
 # the teacher (seventh round): SigLIP 2 So400m, its logit scale, query bank and the strength the tool gives it
 TEACHER_SCALE, TEACHER_LAM, TEACHER_BETA = 109.8812, 1.0, 50.0
@@ -372,6 +376,12 @@ def loss(p, batch, layers, heads, key, cfg):
 
 
 # ---------------------------------------------------------------- data
+def licensed(licences: tuple[str, ...]) -> set[str]:
+    """The Flickr ids of DiDeMo's videos under one of these licences (scripts/licences.py)."""
+    found = json.loads(LICENCES.read_text())
+    return {i for i, v in found.items() if v["licence"] in licences}
+
+
 class Videos:
     """Frames of the training videos and their descriptions, in batches.
 
@@ -380,11 +390,14 @@ class Videos:
     probability proportional to the square root of its number of descriptions, then one of them (seventh).
     teacher: the collections whose frames the teacher embedded, for the teacher's losses.
     share: with a library to learn (eighth round, COLLECTIONS["library"]), its share of each batch's items; 1, the
-    library alone."""
+    library alone.
+    licences: DiDeMo's videos under these Creative Commons licences only (results/didemo_licences.json), e.g.
+    ("by", "by-sa") for the open models."""
 
     def __init__(self, seed: int, bank: np.ndarray, bank_sample: int, extra: tuple[str, ...] = (),
                  mix: str = "videos", teacher: tuple[str, ...] = (), share: float | None = None,
-                 fusion: str = "", fusion_weight: float = 0.75, fusion_encoder: str = FUSION_B):  # fmt: skip
+                 fusion: str = "", fusion_weight: float = 0.75, fusion_encoder: str = FUSION_B,
+                 licences: tuple[str, ...] = ()):  # fmt: skip
         self.bank, self.bank_sample, self.mix = bank.astype(np.float32), bank_sample, mix
         names = ["didemo"] + [c for c in COLLECTIONS if c in extra and c not in ("didemo", "library")]
         if share is not None:
@@ -399,6 +412,9 @@ class Videos:
         sets = [(i, s) for i, c in enumerate(names) for j, s in enumerate(COLLECTIONS[c][1]) if j == 0 or s in extra]
         first_video = np.cumsum([0] + [len(z["names"]) for z in zs])
         index = [{n: first_video[i] + k for k, n in enumerate(z["names"].tolist())} for i, z in enumerate(zs)]
+        if licences and names[0] == "didemo":  # DiDeMo's and TEMPO-HL's descriptions of the videos so licensed only
+            allowed = licensed(licences)
+            index[0] = {n: v for n, v in index[0].items() if n.split("_")[1] in allowed}
         self.text = np.concatenate([np.load(CACHE / text_file(s)) for _, s in sets])
         self.queries, self.collection = [], []
         for i, s in sets:
@@ -886,12 +902,16 @@ def train(args) -> None:
     tuning = DiDeMo(args)
     extra = tuple(e for e in (args.extra or "").split(",") if e)
     teacher = tuple(e for e in (args.teacher or "").split(",") if e) if args.distil and not args.fusion_teacher else ()
+    licences = tuple(x for x in (args.licences or "").split(",") if x)
+    if licences:  # an open model: nothing learnt from videos or teachers under other terms
+        assert set(extra) <= {"tempo", "finevideo"}, f"--licences: not {extra}, under other terms"
+        assert not args.distil and not args.library, "--licences: no teacher, no library"
     share = None
     if args.library:  # the eighth round: a library learnt from automatic descriptions (scripts/learn.py prepare)
         COLLECTIONS["library"] = (f"learn_{args.library}_frames", (f"learn_{args.library}",), None)
         share = args.library_share
     data = Videos(args.seed, tuning.kept.bank, args.bank_sample, extra, args.mix, teacher, share,
-                  args.fusion_teacher, args.fusion_weight, args.fusion_encoder)  # fmt: skip
+                  args.fusion_teacher, args.fusion_weight, args.fusion_encoder, licences)  # fmt: skip
     if args.library:  # no check (a library has nothing to check against): the steps from the passes, the last kept
         args.batch = min(args.batch, len(data.videos))  # at most one description of a video in a batch
         args.steps = max(1, math.ceil(args.passes * len(data.of_collection[-1]) / (args.batch * share)))
@@ -1161,6 +1181,8 @@ def main() -> None:
         help="other training collections besides DiDeMo's, comma-separated: msrvtt, charades, "
         "youcook2, tempo (TEMPO-HL's sentences on DiDeMo's videos)",
     )
+    ap.add_argument("--licences", help="train: DiDeMo's videos under these licences only, comma-separated "
+                    f"(results/didemo_licences.json; the open models: {','.join(OPEN)})")  # fmt: skip
     ap.add_argument(
         "--mix",
         choices=["videos", "sqrt"],
