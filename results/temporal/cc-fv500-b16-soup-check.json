@@ -1,0 +1,82 @@
+{
+ "config": {
+  "stage": "train",
+  "name": "cc-fv500-b16-soup-check",
+  "steps": 500,
+  "batch": 128,
+  "lr": 0.0,
+  "head_lr": 0.0,
+  "bank_sample": 1024,
+  "warmup": 200,
+  "decay": 0.01,
+  "width": 256,
+  "layers": 2,
+  "heads": 4,
+  "between": 1.0,
+  "within": 2.0,
+  "leash": 30.0,
+  "dropout": 0.1,
+  "head": 0.0,
+  "negatives": 4,
+  "every": 500,
+  "seed": 0,
+  "init_seed": null,
+  "extra": "tempo",
+  "licences": null,
+  "mix": "videos",
+  "distil": 0.0,
+  "teacher": "charades",
+  "fusion_teacher": "",
+  "fusion_weight": 0.75,
+  "fusion_encoder": "pe-core-b16",
+  "check_charades": true,
+  "between_loss": "infonce",
+  "init": "results/temporal/cc-fv500-b16-soup.npz",
+  "encoder": "pe-core-b16",
+  "frames_of": null,
+  "library": null,
+  "library_share": 1.0,
+  "passes": 10.0,
+  "models": null,
+  "alpha": 1.0,
+  "settings": null,
+  "split": "train"
+ },
+ "tuning_without": {
+  "R@5": 0.3438937148696985,
+  "R@1": 0.17680122636688808,
+  "video_R@5": 0.5539090444557997,
+  "single_R1@0.5": 0.4982115482881962,
+  "charades_R1@0.5": 0.4817708333333333
+ },
+ "checks": [
+  {
+   "step": 500,
+   "loss": 4.429391384124756,
+   "between": 1.6626291275024414,
+   "within": 1.1627261638641357,
+   "leash": 0.014710336923599243,
+   "frames": 0.0,
+   "rank": 0.0,
+   "bounds": 0.0,
+   "taught_between": 0.0,
+   "taught_within": 0.0,
+   "R@5": 0.35258048032703115,
+   "R@1": 0.1829330608073582,
+   "video_R@5": 0.5651507409299948,
+   "single_R1@0.5": 0.5017884517118038,
+   "charades_R1@0.5": 0.484375,
+   "seconds": 273.34578037261963
+  }
+ ],
+ "collections": {
+  "didemo": [
+   46338,
+   1.0
+  ]
+ },
+ "seconds": 273.3459198474884,
+ "cpu_seconds": 2055.53125,
+ "best": 0.4184777401635156,
+ "best_step": 500
+}
