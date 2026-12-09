@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "whenframe"
 dynamic = ["version"]
-description = "Find the moment you are looking for in your own videos, on your own machine."
+description = "Find the moment you are looking for in your own videos, on your own machine, with a model free for any use."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "qthullie" }]
-keywords = ["video search", "moment retrieval", "self-hosted", "siglip", "clap", "whisper"]
+keywords = ["video search", "moment retrieval", "self-hosted", "open model", "temporal order", "clap", "whisper"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -23,8 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Video",
 ]
-# OpenVINO runs the image encoders, five times faster where the processor computes in bfloat16 (docs/RESULTS.md);
-# PE core B/16's only with it
+# OpenVINO runs the model's towers on the CPU; ONNX Runtime the sound and translation models
 dependencies = ["numpy>=1.24", "onnxruntime>=1.17", "openvino>=2025.0", "tokenizers>=0.15"]
 
 [project.urls]
@@ -38,9 +37,7 @@ Changelog = "https://github.com/qthullie/whenframe/blob/main/CHANGELOG.md"
 fast = []
 # Whisper on the CPU, to search what is said (whenframe index --speech base)
 speech = ["faster-whisper>=1.1"]
-# trains the temporal model (scripts/temporal.py); the tool runs it with numpy
-train = ["jax>=0.4.30"]
-dev = ["pytest>=7", "ruff>=0.5", "matplotlib>=3.7", "pyarrow>=14", "onnx>=1.15"]
+dev = ["pytest>=7", "ruff>=0.5", "onnx>=1.15"]
 
 [project.scripts]
 whenframe = "whenframe.cli:main"
@@ -52,7 +49,7 @@ version = { attr = "whenframe.__version__" }
 include = ["whenframe*"]
 
 [tool.setuptools.package-data]
-"whenframe.data" = ["*.npy", "*.npz", "*.onnx", "NOTICE"]
+"whenframe.data" = ["*.npy", "*.onnx", "NOTICE"]
 whenframe = ["web/*.html"]
 
 [tool.ruff]
