@@ -43,6 +43,9 @@
   .drop .big { font-size: 19px; color: var(--ink); font-weight: 600; }
   .drop .buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
   .drop .buttons .main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .samples { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+  button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline;
+                border-radius: 0; font-size: inherit; }
   .status { margin: 14px 0 0; font-size: 14px; color: var(--ink2); min-height: 21px; }
   .status.warn { color: var(--warn); }
   .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 8px; }
@@ -53,6 +56,8 @@
   #q:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   #ask button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .hint { font-size: 14px; color: var(--muted); margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .chip { font-size: 14px; padding: 5px 11px; border-radius: 999px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; }
   .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
@@ -96,6 +101,8 @@
       <button id="folder" type="button" hidden>Choose a folder</button>
       <button id="reopen" type="button" hidden></button>
     </div>
+    <p class="samples">No video at hand? <button id="samples" type="button" class="link">Try 16 sample videos</button>
+      (30 MB, shared under CC BY 2.0 by their authors: <a href="credits.html">credits</a>).</p>
     <input id="files" type="file" accept="video/*,image/*" multiple hidden>
     <div class="status" id="status"></div>
     <div class="bar" id="bar" hidden><div></div></div>
@@ -105,6 +112,7 @@
     <input id="q" type="search" placeholder="a dog jumps into the pool, then shakes itself" aria-label="Describe a moment" disabled>
     <button type="submit" id="go" disabled>Search</button>
   </form>
+  <div class="chips" id="chips" hidden></div>
   <p class="hint" id="hint">Index a few videos first.</p>
   <div class="grid" id="results"></div>
 

@@ -6,7 +6,13 @@ import { frames, photo, pixels } from "./frames.js";
 import { MODEL, bankOffsets, clauses, npy, search, searchOrdered } from "./search.js";
 
 const $ = (id) => document.getElementById(id);
-const BATCH = 16, THUMB = 180, SAMPLES = 16;
+const BATCH = 16, THUMB = 180;
+// descriptions the sample videos answer well, offered once they are read
+const TRIES = ["people dancing", "a horse galloping", "a soccer match in a stadium", "a boat on the water",
+               "fireworks explode, then smoke fills the sky", "a man stirs a pot, then he tastes the food"];
+// the sample videos' themes (library.json), one video each
+const THEMES = ["dog", "beach", "cooking", "dancing", "fireworks", "cat", "soccer", "parade", "swimming", "horse", "birds",
+                "train", "concert", "skateboard", "boat", "cycling"];
 const URLS = {
   vision: "models/pe-core-s16-240-open-vision-web.onnx",
   order: "models/pe-core-s16-240-open-order-web.onnx",
@@ -371,6 +377,7 @@ function wire() {
     });
   }
   $("reopen").addEventListener("click", reopen);
+  $("samples").addEventListener("click", () => { $("samples").disabled = true; samples(); });
   $("ask").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = $("q").value.trim();
@@ -401,16 +408,25 @@ async function reopen() {
   if (list.length) add(list);
 }
 
-// sample videos, for a visitor with none at hand: the site's own, under Creative Commons (library.json)
+// sample videos, for a visitor with none at hand: the demo's own, shared under CC BY 2.0 (library.json, credits.html),
+// one of each theme
 async function samples() {
   const library = await (await fetch("library.json")).json();
-  const chosen = library.filter((x) => x.kind === "video").slice(0, SAMPLES);
+  const chosen = THEMES.map((theme) => library.find((x) => x.kind === "video" && x.theme === theme)).filter(Boolean);
   status(`Fetching ${chosen.length} sample videos from this site…`);
   const list = await Promise.all(chosen.map(async (x) => {
     const blob = await (await fetch(`media/${x.file}`)).blob();
     return new File([blob], x.file, { type: blob.type || "video/mp4", lastModified: 0 });
   }));
   await add(list);
+  const chips = $("chips");
+  chips.replaceChildren(...TRIES.map((q) => {
+    const c = el("button", "chip", q);
+    c.type = "button";
+    c.addEventListener("click", () => { $("q").value = q; $("ask").requestSubmit(); });
+    return c;
+  }));
+  chips.hidden = false;
 }
 
 async function start() {
