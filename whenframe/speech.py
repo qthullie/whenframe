@@ -8,8 +8,7 @@ times go into an SQLite FTS5 table next to the videos.
 A search matches the description's words against the segments with BM25, and a
 frame's score becomes its image score plus `weight` times the best score of the
 segments said around it (from `pad` seconds before it starts to `pad` seconds
-after it ends). The weight and the pad were chosen on YouCook2 tuning videos
-(docs/PROTOCOL.md).
+after it ends). The weight and the pad were chosen on YouCook2 tuning videos.
 """
 
 from __future__ import annotations

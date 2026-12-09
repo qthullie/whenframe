@@ -10,8 +10,7 @@ descriptions and takes it off the frame's scores:
 
 The offset depends on the frame only, so it is computed once per frame, when the
 frame is indexed (library.py). The banks shipped with the package hold the text
-embeddings of 4,096 descriptions from the DiDeMo training split, one per model
-(see data/NOTICE).
+embeddings of 4,096 descriptions from the DiDeMo training split (see data/NOTICE).
 """
 
 from __future__ import annotations
@@ -25,15 +24,7 @@ import numpy as np
 from .half import to_float32
 
 DEFAULT_BETA = 50.0  # for a model the bank was never tuned for
-BANKS = {
-    "siglip2-base": "bank-siglip2-base.npy",
-    "siglip2-b32": "bank-siglip2-b32.npy",
-    "siglip2-so400m": "bank-siglip2-so400m.npy",
-    "pe-core-b16": "bank-pe-core-b16.npy",
-    "pe-core-l14-224": "bank-pe-core-l14-224.npy",
-    "pe-core-s16-240": "bank-pe-core-s16-240.npy",
-    "pe-core-s16-240-open": "bank-pe-core-s16-240.npy",  # the same text tower
-}
+BANKS = {"pe-core-s16-240-open": "bank-pe-core-s16-240.npy"}  # the text tower of PE core S/16
 
 
 @functools.cache

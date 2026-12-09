@@ -1,41 +1,16 @@
-"""Image and text towers: SigLIP 2 B/16 and Meta's PE core B/16, which a new library is indexed with; SigLIP 2
-B/32 and So400m, for libraries built in the modes of earlier versions; MobileCLIP-S2 for research use.
+"""whenframe's model: Meta's PE core S/16 (Apache 2.0), its image tower trained further by whenframe on videos
+published under CC BY or CC BY-SA only, so the model is free to use, commercial use included (docs/CREDITS.md).
 
-SigLIP scores an image-text pair with a sigmoid, sigmoid(scale * cos + bias),
-trained on each pair independently, so its score is an absolute "does this
-match" that can be compared across videos. The ONNX export leaves the scale and
-bias out; they are those of the original google/siglip2 checkpoint.
-
-SigLIP 2 B/32 (256 px, 64 patches instead of 196) was the cheaper model of the
-economy and precision modes; its scale and bias are its own checkpoint's.
-
-SigLIP 2 So400m (400 million parameters in the image tower, 5 times the base
-model's) comes from Immich's ONNX export of the open_clip weights, which takes
-one image or one text at a time; its descriptions are lower-cased as the base
-model's are, which did as well as open_clip's own cleaning on DiDeMo tuning
-videos, and its scale and bias are those of google/siglip2-so400m-patch14-224.
-
-MobileCLIP-S2 is measured in the benchmark but is not used by the tool: Apple
-licenses its weights for non-commercial research only. It was trained with a
-softmax; its scale and bias map its cosine onto SigLIP's logit, fitted on DiDeMo
-training pairs (`scripts/didemo.py calibrate`).
-
-The image towers run with OpenVINO, which computes in bfloat16 on processors
-that do so natively (AMX, AVX512-BF16) and in float32 elsewhere; SigLIP 2's can
-run with ONNX Runtime instead (`--backend onnxruntime`), PE core B/16's, exported
-for OpenVINO, cannot. The text towers run with ONNX Runtime in float32, but
-So400m's and PE's, which OpenVINO runs several times faster, when it runs the
-image towers.
+Both towers are exported for OpenVINO with 8-bit weights and run on the CPU: OpenVINO computes in bfloat16 on
+processors that do so natively (AMX, AVX512-BF16) and in float32 elsewhere. The towers are served by whenframe's
+GitHub releases (models-4: the text tower, models-5: the image tower) and checked by their SHA-256.
 """
 
 from __future__ import annotations
 
 import hashlib
-import html
 import importlib.util
-import json
 import os
-import string
 import sys
 import urllib.request
 from dataclasses import dataclass
@@ -57,135 +32,37 @@ class ModelSpec:
     logit_bias: float
     vision_file: str = "onnx/vision_model.onnx"
     text_file: str = "onnx/text_model.onnx"
-    pixels: str = "symmetric"  # "symmetric": [-1, 1]; "unit": [0, 1]
     image_output: str = "pooler_output"
     text_output: str = "pooler_output"
     text_length: int = 64
     pad_token: str | None = "<pad>"  # None pads with id 0
-    clean: str = "lower"  # "lower": as SigLIP was trained; "none": CLIP tokenizers clean by themselves; "canonical"
     tokenizer_file: str = "tokenizer.json"
     image_input: str = "pixel_values"
     text_input: str = "input_ids"
     text_dtype: str = "int64"
-    weights_folder: str | None = None  # a folder of weights stored next to the ONNX graphs, fetched whole
     # the files, when they are not all at the repository's main: (path in the model's folder, URL, SHA-256)
     sources: tuple[tuple[str, str, str], ...] = ()
     text_openvino: bool = False  # the text tower runs with OpenVINO too, when the image tower does
     bank_beta: float = 50.0  # query-bank correction, as tuned on DiDeMo training videos
     bank_lambda: float = 1.0
     spans_lambda: float | None = None  # its strength when moments are adaptive spans; None: as bank_lambda
-    # what is said and what is heard in a search, as chosen with this model on YouCook2's and UnAV-100's tuning
-    # sets (results/compare_tuned.json); a temporal model's file brings its own (whenframe/temporal.py)
+    # what is said and what is heard in a search, as chosen with this model on YouCook2's and UnAV-100's tuning sets
     speech_pad: float = 0.0  # seconds before and after a frame in which what is said counts
     sound_weight: float = 2.0  # of CLAP's standardised score, added to the frames'
 
 
-RELEASE = "https://github.com/qthullie/whenframe/releases/download/models-1"  # files no model hub serves
-RELEASE2 = "https://github.com/qthullie/whenframe/releases/download/models-2"  # the text towers in 8 bits
-RELEASE3 = "https://github.com/qthullie/whenframe/releases/download/models-3"  # PE core L/14's towers (large model)
-RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # PE core S/16's towers (small model)
-RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  # the open model's tower and order head
-SIGLIP2_BASE = (
-    "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
-    "ba1f3b0843f24bc5417d38e19c37b287d719b2f4"
-)  # the revision measured
+RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # the text tower
+RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  # the image tower and the order head
+MODEL = "pe-core-s16-240-open"
 
 MODELS = {
-    # SigLIP 2 B/16; the 8-bit text tower comes from our models-2 release (scripts/text8.py)
-    "siglip2-base": ModelSpec(
-        "onnx-community/siglip2-base-patch16-224-ONNX", 224, 112.6689, -16.7717, spans_lambda=0.5,
-        text_file="onnx/text_model_int8.xml", text_openvino=True,
-        sources=(
-            ("tokenizer.json", f"{SIGLIP2_BASE}/tokenizer.json",
-             "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"),
-            ("onnx/vision_model.onnx", f"{SIGLIP2_BASE}/onnx/vision_model.onnx",
-             "c0573e3f4140c3a7c4e9cc5912bd6b26a033b46a6a8e8af26cbea262b163bcad"),
-            ("onnx/text_model_int8.xml", f"{RELEASE2}/siglip2-base-text-int8.xml",
-             "e18ff373d9a8174509f69f9a7de067d99ff116b11f60ebb617fec03a300ba639"),
-            ("onnx/text_model_int8.bin", f"{RELEASE2}/siglip2-base-text-int8.bin",
-             "11ba698c1abcbbdff6527c6187da8707dcaa6080ee872d18b4b0e161c2ea4f6b"),
-        ),
-    ),
-    "siglip2-b32": ModelSpec("onnx-community/siglip2-base-patch32-256-ONNX", 256, 111.8326, -16.7669,
-                             bank_lambda=0.5, speech_pad=5.0, sound_weight=1.5),
-    # research use only (Apple Machine Learning Research Model licence)
-    "mobileclip-s2": ModelSpec(
-        "Xenova/mobileclip_s2", 256, 66.86, -19.567, pixels="unit", image_output="image_embeds",
-        text_output="text_embeds", text_length=77, pad_token=None, clean="none", bank_beta=10.0,
-    ),
-    "siglip2-so400m": ModelSpec(
-        "immich-app/ViT-SO400M-14-SigLIP2__webli", 224, 109.8812, -15.9324, vision_file="visual/model.onnx",
-        text_file="textual/model.onnx", tokenizer_file="textual/tokenizer.json", image_input="image",
-        text_input="text", text_dtype="int32", image_output="embedding", text_output="embedding",
-        clean="lower", weights_folder="textual", text_openvino=True, sound_weight=1.5,
-    ),
-    # Meta's PE core B/16 (Apache 2.0). Our releases models-1 and models-2 serve its OpenVINO image tower
-    # (scripts/pe_core.py) and 8-bit text tower, rebuilt byte for byte by .github/workflows/models.yml. CLIP-style
-    # models have no bias: this one only sets the confidence shown, at even odds for a cosine of 0.2.
-    "pe-core-b16": ModelSpec(
-        "onnx-community/PE-Core-B16-224-ONNX", 224, 99.9263, -19.9853, vision_file="onnx/vision_model_one.xml",
-        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, clean="none", text_openvino=True,
-        # tuned in results/round9_bank.json
-        bank_beta=50.0, bank_lambda=1.0, spans_lambda=0.5,
-        sources=(
-            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-B-16/resolve/"
-             "0038414f37721c5eafc1a5e0da802d291c909de3/tokenizer.json",
-             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
-            ("onnx/text_model_int8.xml", f"{RELEASE2}/pe-core-b16-text-int8.xml",
-             "a95c1b12b688a33d3a23cf42797eb04e69276da42cdb6c107599bca1408d385e"),
-            ("onnx/text_model_int8.bin", f"{RELEASE2}/pe-core-b16-text-int8.bin",
-             "ad94692b99865c4eea1aacb25eff76ec9b5098662da32ed1c1ea981f67622166"),
-            ("onnx/vision_model_one.xml", f"{RELEASE}/pe-core-b16-vision.xml",
-             "8bb5f9908c0011ecd138cb328f1ef7dc862f890c804ff32adf7882402b3bd474"),
-            ("onnx/vision_model_one.bin", f"{RELEASE}/pe-core-b16-vision.bin",
-             "dde7ec6a300b4fe7a1c4cccfa3f27fe62adbdbc7b6ea9ccea1fbb6db29e00bc1"),
-        ),
-    ),
-    # research candidates for the small model (scripts/small.py), read from the local cache: no release serves
-    # them. Query bank (beta, strength) and spans' strength from results/round13_bank.json and round15_bank.json
-    **{
-        f"pe-core-{size_name}-{pixels}": ModelSpec(
-            f"whenframe/pe-core-{size_name}-{pixels}", pixels, 100.0, -20.0, vision_file="onnx/vision_model_int8.xml",
-            text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-            text_length=32, pad_token=None, clean="none", text_openvino=True,
-            bank_beta=beta, bank_lambda=lam, spans_lambda=spans,
-        )
-        for (size_name, pixels), (beta, lam, spans) in {
-            ("s16", 224): (50.0, 1.0, 0.5), ("s16", 384): (20.0, 0.5, 0.25),
-            ("t16", 224): (50.0, 1.0, 0.25), ("t16", 384): (50.0, 0.5, 0.25),
-            ("s16", 256): (50.0, 0.5, 0.25),
-        }.items()
-    },
-    # the small model: PE core S/16 at 240 pixels, both towers in 8 bits (scripts/small.py), served by our models-4
-    # release. Query bank from results/round16_bank.json. The scale and bias only set the confidence shown, matched
-    # to the standard model's (results/round16_display.json); the ranking does not use them.
-    "pe-core-s16-240": ModelSpec(
-        "whenframe/pe-core-s16-240", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
-        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, clean="none", text_openvino=True,
-        bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
-        sources=(
-            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
-             "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
-             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
-            ("onnx/text_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
-             "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97"),
-            ("onnx/text_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
-             "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a"),
-            ("onnx/vision_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-vision-int8.xml",
-             "41bb977bae52f333c79a17ad4d1a1e393b1bda99a774e3febebc379b57c09d95"),
-            ("onnx/vision_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-vision-int8.bin",
-             "e10f8bccb48dcf8d11e7593402c05544485a9fef202832d1ba0b491f84187c5b"),
-        ),
-    ),
-    # the open model: PE core S/16's image tower trained on DiDeMo's CC BY and CC BY-SA videos only (distilled toward
-    # PE core L/14, Apache 2.0), free to use, commercial use included; its text tower is the small model's
-    "pe-core-s16-240-open": ModelSpec(
+    # PE core S/16 at 240 pixels. The query bank's beta and strength were tuned with this text tower; the scale and
+    # bias only set the confidence shown, the ranking does not use them.
+    MODEL: ModelSpec(
         "whenframe/pe-core-s16-240-open", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, clean="none", text_openvino=True,
-        bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
+        text_length=32, pad_token=None, text_openvino=True, bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
+        speech_pad=5.0, sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
         sources=(
             ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
              "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
@@ -200,60 +77,7 @@ MODELS = {
              "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61"),
         ),
     ),
-    # the large model's second encoder: PE core L/14 (Apache 2.0), float image tower and 8-bit text tower, served by
-    # our models-3 release. Bias as PE core B/16's; query bank from results/round14_bank.json
-    "pe-core-l14-224": ModelSpec(
-        "whenframe/pe-core-l14-224", 224, 99.8857, -19.9771, vision_file="onnx/vision_model_one.xml",
-        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, clean="none", text_openvino=True,
-        bank_beta=10.0, bank_lambda=1.0, spans_lambda=0.5,
-        sources=(
-            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-L-14-336/resolve/"
-             "8eff41b3f687e50a323662c2dda5eb3588c6dd35/tokenizer.json",
-             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
-            ("onnx/text_model_int8.xml", f"{RELEASE3}/pe-core-l14-224-text-int8.xml",
-             "cc333c8de1f2496393c400ed0331ebd43a19edcce3d16236c61af357b6577938"),
-            ("onnx/text_model_int8.bin", f"{RELEASE3}/pe-core-l14-224-text-int8.bin",
-             "e0f051ef1e42c09b188f2ceaff0bde47da0425b71c5bc2c6d402f7815bb389f8"),
-            ("onnx/vision_model_one.xml", f"{RELEASE3}/pe-core-l14-224-vision.xml",
-             "f227508a370cf6185c6bbb12d9a5986d45b284428a051ab5c9155f770e9b2720"),
-            ("onnx/vision_model_one.bin", f"{RELEASE3}/pe-core-l14-224-vision.bin",
-             "e531904dc1837239f4698a8ad394bd82a73144cb508e8d83b6394aa6518b5b5e"),
-        ),
-    ),
 }  # fmt: skip
-DEFAULT_MODEL = "siglip2-base"  # used when there is only a text to encode (the demo's server)
-# A new library uses SigLIP 2 B/16 + PE core B/16, each through its temporal model. Libraries built by earlier
-# versions keep their models: B/16 alone, B/32, both, or So400m.
-DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
-LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
-SMALL_LIBRARY = "pe-core-s16-240"  # through a temporal model taught by the large one
-OPEN_LIBRARY = "pe-core-s16-240-open"  # free to use, commercial use included; reads "A, then B" in order
-# `whenframe index --model`
-LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY, "open": OPEN_LIBRARY}
-# weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
-FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
-
-
-@dataclass(frozen=True)
-class Fused:
-    """How several models are searched together (scripts/compare.py, `fused`).
-
-    Each model's corrected scores are standardised over the library and summed with these weights. The sum is
-    standardised again and put back on the first model's scale, so the speech weight keeps the meaning it has with
-    a single model."""
-
-    weights: tuple[float, ...]  # in the order of the models
-    speech_weight: float
-    speech_pad: float
-    speech_normalise: str
-    sound_weight: float
-
-
-FUSED = {
-    "siglip2-base+pe-core-b16": Fused((1.0, 0.75), 0.005, 5.0, "raw", 1.5),
-    "siglip2-base+pe-core-l14-224": Fused((1.0, 2.0), 0.005, 5.0, "raw", 2.0),
-}
 
 
 def cache_dir() -> Path:
@@ -273,10 +97,7 @@ def fetch(spec: ModelSpec) -> Path:
         for name, url, digest in spec.sources:
             download(url, folder / name, digest)
         return folder
-    folder = fetch_files(spec.repo, (spec.tokenizer_file, spec.vision_file, spec.text_file))
-    if spec.weights_folder:
-        fetch_folder(spec.repo, spec.weights_folder)
-    return folder
+    return fetch_files(spec.repo, (spec.tokenizer_file, spec.vision_file, spec.text_file))
 
 
 def download(url: str, dest: Path, sha256: str = "") -> None:
@@ -301,19 +122,6 @@ def fetch_files(repo: str, names: tuple[str, ...]) -> Path:
     folder = model_folder(repo)
     for name in names:
         download(f"https://huggingface.co/{repo}/resolve/main/{name}", folder / name)
-    return folder
-
-
-def fetch_folder(repo: str, sub: str) -> Path:
-    """Download every file of a folder of a Hugging Face repository once, as listed by the Hub."""
-    folder = model_folder(repo)
-    done = folder / sub / ".complete"
-    if not done.exists():
-        url = f"https://huggingface.co/api/models/{repo}/tree/main/{sub}"
-        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 (fixed host)
-            listing = json.load(r)
-        fetch_files(repo, tuple(e["path"] for e in listing if e.get("type") == "file"))
-        done.touch()
     return folder
 
 
@@ -413,30 +221,13 @@ class OpenVinoTower:
         return np.concatenate([self._out[i] for i in range(len(x))])
 
 
-_PUNCTUATION = str.maketrans("", "", string.punctuation)
-
-
-def clean(text: str, how: str) -> str:
-    """A description as the text tower was trained to read it.
-
-    "canonical" is open_clip's "canonicalize" for SigLIP 2 (after big_vision):
-    underscores as spaces, ASCII punctuation removed, lower case, single spaces.
-    """
-    if how == "lower":
-        return text.lower()
-    if how == "canonical":
-        text = html.unescape(html.unescape(text)).replace("_", " ").translate(_PUNCTUATION).lower()
-        return " ".join(text.split())
-    return text
-
-
 def normalize(x: np.ndarray) -> np.ndarray:
     """Each row scaled to unit length."""
     return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
 
 
 class Encoder:
-    def __init__(self, model: str = DEFAULT_MODEL, folder: str | Path | None = None, threads: int | None = None,
+    def __init__(self, model: str = MODEL, folder: str | Path | None = None, threads: int | None = None,
                  backend: str | None = None):  # fmt: skip
         self.name = model
         self.spec = MODELS[model]
@@ -448,7 +239,7 @@ class Encoder:
         self._text_path = folder / self.spec.text_file
         self._threads = threads
         self._tokenizer = Tokenizer.from_file(str(folder / self.spec.tokenizer_file))
-        # fixed-length input ending with the end-of-text token, as both models were trained
+        # fixed-length input ending with the end-of-text token, as the model was trained
         n = self.spec.text_length
         pad = self.spec.pad_token
         self._tokenizer.enable_truncation(n)
@@ -476,14 +267,13 @@ class Encoder:
         out = []
         for i in range(0, len(frames), batch):
             x = frames[i : i + batch].astype(np.float32)
-            x = x / 255.0 if self.spec.pixels == "unit" else x / 127.5 - 1.0
+            x = x / 127.5 - 1.0
             out.append(self.images(np.ascontiguousarray(x.transpose(0, 3, 1, 2))))
         if not out:
             return np.zeros((0, self.dim), dtype=np.float32)
         return normalize(np.concatenate(out))
 
     def tokenize(self, texts: list[str]) -> np.ndarray:
-        texts = [clean(t, self.spec.clean) for t in texts]
         return np.array([e.ids for e in self._tokenizer.encode_batch(texts)], dtype=self.spec.text_dtype)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:

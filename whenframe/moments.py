@@ -13,7 +13,7 @@ so a sharp peak gives a short moment and a plateau a long one, without a fixed
 window. Further moments come from the next peaks once the first is masked out.
 
 `windows` is the simpler alternative: moments of a fixed length around the
-best frames. On DiDeMo it places moments at least as well (docs/RESULTS.md).
+best frames. On DiDeMo it places moments at least as well.
 """
 
 from __future__ import annotations

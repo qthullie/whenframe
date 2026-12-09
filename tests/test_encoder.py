@@ -74,13 +74,6 @@ def test_a_tower_taking_one_image_at_a_time(tiny, backend):
     assert (want * got).sum(axis=1).min() > 0.999  # in order, whatever the batch
 
 
-def test_texts_are_cleaned_as_each_model_was_trained():
-    assert enc.clean("A Dog, jumps_into the pool!", "lower") == "a dog, jumps_into the pool!"
-    assert enc.clean("A Dog, jumps_into  the pool!", "canonical") == "a dog jumps into the pool"
-    assert enc.clean("Tom &amp; Jerry", "canonical") == "tom jerry"
-    assert enc.clean("A Dog", "none") == "A Dog"
-
-
 @pytest.mark.skipif(importlib.util.find_spec("openvino") is None, reason="OpenVINO is not installed")
 def test_openvino_matches_onnxruntime(tiny):
     a = enc.Encoder("tiny", folder=tiny, backend="onnxruntime").encode_images(frames())
@@ -118,32 +111,17 @@ def test_a_download_is_kept_only_when_its_digest_matches(tmp_path):
     assert good.read_bytes() == b"whenframe"
 
 
-def test_a_new_librarys_encoders_come_from_fixed_revisions_and_whenframes_releases():
-    """The files of SigLIP 2 B/16 and PE core B/16 as measured: Hugging Face at fixed revisions, PE core B/16's image
-    tower from the release models-1 and both text towers in 8 bits from models-2, which the workflow Models built to
-    the bytes measured (models/pe-core-b16/check.json, results/round12_towers.json)."""
-    import json
-    from pathlib import Path
-
-    root = Path(__file__).parents[1]
-    towers = json.loads((root / "results" / "round12_towers.json").read_text())
-    for model in ("siglip2-base", "pe-core-b16"):
-        spec = enc.MODELS[model]
-        sources = {name: (url, digest) for name, url, digest in spec.sources}
-        bins = {f.removesuffix(".xml") + ".bin" for f in (spec.vision_file, spec.text_file) if f.endswith(".xml")}
-        assert set(sources) == {spec.tokenizer_file, spec.text_file, spec.vision_file} | bins, model
-        for url, digest in sources.values():
-            assert len(digest) == 64 and "/resolve/main/" not in url
-            assert url.startswith(("https://huggingface.co/", enc.RELEASE + "/", enc.RELEASE2 + "/"))
-        for ext in ("xml", "bin"):
-            pinned = towers[model]["release_sha256"][f"text_model_int8.{ext}"]
-            assert ext == "xml" or pinned == towers[model]["sha256"][f"text_model_int8.{ext}"]  # the weights measured
-            want = (f"{enc.RELEASE2}/{model}-text-int8.{ext}", pinned)
-            assert sources[f"onnx/text_model_int8.{ext}"] == want
-    measured = json.loads((root / "models" / "pe-core-b16" / "check.json").read_text())
-    pe = {name: (url, digest) for name, url, digest in enc.MODELS["pe-core-b16"].sources}
-    for f in ("vision_model_one.xml", "vision_model_one.bin"):
-        assert pe[f"onnx/{f}"] == (f"{enc.RELEASE}/pe-core-b16-vision.{f.split('.')[-1]}", measured["sha256"][f])
+def test_the_models_files_come_from_a_fixed_revision_and_whenframes_releases():
+    """Each file of the model is pinned: the tokenizer at a fixed revision of the Hub, both towers from whenframe's
+    releases (models-4: the text tower, models-5: the image tower), every one checked by its SHA-256."""
+    spec = enc.MODELS[enc.MODEL]
+    sources = {name: (url, digest) for name, url, digest in spec.sources}
+    bins = {f.removesuffix(".xml") + ".bin" for f in (spec.vision_file, spec.text_file)}
+    assert set(sources) == {spec.tokenizer_file, spec.text_file, spec.vision_file} | bins
+    for name, (url, digest) in sources.items():
+        assert len(digest) == 64 and "/resolve/main/" not in url
+        release = enc.RELEASE5 if name.startswith("onnx/vision") else enc.RELEASE4
+        assert url.startswith("https://huggingface.co/" if name == spec.tokenizer_file else release + "/")
 
 
 def test_a_text_tower_saved_for_openvino_runs_with_it_whatever_the_backend(tiny, monkeypatch):

@@ -12,9 +12,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, temporal
-from .encoder import BACKENDS, DEFAULT_LIBRARY, LIBRARIES
-from .library import Library, Settings
+from . import __version__
+from .library import EarlierLibrary, Library, Settings
 from .links import path_pair
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .video import find_media, is_photo
@@ -42,22 +41,15 @@ def open_library(args) -> Library:
     config = Path(args.library) / "config.json"
     if config.exists():
         stored = {**vars(Settings()), **json.loads(config.read_text(encoding="utf-8"))}
-        if args.model and LIBRARIES[args.model] != stored["model"]:
-            raise SystemExit(f"{args.library} was indexed with {stored['model']}: --model {args.model} needs a "
-                             "library of its own (whenframe --library FOLDER ...)")  # fmt: skip
         changed = [FIXED[k] for k, v in overrides.items() if stored[k] != v]
         if changed:
             raise SystemExit(f"{args.library} was indexed with other settings: {' and '.join(changed)} need a library "
                              "of its own (whenframe --library FOLDER ...)")  # fmt: skip
         overrides = {}
-    else:
-        model = LIBRARIES[args.model or "standard"]
-        if model != DEFAULT_LIBRARY:
-            overrides["model"] = model
-        names = "" if args.no_temporal else temporal.for_library(model)  # each encoder's temporal model
-        if names:
-            overrides["temporal"] = names
-    lib = Library(args.library, Settings(**overrides) if overrides else None, backend=args.backend)
+    try:
+        lib = Library(args.library, Settings(**overrides) if overrides else None)
+    except EarlierLibrary as e:
+        raise SystemExit(str(e)) from None
     if args.speech:
         lib.enable_speech(args.speech)
     if args.sounds:
@@ -75,10 +67,8 @@ def cmd_index(args) -> int:
                 todo.append(p)
     print(f"{len(paths)} videos and photos found, {len(todo)} to index")
     if todo:
-        encs = [lib.encoder_for(m) for m in lib.settings.models]
-        names = " and ".join(f"{e.name} on {e.backend} ({e.images.precision})" for e in encs)
-        then = " and ".join(lib.settings.temporal_models.values())
-        print(f"image encoder{'s' if len(encs) > 1 else ''}: {names}" + (f", then whenframe's {then}" if then else ""))
+        enc = lib.encoder_for(lib.settings.model)
+        print(f"model: {enc.name} ({enc.images.precision})")
     t0 = time.time()
     failed = 0
 
@@ -101,7 +91,11 @@ def existing_library(args) -> Library | None:
     if not (Path(args.library) / "config.json").exists():
         print(f"no library in {args.library} yet: run `whenframe index <folder>` first", file=sys.stderr)
         return None
-    return Library(args.library)
+    try:
+        return Library(args.library)
+    except EarlierLibrary as e:
+        print(e, file=sys.stderr)
+        return None
 
 
 def cmd_search(args) -> int:
@@ -221,19 +215,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def indexing_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--model", choices=list(LIBRARIES), default=None,
-                       help="standard (default), large (finds more, indexes slower) or small (finds less, indexes "
-                            "faster); fixed for a library")  # fmt: skip
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
-        p.add_argument("--backend", choices=BACKENDS, default=None,
-                       help="runtime of the image encoders: OpenVINO (default) or ONNX Runtime; also "
-                            "$WHENFRAME_BACKEND")  # fmt: skip
         p.add_argument("--no-photos", action="store_true", help="index videos only, not the photos next to them "
                        "(fixed for a library)")  # fmt: skip
-        p.add_argument("--no-temporal", action="store_true",
-                       help="index the frames as the image encoders see them, without whenframe's temporal models "
-                            "(fixed for a library)")  # fmt: skip
         p.add_argument("--speech", choices=["base", "small"], default=None,
                        help="also transcribe what is said, with this Whisper model (pip install whenframe[speech]); "
                             "kept for the library from then on")  # fmt: skip

@@ -120,21 +120,6 @@ def test_the_query_bank_marks_down_frames_that_match_everything(videos, tmp_path
     assert np.array_equal(lib.offsets("toy", bank, 10.0), off)  # kept on disk, not recomputed
 
 
-def test_two_models_index_the_same_frames_and_are_searched_together(videos, tmp_path):
-    lib = Library(tmp_path / "lib", Settings(model="toy+toy2"),
-                  encoders={"toy": ToyEncoder(32), "toy2": ToyEncoder(48)})  # fmt: skip
-    for name in ("a", "b", "c"):
-        lib.add(videos / f"{name}.mp4")
-    _, embs, times = lib.snapshot()
-    assert set(embs) == {"toy", "toy2"} and len(embs["toy"]) == len(embs["toy2"]) == len(times)
-    hit = Searcher(lib, SearchConfig(window=4.0)).search("blue", k=1)[0]
-    assert hit.path.endswith("c.mp4") and hit.start >= 3.0
-    lib.remove(videos / "a.mp4")
-    lib.compact()
-    _, embs, times = lib.snapshot()
-    assert len(embs["toy"]) == len(embs["toy2"]) == len(times) == sum(v.count for v in lib.videos())
-
-
 def test_unchanged_videos_are_not_indexed_twice_and_compaction_keeps_results(videos, tmp_path):
     lib = Library(tmp_path / "lib", Settings(model="toy"), encoder=ToyEncoder())
     assert lib.add(videos / "a.mp4") is not None
@@ -191,52 +176,6 @@ def test_a_library_larger_than_the_memory_budget_is_searched_from_its_files(vide
     _, embs, _ = small.snapshot()
     assert embs["toy"].dtype == np.float16  # mapped from the file, converted a block at a time
     assert [(h.path, h.start) for h in Searcher(small, SearchConfig(window=4.0)).search("blue", k=3)] == found
-
-
-def test_a_temporal_model_rewrites_the_frames_of_videos_not_photos(videos, tmp_path):
-    from test_temporal import params
-
-    from whenframe import temporal
-
-    make_photo = videos / "d.jpg"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x00ff00:s=64x64:d=1",
-                    "-frames:v", "1", str(make_photo)], check=True)  # fmt: skip
-    plain = Library(tmp_path / "plain", Settings(model="toy"), encoder=ToyEncoder())
-    lib = Library(tmp_path / "lib", Settings(model="toy", temporal="toy-temporal"), encoder=ToyEncoder())
-    lib._temporal = params(np.random.default_rng(0), dim=3)  # no such model is installed: a toy one
-    for name in ("a.mp4", "d.jpg"):
-        plain.add(videos / name)
-        lib.add(videos / name)
-    (video, photo), raw, times = plain.videos(), plain.snapshot()[1]["toy"], plain.snapshot()[2]
-    new = lib.snapshot()[1]["toy"]
-    rows = slice(video.start, video.start + video.count)
-    expected = temporal.apply(lib._temporal, raw[rows], times[rows])
-    assert np.allclose(new[rows], expected, atol=2e-3)  # stored as float16
-    assert not np.allclose(new[rows], raw[rows], atol=1e-2)
-    assert np.array_equal(new[photo.start], raw[photo.start])
-    with pytest.raises(ValueError, match="not installed"):
-        Library(tmp_path / "lib", encoder=ToyEncoder()).temporal_model  # noqa: B018
-
-
-def test_each_model_goes_through_its_own_temporal_model(videos, tmp_path):
-    from test_temporal import params
-
-    from whenframe import temporal
-
-    assert Settings(model="a+b", temporal="t").temporal_models == {"a": "t"}  # one name: the first model's
-    assert Settings(model="a+b", temporal="t+u").temporal_models == {"a": "t", "b": "u"}
-    encoders = {"toy": ToyEncoder(32), "toy2": ToyEncoder(48)}
-    plain = Library(tmp_path / "plain", Settings(model="toy+toy2"), encoders=dict(encoders))
-    lib = Library(tmp_path / "lib", Settings(model="toy+toy2", temporal="t-toy+t-toy2"), encoders=dict(encoders))
-    lib._temporal = params(np.random.default_rng(0), dim=3)  # no such models are installed: toy ones
-    lib._temporals["toy2"] = params(np.random.default_rng(1), dim=3)
-    plain.add(videos / "a.mp4")
-    lib.add(videos / "a.mp4")
-    ((video,), (_, raw, times), (_, new, _)) = plain.videos(), plain.snapshot(), lib.snapshot()
-    rows = slice(video.start, video.start + video.count)
-    for model, p in (("toy", lib._temporal), ("toy2", lib._temporals["toy2"])):
-        assert np.allclose(new[model][rows], temporal.apply(p, raw[model][rows], times[rows]), atol=2e-3)
-    assert not np.allclose(new["toy"][rows], new["toy2"][rows], atol=1e-2)
 
 
 class SentenceToy(ToyEncoder):

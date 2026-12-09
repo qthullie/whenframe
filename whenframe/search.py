@@ -1,21 +1,20 @@
 """Ranking moments across a whole library for one text query; a photo is a moment of its own.
 
-1. One matrix-vector product per model scores every indexed frame against the query.
+1. One matrix-vector product scores every indexed frame against the query.
 2. Frames that match almost any description are marked down (query-bank
    normalisation, see bank.py).
-3. When several models were indexed, their scores are standardised over the
-   library and added, with weights tuned on DiDeMo training videos.
-4. When the videos were transcribed, the words of the query that are said
+3. When the videos were transcribed, the words of the query that are said
    around a frame add to its score (speech.py); when their sound tracks were
    embedded, so does CLAP's score of what is heard around it (sounds.py); with
    the weights chosen with the library's model (chosen, below).
-5. Each video's best frame shortlists the videos worth a closer look.
-6. In each shortlisted video, moments are placed around its best frames: fixed
-   windows by default, or spans grown around the peaks of its curve.
-7. All moments are ranked together.
+4. Each video's best frame shortlists the videos worth a closer look.
+5. In each shortlisted video, moments are placed around its best frames: fixed
+   windows by default, or spans grown around the peaks of its curve. A
+   description of two events in order ("A, then B") is placed by the order
+   head instead (order.py).
+6. All moments are ranked together.
 
-The defaults are the default search of docs/RESULTS.md, chosen on DiDeMo
-training videos.
+The defaults were chosen on DiDeMo training videos.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ import numpy as np
 
 from . import bank as qbank
 from . import order, sounds, translate
-from .encoder import FUSED, FUSION, MODELS
+from .encoder import MODELS
 from .half import BLOCK, to_float32
 from .library import Library, Video
 from .moments import Span, on_grid, smooth, spans, windows
@@ -44,7 +43,6 @@ class SearchConfig:
     per_video: int = 3
     bank: float = 1.0  # strength of the query-bank correction, times each model's tuned strength; 0 turns it off
     beta: float | None = None  # replaces each model's tuned beta when set
-    weights: dict[str, float] | None = None  # weight of each model's scores when several are indexed
     shortlist: int = 64  # videos examined in detail
     # for "spans"
     step: float = 0.5  # seconds per grid cell
@@ -60,31 +58,16 @@ class SearchConfig:
 
 
 def chosen(library: Library) -> tuple[SpeechConfig, SoundConfig]:
-    """The speech and sound settings tuned for the library's models (on YouCook2 and UnAV-100).
-
-    In order: the settings of the fused models (encoder.FUSED), those stored in the temporal model's file, those of
-    the image model (encoder.MODELS). Models never tuned together get the defaults."""
-    models = library.settings.models
-    fused = FUSED.get(library.settings.model)
-    if fused:
-        return (SpeechConfig(fused.speech_weight, fused.speech_pad, fused.speech_normalise),
-                SoundConfig(weight=fused.sound_weight))  # fmt: skip
-    if len(models) > 1 or models[0] not in MODELS:
+    """The speech and sound settings chosen for the library's model (on YouCook2 and UnAV-100); the defaults for a
+    model never tuned."""
+    spec = MODELS.get(library.settings.model)
+    if spec is None:
         return SpeechConfig(), SoundConfig()
-    if library.settings.temporal:
-        try:
-            s = library.temporal_model.get("search")
-        except ValueError:  # the model is not installed: its frames, already indexed, are searched all the same
-            s = None
-        if s:
-            sp = s["speech"]
-            return SpeechConfig(sp["weight"], sp["pad"], sp["normalise"]), SoundConfig(weight=s["sound_weight"])
-    spec = MODELS[models[0]]
     return SpeechConfig(pad=spec.speech_pad), SoundConfig(weight=spec.sound_weight)
 
 
 # windows did better on DiDeMo's clips of at most 30 seconds, spans on YouCook2's videos of 289 seconds (median);
-# any threshold between the two gives each benchmark its best (docs/RESULTS.md)
+# any threshold between the two gives each benchmark its best
 AUTO_SPANS = 60.0
 
 
@@ -126,10 +109,6 @@ def _rows_of(videos: list[Video]) -> dict[int, tuple[int, int]]:
     return {v.id: (v.start, v.count) for v in videos}
 
 
-def standardise(x: np.ndarray) -> np.ndarray:
-    return (x - x.mean()) / max(float(x.std()), 1e-12)
-
-
 class Searcher:
     def __init__(self, library: Library, config: SearchConfig | None = None,
                  banks: dict[str, np.ndarray] | None = None):  # fmt: skip
@@ -143,7 +122,6 @@ class Searcher:
         self.banks = {m: banks[m] if m in banks else qbank.load(m) for m in self.models}
         self._offsets: dict[str, tuple[int, np.ndarray]] = {}  # by model: (library generation, offsets)
         self._english: dict[str, str] = {}
-        self._first_corrected = np.zeros(0, np.float32)  # the first model's corrected scores, of the last search
 
     def searched_as(self, query: str) -> str:
         """The description as it is searched: translated into English if it is taken for French (and the search
@@ -191,27 +169,11 @@ class Searcher:
         return out
 
     def ranking_scores(self, raw: dict[str, np.ndarray]) -> np.ndarray:
-        """What moments are ranked by: corrected, and combined when there are several models."""
-        corrected = {}
-        for model in self.models:
-            off = self.offsets(model)
-            strength = self.config.bank * self._tuned(model)[1]
-            corrected[model] = raw[model] if off is None else raw[model] - strength * off
-        first = corrected[self.models[0]]
-        self._first_corrected = first
-        if len(self.models) == 1:
-            return first
-        fused = FUSED.get(self.library.settings.model)
-        if fused and self.config.weights is None:  # as measured together, on the first model's scale
-            z = standardise(sum(w * standardise(corrected[m]) for m, w in zip(self.models, fused.weights, strict=True)))
-            return float(first.mean()) + float(first.std()) * z
-        weights = self.config.weights or FUSION
-        return sum(weights.get(m, 1.0) * standardise(corrected[m]) for m in self.models)
-
-    @property
-    def _on_first_scale(self) -> bool:
-        """Whether the ranking scores are on the first model's scale: one model, or models fused as measured."""
-        return len(self.models) == 1 or (self.library.settings.model in FUSED and self.config.weights is None)
+        """What moments are ranked by: the frames' scores, corrected by the query bank."""
+        model = self.models[0]
+        off = self.offsets(model)
+        strength = self.config.bank * self._tuned(model)[1]
+        return raw[model] if off is None else raw[model] - strength * off
 
     def video_moments(self, video: Video, scores: np.ndarray, times: np.ndarray) -> list[Span]:
         c = self.config
@@ -236,10 +198,7 @@ class Searcher:
         hits = self.library.speech_hits(query)
         cfg = self.config.speech
         said = frame_speech(times, _rows_of(videos), hits, cfg)
-        # the weight was tuned on one model's corrected scores; several models' are standardised first, unless they
-        # were put back on the first model's scale
-        scale = 1.0 if self._on_first_scale else 1.0 / max(float(self._first_corrected.std()), 1e-9)
-        return cfg.weight * scale * said, hits
+        return cfg.weight * said, hits
 
     def sound_scores(self, query: str, videos, times, heard: np.ndarray | None = None) -> np.ndarray:
         """For each frame, CLAP's score of the window around it, standardised over the library (0 without sound).
