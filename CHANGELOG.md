@@ -28,7 +28,7 @@ All notable changes to whenframe.
   the order from the same open videos and from 3-second clips described by
   Qwen3-VL-2B (Apache 2.0), with a loss that ranks the true order above the
   reversed one. On 1,153 ordered pairs of tuning videos: the moment found
-  51.0 % of the time and the order right 66.6 %, in 6 ms per video, against
+  53.5 % of the time and the order right 68.3 %, in 6 ms per video, against
   22.2 % and 64.4 % for Qwen3-VL-2B on a GPU (1.8 s) and 20.8 % and 50.7 % for
   a CLIP-style search. It reads only the videos that can be returned.
 - **Descriptions in French** are translated into English on the computer

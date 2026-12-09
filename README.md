@@ -70,7 +70,7 @@ reversed one ("B, then A") on the same video, where chance is 50 %.
 
 | | Moment found | Order right | Time per video |
 |---|---|---|---|
-| **whenframe** | **51.0 %** | **66.6 %** | **6 ms, CPU** |
+| **whenframe** | **53.5 %** | **68.3 %** | **6 ms, CPU** |
 | Qwen3-VL-2B, asked for the seconds and for the order | 22.2 % | 64.4 % | 1.8 s, GPU |
 | CLIP-style search (the sentence's cosine to each frame) | 20.8 % | 50.7 % | 0.5 ms, CPU |
 
