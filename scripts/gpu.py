@@ -484,14 +484,15 @@ class Moments:
     Videos: each collection by the square root of its number of descriptions), each with up to `frames` of its
     frames; half of them with another moment of the same video, which is then among its negatives."""
 
-    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int):
+    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int,
+                 licences: tuple[str, ...] = ()):
         import random
 
         import temporal
 
         temporal.ENCODER = SMALL  # its frames (the original tower's, the leash's targets) and its descriptions
         bank = np.load(CACHE / f"didemo_bank_text_{SMALL}.npy")
-        self.v = temporal.Videos(seed, bank, 1, extra=extra, mix="sqrt")
+        self.v = temporal.Videos(seed, bank, 1, extra=extra, mix="sqrt", licences=licences)
         names = ["didemo"] + [c for c in temporal.COLLECTIONS if c in extra and c not in ("didemo", "library")]
         self.collections = names
         sizes = [len(np.load(CACHE / f"{temporal.frames_file(temporal.COLLECTIONS[c][0])}.npz")["names"])
@@ -571,7 +572,12 @@ def finetune(args) -> None:
     out.mkdir(parents=True, exist_ok=True)
     extra = ("msrvtt", "charades", "youcook2", "tempo") + (("activitynet",) if args.activitynet else ())
     extra = tuple(c for c in extra if c != args.without)  # a left-out run (stage 2): without that collection
-    data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment)
+    licences: tuple[str, ...] = ()
+    if args.open:  # the open model: DiDeMo's videos under CC BY or CC BY-SA and their descriptions only
+        import temporal
+
+        extra, licences = ("tempo",), temporal.OPEN
+    data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment, licences)
     visual, size = tower(SMALL)
     visual = visual.to(device).eval()  # no dropout in PE core: the same in either mode, and both passes alike
     if args.checkpointing and hasattr(visual, "set_grad_checkpointing"):
@@ -757,6 +763,7 @@ def main() -> None:
     ap.add_argument("--name", help="embed: the name the embeddings are kept under (default: --model)")
     ap.add_argument("--batch", type=int, default=256, help="embed: frames at once; finetune: moments in a batch")
     ap.add_argument("--activitynet", action="store_true", help="finetune: with ActivityNet Captions' moments")
+    ap.add_argument("--open", action="store_true", help="finetune: DiDeMo's CC BY and CC BY-SA videos only")
     ap.add_argument("--without", choices=["charades", "youcook2"], help="finetune: without that collection's videos")
     ap.add_argument("--export", help="embed: an `export` folder, its tower embedding with its 8-bit weights")
     ap.add_argument("--steps", type=int, default=3000)
