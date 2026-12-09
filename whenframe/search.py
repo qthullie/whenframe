@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from . import bank as qbank
-from . import sounds, translate
+from . import order, sounds, translate
 from .encoder import FUSED, FUSION, MODELS
 from .half import BLOCK, to_float32
 from .library import Library, Video
@@ -255,10 +255,13 @@ class Searcher:
 
     def search(self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None,
                heard: np.ndarray | None = None) -> list[Hit]:  # fmt: skip
-        videos, _, times = self.library.snapshot()
+        videos, embs, times = self.library.snapshot()
         if not videos:
             return []
         query = self.searched_as(query)
+        parts = order.clauses(query)
+        head = order.head_for(self.models[0]) if parts else None
+        clause_emb = self.library.encoder_for(self.models[0]).encode_texts(parts) if head else None
         raw = self.frame_scores(query) if scores is None else scores
         ranking = self.ranking_scores(raw)
         extra, segments = self.speech_scores(query, ranking, videos, times)
@@ -273,6 +276,16 @@ class Searcher:
             v = videos[i]
             t, r = times[v.start : v.start + v.count], first[v.start : v.start + v.count]
             g = ranking[v.start : v.start + v.count]
+            if head is not None and v.duration > 0:  # two events in order: the head places them, one per video
+                rows, seconds = order.each_second(t)
+                frames = to_float32(embs[self.models[0]][v.start : v.start + v.count])[rows]
+                start, end, _ = head.place(frames, clause_emb, seconds)
+                inside = np.flatnonzero((t >= start) & (t < end))
+                inside = inside if len(inside) else np.arange(len(t))
+                frame = inside[np.argmax(g[inside])]
+                hits.append(Hit(v.path, start, end, float(video_best[i]), float(prob(np.float64(r[inside].max()))),
+                                v.id, float(t[frame]), heard=float(loud[v.start + frame])))  # fmt: skip
+                continue
             for s in self.video_moments(v, ranking, times):
                 inside = np.flatnonzero((t >= s.start) & (t < s.end))
                 inside = inside if len(inside) else np.arange(len(t))

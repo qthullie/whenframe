@@ -99,7 +99,7 @@ def source(dataset: str, names: list[str], work: Path):
     """The videos of a dataset, from the copies scripts/compare.py reads them from (DiDeMo's tuning videos from its
     training archive, which holds them)."""
     import moments_data
-    from compare import charades_tuning_source, training_source
+    from compare import charades_tuning_source, training_source, unav_source, youcook2_source
 
     if dataset == "activitynet":
         return activitynet_videos(set(names), work)
@@ -108,6 +108,10 @@ def source(dataset: str, names: list[str], work: Path):
         return ((named[n], p, True) for n, p in moments_data.didemo_stream(set(named), work))
     if dataset == "charades-tuning":
         return charades_tuning_source(names, work)
+    if dataset == "youcook2":  # its validation videos (the tuning and test parts), as compare.py extract reads them
+        return youcook2_source(names, work)
+    if dataset == "unav":
+        return unav_source(names, work)
     return training_source(dataset, names, work)
 
 
@@ -287,7 +291,8 @@ def siglip_in_float() -> str:
 def tower(model: str, weights: str | None = None, alpha: float = 1.0):
     """(module, size): an image tower that takes (n, 3, size, size) in [-1, 1] and gives its embeddings, not
     normalised. PE core's from timm's weights (scripts/small.py), with `weights` (a run of `finetune`) averaged in at
-    `alpha` (WiSE-FT); SigLIP 2 B/16's, the teacher's first encoder, from google/siglip2-base-patch16-224."""
+    `alpha` (WiSE-FT); SigLIP 2 B/16's, the teacher's first encoder, from google/siglip2-base-patch16-224; PE core
+    B/16's, the standard model's second, as scripts/pe_core.py reads it."""
     import torch
     from small import CANDIDATES, load_open_clip, set_size
 
@@ -305,6 +310,10 @@ def tower(model: str, weights: str | None = None, alpha: float = 1.0):
                 return self.vision(pixel_values=x).pooler_output
 
         return Siglip(full).eval(), 224
+    if model == "pe-core-b16":  # the standard model's second encoder (ninth round), as scripts/pe_core.py reads it
+        import pe_core
+
+        return pe_core.load_open_clip(pe_core.REVISION).visual.eval(), 224
     name, size = CANDIDATES[model]
     visual = load_open_clip(name).visual
     set_size(visual, size)
@@ -456,10 +465,11 @@ def embed(args) -> None:
             if (i + 1) % 500 == 0:
                 print(f"{args.dataset} by {name}: {i + 1} of {len(names)} videos, {time.time() - t0:.0f} s", flush=True)
     counts = np.array(counts, np.int64)
-    out = CACHE / f"{cache_for(args.dataset, name)}.npz"
+    out = CACHE / f"{cache_for(args.dataset, name)}.npz"  # `duration` too: compare.py's UnAV reads it
     np.savez(out, names=np.array(kept), emb=np.concatenate(embs), times=np.concatenate(times).astype(np.float32),
              keep=np.concatenate(keeps), counts=counts, starts=np.concatenate([[0], np.cumsum(counts)[:-1]]),
-             durations=np.array(durations, np.float32))  # fmt: skip
+             durations=np.array(durations, np.float32),
+             duration=np.array(durations, np.float32))  # fmt: skip
     print(f"wrote {out.name}: {len(kept)} videos, {int(counts.sum())} frames, {time.time() - t0:.0f} s", flush=True)
 
 
@@ -474,15 +484,16 @@ class Moments:
     Videos: each collection by the square root of its number of descriptions), each with up to `frames` of its
     frames; half of them with another moment of the same video, which is then among its negatives."""
 
-    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int):
+    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int, licences: tuple[str, ...] = ()):
         import random
 
         import temporal
 
         temporal.ENCODER = SMALL  # its frames (the original tower's, the leash's targets) and its descriptions
         bank = np.load(CACHE / f"didemo_bank_text_{SMALL}.npy")
-        self.v = temporal.Videos(seed, bank, 1, extra=extra, mix="sqrt")
+        self.v = temporal.Videos(seed, bank, 1, extra=extra, mix="sqrt", licences=licences)
         names = ["didemo"] + [c for c in temporal.COLLECTIONS if c in extra and c not in ("didemo", "library")]
+        self.collections = names
         sizes = [len(np.load(CACHE / f"{temporal.frames_file(temporal.COLLECTIONS[c][0])}.npz")["names"])
                  for c in names]  # fmt: skip
         first = np.cumsum([0, *sizes])
@@ -498,6 +509,16 @@ class Moments:
         v.weights = list(np.sqrt(size) / np.sqrt(size).sum())  # by the square root of the moments kept
         self.kept = {c: int(n) for c, n in zip(names, size, strict=True)}
         print(f"moments of videos with frames: {self.kept}; {len(have) - sum(have)} videos without", flush=True)
+
+    def teacher(self, model: str) -> np.ndarray:
+        """Another encoder's embeddings of the same frames, in the same rows (its caches hold the same instants)."""
+        import temporal
+
+        files = [CACHE / f"{temporal.COLLECTIONS[c][0].replace('_openvino', f'_{model}_openvino')}.npz"
+                 for c in self.collections]  # fmt: skip
+        zs = [np.load(f) for f in files]
+        assert np.array_equal(np.concatenate([z["times"] for z in zs]), self.v.times), f"{model}: not the same frames"
+        return np.concatenate([z["emb"] for z in zs])
 
     def batch(self, n: int):
         """rows (n, k) of the videos' frames (-1: none), the moments' description rows (n,), and for each frame its
@@ -550,15 +571,25 @@ def finetune(args) -> None:
     out.mkdir(parents=True, exist_ok=True)
     extra = ("msrvtt", "charades", "youcook2", "tempo") + (("activitynet",) if args.activitynet else ())
     extra = tuple(c for c in extra if c != args.without)  # a left-out run (stage 2): without that collection
-    data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment)
+    licences: tuple[str, ...] = ()
+    if args.open:  # the open model: DiDeMo's videos under CC BY or CC BY-SA and their descriptions only
+        import temporal
+
+        extra, licences = ("tempo",), temporal.OPEN
+    data = Moments(Path(args.frames), extra, args.seed, args.frames_per_moment, licences)
     visual, size = tower(SMALL)
     visual = visual.to(device).eval()  # no dropout in PE core: the same in either mode, and both passes alike
     if args.checkpointing and hasattr(visual, "set_grad_checkpointing"):
         visual.set_grad_checkpointing(True)
+    # a larger encoder's embeddings of the same frames, which the tower learns to predict through a linear map
+    # (feature distillation, as CLIP-KD, Yang et al., 2024): unlabelled frames, as many as the collections hold
+    teacher = data.teacher(args.teacher) if args.distil else None
+    proj = torch.nn.Linear(data.v.emb.shape[1], teacher.shape[1], bias=False).to(device) if args.distil else None
     scale = torch.nn.Parameter(torch.tensor(math.log(100.0), device=device))  # PE core's logit scale, and a bias
     bias = torch.nn.Parameter(torch.tensor(-20.0, device=device))  # (even odds at a cosine of 0.2), learnt
     opt = torch.optim.AdamW([{"params": visual.parameters(), "lr": args.lr},
-                             {"params": [scale, bias], "lr": args.lr * 100, "weight_decay": 0.0}],
+                             {"params": [scale, bias, *(proj.parameters() if proj else [])], "lr": args.lr * 100,
+                              "weight_decay": 0.0}],
                             weight_decay=args.weight_decay, betas=(0.9, 0.98))  # fmt: skip
     lr_at = [g["lr"] for g in opt.param_groups]
 
@@ -612,17 +643,26 @@ def finetune(args) -> None:
         siglip.backward()
         grad = m_all.grad
         old = F.normalize(torch.from_numpy(original[rows[valid]].astype(np.float32)), dim=-1)
-        frames_in_batch, leash_sum = int(valid.sum()), 0.0
+        if teacher is not None:
+            taught = F.normalize(torch.from_numpy(teacher[rows[valid]].astype(np.float32)), dim=-1)
+        frames_in_batch, leash_sum, distil_sum = int(valid.sum()), 0.0, 0.0
         for a, b in parts:
             f, m = moments_of(to_input(pix[first[a] : first[b]], size, device), torch.from_numpy(valid[a:b]).to(device))
             leash = (1.0 - (f * old[first[a] : first[b]].to(device)).sum(-1)).sum() / frames_in_batch
-            ((m * grad[a:b]).sum() + args.leash * leash).backward()
+            loss = (m * grad[a:b]).sum() + args.leash * leash
+            if teacher is not None:
+                guess = F.normalize(proj(f), dim=-1)
+                distil = (1.0 - (guess * taught[first[a] : first[b]].to(device)).sum(-1)).sum() / frames_in_batch
+                loss = loss + args.distil * distil
+                distil_sum += distil.item()
+            loss.backward()
             leash_sum += leash.item()
         torch.nn.utils.clip_grad_norm_(visual.parameters(), 1.0)
         opt.step()
         if (step + 1) % args.every == 0 or step + 1 == args.steps:
-            entry = {"step": step + 1, "loss": siglip.item() + args.leash * leash_sum, "siglip": siglip.item(),
-                     "leash": leash_sum, "scale": scale.exp().item(), "bias": bias.item(),
+            entry = {"step": step + 1, "loss": siglip.item() + args.leash * leash_sum + args.distil * distil_sum,
+                     "siglip": siglip.item(), "leash": leash_sum, "distil": distil_sum, "scale": scale.exp().item(),
+                     "bias": bias.item(),
                      "seconds": time.time() - t0}  # fmt: skip
             log["steps"].append(entry)
             print(json.dumps(entry), flush=True)
@@ -722,6 +762,7 @@ def main() -> None:
     ap.add_argument("--name", help="embed: the name the embeddings are kept under (default: --model)")
     ap.add_argument("--batch", type=int, default=256, help="embed: frames at once; finetune: moments in a batch")
     ap.add_argument("--activitynet", action="store_true", help="finetune: with ActivityNet Captions' moments")
+    ap.add_argument("--open", action="store_true", help="finetune: DiDeMo's CC BY and CC BY-SA videos only")
     ap.add_argument("--without", choices=["charades", "youcook2"], help="finetune: without that collection's videos")
     ap.add_argument("--export", help="embed: an `export` folder, its tower embedding with its 8-bit weights")
     ap.add_argument("--steps", type=int, default=3000)
@@ -729,12 +770,14 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--weight-decay", type=float, default=0.05)
     ap.add_argument("--leash", type=float, default=1.0)
+    ap.add_argument("--distil", type=float, default=0.0, help="finetune: weight of the distillation from --teacher")
+    ap.add_argument("--teacher", default="pe-core-l14-224", help="finetune: the encoder whose frames are distilled")
     ap.add_argument("--frames-per-moment", type=int, default=8)
     ap.add_argument("--checkpointing", action="store_true", help="finetune: recompute activations (less memory)")
     ap.add_argument(
         "--micro",
         type=int,
-        default=32,
+        default=8,
         help="finetune: moments embedded at once (the batch in parts, the same gradient: less memory)",
     )
     ap.add_argument("--every", type=int, default=50)

@@ -9,6 +9,21 @@ including the ideas that were tried and not kept, are in
 
 ### Added
 
+- **Open model, free for any use.** `whenframe index --model open`: PE core
+  S/16's image tower trained only on DiDeMo's videos under CC BY or CC BY-SA
+  (1,980 videos, credited in the release models-5) and toward PE core L/14
+  (Apache 2.0), so the model can be used commercially. Measured on the tuning
+  videos only so far; the protocol's stage 1 is to come.
+- **Two events in order.** A description such as "a dog jumps, then shakes
+  itself" is split into its clauses, and a small head (numpy, on the
+  processor) places the moment whose first part shows the first event and its
+  second part the second; text towers read "A, then B" and "B, then A" alike.
+  The head learnt the order from DiDeMo's open videos and from 3-second clips
+  described by Qwen3-VL-2B (Apache 2.0), with a loss that ranks the true order
+  above the reversed one. On 1,153 ordered pairs of the tuning videos: the
+  moment found 49.7 % of the time and the order kept 66.2 %, in 5.5 ms, against
+  22.2 % and 64.4 % for Qwen3-VL-2B on a GPU (1.8 s) and 20.8 % and 50.7 % for
+  a CLIP-style search.
 - **One standard model.** A new library is indexed with SigLIP 2 B/16 and
   Meta's PE core B/16, each frame decoded once, each encoder's frames through
   whenframe's temporal model trained on them, both searched together. Mean of

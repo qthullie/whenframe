@@ -237,3 +237,40 @@ def test_each_model_goes_through_its_own_temporal_model(videos, tmp_path):
     for model, p in (("toy", lib._temporal), ("toy2", lib._temporals["toy2"])):
         assert np.allclose(new[model][rows], temporal.apply(p, raw[model][rows], times[rows]), atol=2e-3)
     assert not np.allclose(new["toy"][rows], new["toy2"][rows], atol=1e-2)
+
+
+class SentenceToy(ToyEncoder):
+    """The toy encoder, reading a sentence as the mean of the colours it names."""
+
+    def encode_texts(self, texts):
+        x = np.array([np.mean([COLORS[w] for w in t.replace(",", " ").split() if w in COLORS], axis=0)
+                      for t in texts], dtype=np.float64) - 100.0  # fmt: skip
+        return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+
+class PlacingHead:
+    """An order head that places every moment at 1-3 s and records what it read."""
+
+    def __init__(self):
+        self.read = []
+
+    def place(self, frames, texts, times):
+        self.read.append((frames, texts, times))
+        return 1.0, 3.0, 0.0
+
+
+def test_two_events_in_order_are_placed_by_the_order_head(videos, tmp_path, monkeypatch):
+    from whenframe import order
+
+    lib = Library(tmp_path / "lib", Settings(model="toy", dedup=4.0), encoder=SentenceToy())
+    for name in ("a", "b", "c"):
+        lib.add(videos / f"{name}.mp4")
+    head = PlacingHead()
+    monkeypatch.setattr(order, "head_for", lambda model: head)
+    hits = Searcher(lib, SearchConfig(translate=False)).search("grey, then blue", k=3)
+    assert hits[0].path.endswith("c.mp4") and (hits[0].start, hits[0].end) == (1.0, 3.0)
+    assert len({h.path for h in hits}) == len(hits)  # one moment per video
+    frames, texts, times = head.read[0]
+    assert len(texts) == 2 and len(frames) == len(times) and np.all(np.diff(times) == 1.0)
+    plain = Searcher(lib, SearchConfig(translate=False)).search("blue", k=1)[0]
+    assert (plain.start, plain.end) != (1.0, 3.0)  # one event: the usual search
