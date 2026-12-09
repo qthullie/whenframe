@@ -147,7 +147,7 @@ then B" and "B, then A" alike (their cosine is about 0.99); the order head
 tells them apart.
 
 The head is a small transformer (two layers, width 256) run with numpy. It
-reads at most 160 seconds around the frames that match the clauses best and
+reads at most 96 seconds around the frames that match the clauses best and
 takes about 6 ms per video, and only the videos that can be returned are read.
 
 ### In French

@@ -21,7 +21,8 @@ HEADS = 4  # attention heads of the head's transformer
 LAYERS = 2
 ORDER_SHA256 = "34a0413528fd30cdc31375b8bcffaa9e9cfd73cbc31e80550d3e08d2802729a6"  # models-5
 RATIOS = np.linspace(0.15, 0.85, 8, dtype=np.float32)  # where the first clause may end inside a moment
-SPAN = 160  # seconds of a long video the head reads: the stretch where both clauses are seen
+# seconds of a long video the head reads, where both clauses are seen: the length of its training clips
+SPAN = 96
 GRID = 48  # a longer video's windows are first tried on a grid of this many points, then refined
 # "A, then B", "A and then B", "A. Then B", "A; after that B", ...
 SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.I)
