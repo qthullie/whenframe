@@ -56,10 +56,11 @@ RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  #
 MODEL = "pe-core-s16-240-open"
 
 MODELS = {
-    # PE core S/16 at 240 pixels. The query bank's beta and strength were tuned with this text tower; the scale and
-    # bias only set the confidence shown, the ranking does not use them.
+    # PE core S/16 at 240 pixels. The query bank's beta and strength were tuned with this text tower. The scale and
+    # bias only set how sure a result is shown, not the ranking: on DiDeMo training videos the image tower never learnt
+    # from, each description's first fifty frames get the spread of the logits earlier versions showed.
     MODEL: ModelSpec(
-        "whenframe/pe-core-s16-240-open", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
+        "whenframe/pe-core-s16-240-open", 240, 157.7752, -31.9426, vision_file="onnx/vision_model_int8.xml",
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, text_openvino=True, bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
         speech_pad=5.0, sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
