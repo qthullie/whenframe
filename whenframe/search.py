@@ -104,6 +104,22 @@ def scores(emb: np.ndarray, q: np.ndarray, block: int = BLOCK) -> np.ndarray:
     return out
 
 
+def video_best(scores: np.ndarray, videos: list[Video]) -> np.ndarray:
+    """Each video's highest score among its own rows, in one pass over the frame files (no loop over the videos)."""
+    if not videos:
+        return np.zeros(0, scores.dtype)
+    starts = np.fromiter((v.start for v in videos), np.int64, len(videos))
+    ends = starts + np.fromiter((v.count for v in videos), np.int64, len(videos))
+    order = np.argsort(starts, kind="stable")
+    bounds = np.empty(2 * len(videos), np.int64)
+    bounds[0::2], bounds[1::2] = starts[order], ends[order]
+    # every other slice is a video's rows; the one after the last video may start at the end, hence the row added
+    best = np.maximum.reduceat(np.append(scores, scores[:1]), bounds)[0::2]
+    out = np.empty(len(videos), scores.dtype)
+    out[order] = best
+    return out
+
+
 def _rows_of(videos: list[Video]) -> dict[int, tuple[int, int]]:
     """Each video's rows in the frame files, as (first row, count), by video id."""
     return {v.id: (v.start, v.count) for v in videos}
@@ -138,8 +154,15 @@ class Searcher:
         if self.config.moments != "auto":
             return self.config.moments
         videos, _, _ = self.library.snapshot()
+        # read for every moment placed: worked out once for each state of the library
+        key = (getattr(self.library, "generation", None), len(videos))
+        cached = getattr(self, "_moments", None)
+        if key[0] is not None and cached is not None and cached[0] == key:
+            return cached[1]
         lengths = [v.duration for v in videos if v.duration > 0]  # photos have none
-        return "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
+        kind = "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
+        self._moments = (key, kind)
+        return kind
 
     def _tuned(self, model: str) -> tuple[float, float]:
         """The query bank's beta and strength for this model, as tuned for the kind of moments placed."""
@@ -229,10 +252,10 @@ class Searcher:
         ranking = ranking + extra + self.config.sound.weight * float(ranking.std()) * loud
         first = raw[self.models[0]]
         prob = self.library.encoder.probability
-        video_best = np.array([ranking[v.start : v.start + v.count].max() for v in videos])
-        shortlist = np.argsort(-video_best)[: self.config.shortlist]
+        best_of = video_best(ranking, videos)
+        shortlist = np.argsort(-best_of)[: self.config.shortlist]
         # two events in order: the head places them, one moment per video. Each such video's hit scores its
-        # video_best, so only the first k videos can be returned: the head reads those, all at once.
+        # best score, so only the first k videos can be returned: the head reads those, all at once.
         placed = {}
         if head is not None:
             chosen = [i for i in shortlist if videos[i].duration > 0][:k]
@@ -254,7 +277,7 @@ class Searcher:
                 inside = np.flatnonzero((t >= start) & (t < end))
                 inside = inside if len(inside) else np.arange(len(t))
                 frame = inside[np.argmax(g[inside])]
-                hits.append(Hit(v.path, start, end, float(video_best[i]), float(prob(np.float64(r[inside].max()))),
+                hits.append(Hit(v.path, start, end, float(best_of[i]), float(prob(np.float64(r[inside].max()))),
                                 v.id, float(t[frame]), heard=float(loud[v.start + frame])))  # fmt: skip
                 continue
             for s in self.video_moments(v, ranking, times):

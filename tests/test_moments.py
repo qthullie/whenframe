@@ -92,3 +92,15 @@ def test_the_model_has_the_query_bank_it_was_measured_with():
 
     b = bank.load(MODEL)
     assert b is not None and b.shape[0] == 4096
+
+
+def test_each_videos_best_score_is_the_highest_of_its_own_rows():
+    from whenframe.library import Video
+    from whenframe.search import video_best
+
+    rng = np.random.default_rng(0)
+    scores = rng.normal(size=40).astype(np.float32)
+    # out of order in the frame files, with dead rows between them, the last one ending the files
+    videos = [Video(1, "b", 5.0, 20, 6), Video(0, "a", 3.0, 2, 4), Video(2, "c", 0.0, 9, 1), Video(3, "d", 9.0, 34, 6)]
+    want = [scores[v.start : v.start + v.count].max() for v in videos]
+    np.testing.assert_array_equal(video_best(scores, videos), want)
