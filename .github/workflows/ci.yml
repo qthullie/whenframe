@@ -22,6 +22,9 @@ jobs:
       # The tests use generated videos and a toy encoder: no model download, no network.
       - name: Tests
         run: python -m pytest -q
+      # the in-browser search (site/order.js, site/search.js) against the package's values
+      - name: Tests of the pages' search
+        run: node --test site/tests/site.test.mjs
 
   docker:
     # the image of docs/TUTORIAL.md builds, and the tool inside it starts

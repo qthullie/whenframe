@@ -2,14 +2,16 @@ name: Site
 
 # Publishes site/ to GitHub Pages, with the videos and photos it searches (site/library.json),
 # downloaded here from YFCC100M's public copy and made smaller (scripts/site_media.py), kept in
-# the Actions cache, out of git; and with what the page embeds a visitor's description with, also out of git: the
-# model's text tower from whenframe's release models-4 and onnxruntime-web from npm, each checked against its SHA-256. Pages has to be turned on once, with "GitHub Actions" as its source (Settings,
-# Pages); until then configure-pages stops with "Get Pages site failed". While the
+# the Actions cache, out of git; and with the model the pages run in the browser, also out of git: its text tower
+# (release models-4), for a visitor's description; its image tower and order head as onnxruntime-web runs them
+# (release models-5) and its query bank (whenframe/data), for a visitor's own videos (yours.html); and
+# onnxruntime-web from npm, each checked against its SHA-256. Pages has to be turned on once, with "GitHub Actions" as
+# its source (Settings, Pages); until then configure-pages stops with "Get Pages site failed". While the
 # repository is private this job is skipped.
 on:
   push:
     branches: [main]
-    paths: ["site/**", "scripts/site_media.py", ".github/workflows/pages.yml"]
+    paths: ["site/**", "scripts/site_media.py", "whenframe/data/bank-*.npy", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +42,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           python3 -m pip install --quiet pillow
           python3 scripts/site_media.py site/media
-      - name: The model's text tower and onnxruntime-web
+      - name: The model and onnxruntime-web
         run: |
           mkdir -p site/models site/ort
           release=https://github.com/qthullie/whenframe/releases/download/models-4
@@ -48,15 +50,29 @@ jobs:
           curl -fsSL -o site/models/pe-core-s16-240-merges.txt $release/pe-core-s16-240-merges.txt
           curl -fsSL -o site/models/pe-core-s16-240-LICENSE.txt $release/pe-core-s16-240-LICENSE.txt
           curl -fsSL -o site/models/pe-core-s16-240-NOTICE.txt $release/pe-core-s16-240-NOTICE.txt
+          release=https://github.com/qthullie/whenframe/releases/download/models-5
+          curl -fsSL -o site/models/pe-core-s16-240-open-vision-web.onnx $release/pe-core-s16-240-open-vision-web.onnx
+          curl -fsSL -o site/models/pe-core-s16-240-open-order-web.onnx $release/pe-core-s16-240-open-order-web.onnx
+          curl -fsSL -o site/models/pe-core-s16-240-open-LICENSE.txt $release/pe-core-s16-240-open-LICENSE.txt
+          curl -fsSL -o site/models/pe-core-s16-240-open-NOTICE.txt $release/pe-core-s16-240-open-NOTICE.txt
+          cp whenframe/data/bank-pe-core-s16-240.npy site/models/
+          cp whenframe/data/NOTICE site/models/bank-pe-core-s16-240-NOTICE.txt
           curl -fsSL -o ort.tgz https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz
           sha256sum -c <<'SUMS'
           7d3c561c6ab4f3b98dbc20e6152c57ef638baae892b1fd94e9a1179caba50ef3  site/models/pe-core-s16-240-text-web.onnx
           d308b7377a8ceaa9707a21614fe8c831b9196e197b7aeb69833359362907af02  site/models/pe-core-s16-240-merges.txt
+          a11d0b8fae4abb80178644f7b2a99f5320171b05791414ea759bb1c961c6fccc  site/models/pe-core-s16-240-open-vision-web.onnx
+          0f731961afcdeb50bb1ace1adc2d452b525fec69a7e5239c20d80f8a3c314639  site/models/pe-core-s16-240-open-order-web.onnx
+          ee4acd60a9d94e3de597fc38ea05f7b8ce5476fa12c21d3b88d64d18bda05e8c  site/models/bank-pe-core-s16-240.npy
           bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c  ort.tgz
           SUMS
-          # its licence (MIT, Microsoft) heads ort.wasm.min.mjs; the package has no file of it
+          # its licence (MIT, Microsoft) heads ort.wasm.min.mjs and ort.webgpu.min.mjs; the package has no file of it.
+          # The plain build embeds descriptions on the demo page; the WebGPU one (with its own WebAssembly, which
+          # also runs on the processor) reads a visitor's videos
           tar -xzf ort.tgz -C site/ort --strip-components=2 package/dist/ort.wasm.min.mjs \
-            package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm
+            package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm \
+            package/dist/ort.webgpu.min.mjs package/dist/ort-wasm-simd-threaded.asyncify.mjs \
+            package/dist/ort-wasm-simd-threaded.asyncify.wasm
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

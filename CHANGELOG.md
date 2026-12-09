@@ -2,6 +2,23 @@
 
 All notable changes to whenframe.
 
+## Unreleased
+
+### Added
+
+- **Your own videos, in your browser** (site/yours.html): drop videos and
+  photos on the page, describe a moment, jump to it. The browser reads the
+  files and runs whenframe's model itself (onnxruntime-web, on the graphics
+  card through WebGPU, else on the processor): nothing is uploaded, nothing is
+  installed. It searches as the tool does: the same frames (one a second,
+  squashed by the same bilinear filter, repeats skipped), the same image tower
+  in 8 bits, the query bank, the moments, and the order head for "A, then B".
+  On 16 of the demo's videos its frames' embeddings are within a cosine of
+  0.994 of the tool's (0.971 at worst), and on the tool's embeddings it
+  returns the tool's moments exactly. What it learnt is kept in the browser
+  (IndexedDB) for the next visit; a folder opened with "Choose a folder" can
+  be read again, so that its videos play. Descriptions are read in English.
+
 ## 0.2.0
 
 ### Changed

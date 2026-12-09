@@ -48,6 +48,10 @@
   .hero h2 { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 12px;
              max-width: 820px; }
   .lead { font-size: 18px; color: var(--ink2); max-width: 780px; margin: 0 0 18px; }
+  .cta { display: inline-block; margin: 0 0 18px; padding: 10px 16px; border-radius: 12px; background: var(--accent);
+         color: var(--on-accent); font-weight: 600; text-decoration: none; }
+  .cta:hover, .cta:focus-visible { filter: brightness(1.08); }
+  .cta span { font-weight: 400; opacity: .9; }
   .demo h2, .model h2 { font-size: 22px; letter-spacing: -.01em; margin: 0 0 6px; }
 
   /* the search */
@@ -159,7 +163,8 @@
         <h1>whenframe</h1>
         <p class="tagline">Describe a moment, find it in your videos.</p>
       </div>
-      <nav><a href="#model">The model</a>
+      <nav><a href="yours.html">Your videos</a>
+           <a href="#model">The model</a>
            <a href="https://github.com/qthullie/whenframe">Code</a>
            <a href="https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md">Tutorial</a></nav>
     </div>
@@ -171,6 +176,8 @@
       and nothing sent anywhere. It finds the file, and the seconds where the moment happens. Below, it searches
       <span id="n-files">232</span> real videos and photos from someone's phone in your browser, a description of your
       own included.</p>
+    <a class="cta" href="yours.html">Search your own videos, in your browser <span>&mdash; nothing uploaded, nothing
+      to install</span></a>
     <div class="tiles">
       <div class="tile"><div class="label">Find &ldquo;A, then B&rdquo;</div><div class="value" id="t-video">…</div>
         <div class="sub">the moment from A's start to B's end, found first in the video</div></div>
