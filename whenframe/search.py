@@ -271,15 +271,27 @@ class Searcher:
         first = raw[self.models[0]]
         prob = self.library.encoder.probability
         video_best = np.array([ranking[v.start : v.start + v.count].max() for v in videos])
+        shortlist = np.argsort(-video_best)[: self.config.shortlist]
+        # two events in order: the head places them, one moment per video. Each such video's hit scores its
+        # video_best, so only the first k videos can be returned: the head reads those, all at once.
+        placed = {}
+        if head is not None:
+            chosen = [i for i in shortlist if videos[i].duration > 0][:k]
+            reads = []
+            for i in chosen:
+                v = videos[i]
+                rows, seconds = order.each_second(times[v.start : v.start + v.count])
+                reads.append((to_float32(embs[self.models[0]][v.start : v.start + v.count])[rows], seconds))
+            placed = dict(zip(chosen, head.place_many(reads, clause_emb), strict=True)) if chosen else {}
         hits = []
-        for i in np.argsort(-video_best)[: self.config.shortlist]:
+        for i in shortlist:
             v = videos[i]
             t, r = times[v.start : v.start + v.count], first[v.start : v.start + v.count]
             g = ranking[v.start : v.start + v.count]
-            if head is not None and v.duration > 0:  # two events in order: the head places them, one per video
-                rows, seconds = order.each_second(t)
-                frames = to_float32(embs[self.models[0]][v.start : v.start + v.count])[rows]
-                start, end, _ = head.place(frames, clause_emb, seconds)
+            if head is not None and v.duration > 0:
+                if i not in placed:
+                    continue
+                start, end, _ = placed[i]
                 inside = np.flatnonzero((t >= start) & (t < end))
                 inside = inside if len(inside) else np.arange(len(t))
                 frame = inside[np.argmax(g[inside])]

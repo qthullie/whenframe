@@ -254,9 +254,9 @@ class PlacingHead:
     def __init__(self):
         self.read = []
 
-    def place(self, frames, texts, times):
-        self.read.append((frames, texts, times))
-        return 1.0, 3.0, 0.0
+    def place_many(self, videos, texts):
+        self.read += [(frames, texts, times) for frames, times in videos]
+        return [(1.0, 3.0, 0.0)] * len(videos)
 
 
 def test_two_events_in_order_are_placed_by_the_order_head(videos, tmp_path, monkeypatch):
@@ -274,3 +274,15 @@ def test_two_events_in_order_are_placed_by_the_order_head(videos, tmp_path, monk
     assert len(texts) == 2 and len(frames) == len(times) and np.all(np.diff(times) == 1.0)
     plain = Searcher(lib, SearchConfig(translate=False)).search("blue", k=1)[0]
     assert (plain.start, plain.end) != (1.0, 3.0)  # one event: the usual search
+
+
+def test_the_order_head_reads_only_the_videos_that_can_be_returned(videos, tmp_path, monkeypatch):
+    from whenframe import order
+
+    lib = Library(tmp_path / "lib", Settings(model="toy", dedup=4.0), encoder=SentenceToy())
+    for name in ("a", "b", "c"):
+        lib.add(videos / f"{name}.mp4")
+    head = PlacingHead()
+    monkeypatch.setattr(order, "head_for", lambda model: head)
+    hits = Searcher(lib, SearchConfig(translate=False)).search("grey, then blue", k=2)
+    assert len(head.read) == 2 and len(hits) == 2
