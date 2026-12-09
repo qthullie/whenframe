@@ -1,5 +1,6 @@
 // The tool's search (whenframe/search.py) over a library the page indexed itself: each frame's cosine to the
-// description minus the frame's query-bank offset (bank.py), the files ranked by their best frame, a few moments a
+// description minus the frame's query-bank offset (bank.py), mixed with the scores of the clips of a few seconds
+// around the frame (context.py), the files ranked by their best frame, a few moments a
 // video around its best frames; a description of two events in order ("A, then B") is placed by the order head in
 // the first videos (order.js), as the tool places it.
 
@@ -9,6 +10,7 @@ export const MODEL = {
   name: "pe-core-s16-240-open", dim: 512,
   scale: 157.7752, bias: -31.9426,  // how sure a match is: the sigmoid of scale * cosine + bias (encoder.MODELS)
   beta: 20.0, strength: 0.5,  // the query bank's beta and lambda (encoder.MODELS)
+  context: 0.5,  // the weight of the clips around each frame in its score (encoder.MODELS)
 };
 export const WINDOW = 10.0, PER_VIDEO = 3, SHORTLIST = 64, HIDDEN_BELOW = 0.005;
 // a library whose videos last more than a minute (the median) gets moments of their own length (moments.spans):
@@ -60,6 +62,109 @@ export function bankOffsets(emb, bank, d, beta = MODEL.beta, strength = MODEL.st
 
 export const sure = (cos) => 1 / (1 + Math.exp(-(MODEL.scale * cos + MODEL.bias)));
 
+// The clips around each frame (whenframe/context.py): WIDTH seconds every WIDTH / 2 in each video, a clip's mean
+// over its seconds of the frames' values (each second shown by the last frame kept by then), and each frame's
+// triangle-weighted mean of the clips around it. A clip is scored as one picture, the mean of its frames.
+export const WIDTH = 4;
+
+export function clipLayout(times, items, width = WIDTH) {
+  const stride = Math.max(1, Math.floor(width / 2));
+  const aClip = [], aRow = [], aWeight = [], wRow = [], wClip = [], wWeight = [];
+  let k = 0;
+  for (const it of items) {
+    const s = it.start, n = it.count, t0 = times[s];
+    const seconds = Math.floor(times[s + n - 1] - t0) + 1, shown = new Int32Array(seconds);
+    for (let sec = 0, r = 0; sec < seconds; sec++) {
+      while (r + 1 < n && times[s + r + 1] - t0 <= sec + 1e-6) r++;
+      shown[sec] = r;
+    }
+    const begin = [];
+    for (let x = 0; x < Math.max(1, seconds - width + 1); x += stride) begin.push(x);
+    if (begin[begin.length - 1] + width < seconds) begin.push(Math.max(0, seconds - width));
+    const end = begin.map((x) => Math.min(seconds, x + width));
+    begin.forEach((x, j) => {
+      const counts = new Map();
+      for (let sec = x; sec < end[j]; sec++) counts.set(shown[sec], (counts.get(shown[sec]) || 0) + 1);
+      for (const [r, c] of [...counts].sort((p, q) => p[0] - q[0])) {
+        aClip.push(k + j); aRow.push(s + r); aWeight.push(c / (end[j] - x));
+      }
+    });
+    // the frames whose middle lies inside each clip, by its triangle; a frame stands for the second it starts
+    const middle = (r) => times[s + r] - t0 + 0.5, total = new Float64Array(n), tri = [];
+    let lo = 0;
+    begin.forEach((x, j) => {
+      while (lo < n && middle(lo) <= x) lo++;
+      const centre = (x + end[j]) / 2, half = Math.max((end[j] - x) / 2, 0.5);
+      for (let r = lo; r < n && middle(r) < end[j]; r++) {
+        const v = 1 - Math.abs(middle(r) - centre) / half;
+        if (v > 0) { tri.push([r, j, v]); total[r] += v; }
+      }
+    });
+    for (let r = 0; r < n; r++) {
+      if (total[r] > 0) continue;  // past the last clip (times off whole seconds): the nearest clip
+      let best = 0;
+      begin.forEach((x, j) => {
+        if (Math.abs(middle(r) - (x + end[j]) / 2) < Math.abs(middle(r) - (begin[best] + end[best]) / 2)) best = j;
+      });
+      tri.push([r, best, 1]);
+      total[r] = 1;
+    }
+    for (const [r, j, v] of tri) { wRow.push(s + r); wClip.push(k + j); wWeight.push(v / total[r]); }
+    k += begin.length;
+  }
+  return { count: k, aClip: Int32Array.from(aClip), aRow: Int32Array.from(aRow), aWeight: Float64Array.from(aWeight),
+           wRow: Int32Array.from(wRow), wClip: Int32Array.from(wClip), wWeight: Float64Array.from(wWeight) };
+}
+
+export function clipMean(layout, values) {
+  const out = new Float64Array(layout.count);
+  for (let i = 0; i < layout.aClip.length; i++) out[layout.aClip[i]] += layout.aWeight[i] * values[layout.aRow[i]];
+  return out;
+}
+
+export function clipSpread(layout, clipValues, rows) {
+  const out = new Float64Array(rows);
+  for (let i = 0; i < layout.wRow.length; i++) out[layout.wRow[i]] += layout.wWeight[i] * clipValues[layout.wClip[i]];
+  return out;
+}
+
+// The length of each clip's mean embedding
+export function clipLengths(layout, emb, d) {
+  const out = new Float64Array(layout.count), sum = new Float64Array(d);
+  for (let i = 0; i < layout.aClip.length; ) {
+    const c = layout.aClip[i];
+    sum.fill(0);
+    for (; i < layout.aClip.length && layout.aClip[i] === c; i++) {
+      const w = layout.aWeight[i], o = layout.aRow[i] * d;
+      for (let j = 0; j < d; j++) sum[j] += w * emb[o + j];
+    }
+    let s = 0;
+    for (let j = 0; j < d; j++) s += sum[j] * sum[j];
+    out[c] = Math.sqrt(s);
+  }
+  return out;
+}
+
+const CLIPS = new WeakMap();  // by library: its clips and their lengths, laid out when it is first searched
+
+// (1 - alpha) * each frame's ranking score + alpha * the scores of the clips around it; a clip's score: the cosine
+// of its mean picture, less the mean of its frames' corrections (cosine - ranking score) (context.fuse)
+export function inContext(lib, cos, ranking, alpha = MODEL.context) {
+  if (!(alpha > 0) || !lib.items.length) return ranking;
+  if (!CLIPS.has(lib)) {
+    const layout = clipLayout(lib.times, lib.items);
+    CLIPS.set(lib, { layout, lengths: clipLengths(layout, lib.emb, MODEL.dim) });
+  }
+  const { layout, lengths } = CLIPS.get(lib), n = ranking.length;
+  const correction = new Float64Array(n);
+  for (let i = 0; i < n; i++) correction[i] = cos[i] - ranking[i];
+  const mean = clipMean(layout, cos), corrected = clipMean(layout, correction);
+  for (let c = 0; c < layout.count; c++) mean[c] = mean[c] / Math.max(lengths[c], 1e-12) - corrected[c];
+  const around = clipSpread(layout, mean, n), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = (1 - alpha) * ranking[i] + alpha * around[i];
+  return out;
+}
+
 // The head reads one frame a second: for each whole second, the row of the last frame kept by then, and the seconds
 // (order.each_second).
 export function eachSecond(times) {
@@ -73,8 +178,9 @@ export function eachSecond(times) {
   return { rows, seconds };
 }
 
-// Each frame's cosine to the description `q` (normalised) and its ranking score, the cosine minus its offset.
-export function scores(lib, q) {
+// Each frame's cosine to the description `q` (normalised) and its ranking score: the cosine minus its offset,
+// mixed with the scores of the clips around the frame.
+export function scores(lib, q, context = MODEL.context) {
   const d = MODEL.dim, n = lib.times.length, cos = new Float32Array(n), ranking = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     let s = 0;
@@ -82,7 +188,7 @@ export function scores(lib, q) {
     cos[i] = s;
     ranking[i] = s - lib.offsets[i];
   }
-  return { cos, ranking };
+  return { cos, ranking: inContext(lib, cos, ranking, context) };
 }
 
 function shortlist(lib, ranking) {
@@ -153,8 +259,8 @@ function spansOf(times, values, duration) {
 // lib: {items: [{name, duration (0 for a photo), start, count}], emb: Float32Array (N * d), times: Float32Array (N),
 // offsets: Float32Array (N)}; q: the description's embedding, normalised. The first k hits, best first: {item, start,
 // end, time (the best frame's), row, score, confidence}; those shown as 0 % sure are left out, as the tool leaves them.
-export function search(lib, q, k = 24) {
-  const { cos, ranking } = scores(lib, q), { order } = shortlist(lib, ranking), out = [], kind = kindOf(lib);
+export function search(lib, q, k = 24, context = MODEL.context) {
+  const { cos, ranking } = scores(lib, q, context), { order } = shortlist(lib, ranking), out = [], kind = kindOf(lib);
   for (const f of order) {
     const it = lib.items[f];
     if (!it.duration) {  // a photo: its one frame
