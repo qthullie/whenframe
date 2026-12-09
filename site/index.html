@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whenframe</title>
-<meta name="description" content="Describe a moment, and whenframe's own model finds it in your videos and photos: the file, and the seconds where it happens, on your own computer, without a GPU.">
+<meta name="description" content="Describe a moment, and whenframe's model finds it in your videos and photos: the file, and the seconds where it happens, on your own computer, without a GPU. Free for any use, and it understands &ldquo;A, then B&rdquo;.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
   :root {
@@ -161,21 +161,21 @@
       </div>
       <nav><a href="#model">The model</a>
            <a href="https://github.com/qthullie/whenframe">Code</a>
-           <a href="https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md">Results</a></nav>
+           <a href="https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md">Tutorial</a></nav>
     </div>
   </header>
 
   <section class="hero" aria-labelledby="hero-title">
     <h2 id="hero-title">Describe a moment. whenframe's model finds it in your videos, to the second.</h2>
-    <p class="lead">whenframe searches with a model of its own, on your computer's processor: no GPU, and nothing sent
-      anywhere. It finds the file, and the seconds where the moment happens. Below, its small model searches
+    <p class="lead">whenframe searches with a model of its own, free for any use, on your computer's processor: no GPU,
+      and nothing sent anywhere. It finds the file, and the seconds where the moment happens. Below, it searches
       <span id="n-files">232</span> real videos and photos from someone's phone in your browser, a description of your
       own included.</p>
     <div class="tiles">
-      <div class="tile"><div class="label">Find the video among 979</div><div class="value" id="t-video">…</div>
-        <div class="sub">of descriptions, in the first five (DiDeMo test)</div></div>
-      <div class="tile"><div class="label">Find the moment among 979 videos</div><div class="value" id="t-moment">…</div>
-        <div class="sub">the right seconds in the first five, the whole collection at once</div></div>
+      <div class="tile"><div class="label">Find &ldquo;A, then B&rdquo;</div><div class="value" id="t-video">…</div>
+        <div class="sub">the moment from A's start to B's end, found first in the video</div></div>
+      <div class="tile"><div class="label">Tell A then B from B then A</div><div class="value" id="t-moment">…</div>
+        <div class="sub">the true order scores above the reversed one (chance: 50 %)</div></div>
       <div class="tile"><div class="label">Runs on</div><div class="value">your CPU</div>
         <div class="sub">no GPU, no cloud: the videos never leave the computer</div></div>
     </div>
@@ -185,7 +185,7 @@
     <h2 id="what">Someone's phone</h2>
     <p class="note">Real videos and photos, named as a phone names them (<code>VID_20140425_181116.mp4</code>):
       searching the names finds nothing. <span id="how">Pick a description:</span> the search runs in your browser,
-      with whenframe's small model, on what it indexed. Pick a moment to watch it, or
+      with whenframe's model, on what it indexed. Pick a moment to watch it, or
       <button class="link" id="all" type="button">browse the library</button>.</p>
     <form id="ask" hidden>
       <input id="q" type="search" maxlength="200" autocomplete="off" spellcheck="false" enterkeyhint="search"
@@ -194,7 +194,7 @@
     </form>
     <div class="chips" id="chips"></div>
     <p class="privacy" id="privacy" hidden>A description of your own, in English, is embedded in your browser by
-      whenframe's small model, downloaded the first time (65 MB): it is sent nowhere. (whenframe itself also takes
+      whenframe's model, its text tower downloaded the first time (65 MB): it is sent nowhere. (whenframe itself also takes
       descriptions in French, translated on your computer.)</p>
     <div id="status"></div>
     <div class="grid" id="results"></div>
@@ -203,25 +203,22 @@
   <section class="model" id="model" aria-labelledby="model-title">
     <p class="kicker">The model</p>
     <h2 id="model-title">whenframe's model</h2>
-    <p class="intro">Two image encoders that see differently, Google's SigLIP 2 and Meta's Perception Encoder, embed
-      one frame per second on your computer's processor. Two small models that whenframe trained on more than 100,000
-      descriptions written by people rewrite each frame with what the frames around it show, so that an action is
-      found, not only a picture. Frames that match almost any text are marked down, the two encoders' scores are
-      added, and the moments are ranked with the photos across the whole library.</p>
+    <p class="intro">Meta's Perception Encoder (PE core S/16) embeds one frame per second on your computer's
+      processor, its image tower trained further by whenframe on 1,980 videos that their authors shared under CC BY or
+      CC BY-SA. Frames that match almost any text are marked down, and moments are ranked with the photos across the
+      whole library. For &ldquo;A, then B&rdquo;, a small order head reads the frames with both clauses and places the
+      moment that shows A first and B after it: a text tower reads &ldquo;A, then B&rdquo; and &ldquo;B, then A&rdquo;
+      alike.</p>
     <figure class="chart" id="chart">
-      <figcaption>whenframe beside the other ways, on the same test sets</figcaption>
-      <p class="sub">The share of descriptions answered right. Published systems as their authors report them; the
-        others measured here on the same videos.</p>
+      <figcaption>Two events in order: whenframe beside the other ways</figcaption>
+      <p class="sub">OrderBench: 1,153 descriptions &ldquo;A, then B&rdquo; of two moments that follow each other, in
+        the tuning videos of Charades-STA, DiDeMo and YouCook2. Every system measured here on the same videos.</p>
       <div class="panels" id="panels"></div>
       <div class="tip" id="tip" hidden></div>
       <details class="table"><summary>The numbers as a table</summary><table id="chart-table"></table></details>
     </figure>
-    <p class="note">Where whenframe is not first: placing a moment in a video it was never trained on, a 7-billion-parameter
-      vision-language model on a GPU does better (56.8 %), and TFVTG, a language model with vision-language models,
-      about as well as the standard model (50.0 % against 49.9 %; the large model 53.5 %). The protocol of each test was
-      written before it ran, and the criteria it missed are listed with the ones it met:
-      <a href="https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md">results</a> ·
-      <a href="https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md">protocol</a>.</p>
+    <p class="note">These are tuning videos; the measure on test videos, with a protocol written beforehand, is under
+      way.</p>
   </section>
 
   <section class="more">
@@ -230,36 +227,30 @@
       <pre>pip install git+https://github.com/qthullie/whenframe
 whenframe index ~/Videos
 whenframe search "the dog jumps into the pool"
+whenframe search "a man opens the door, then sits down"
 whenframe serve</pre>
-      <p>Python 3.10+ and ffmpeg. The first run downloads the models (1.4 GB, or 94 MB with
-        <code>--model small</code>). <code>serve</code> opens the same search in your browser.</p>
+      <p>Python 3.10+ and ffmpeg. The first run downloads the model (about 100 MB). <code>serve</code> opens the
+        same search in your browser.</p>
     </div>
     <div class="box">
       <h3>On your computer</h3>
       <p>The videos are read, embedded and searched on your computer, and nothing is sent anywhere. Descriptions
         written in French are translated there too, then searched. <code>whenframe serve</code> links each moment to
         Immich or Jellyfin.</p>
-      <p>MIT licence. The weights of whenframe's own models are for research and non-commercial use.</p>
+      <p>The code is under the MIT licence, the model under Apache 2.0: free for any use, commercial included.</p>
     </div>
     <div class="box">
-      <h3>A large model, and a small one</h3>
-      <p>Each was tested once against the current model, under criteria written before any of its numbers.</p>
-      <ul>
-        <li><b>Large</b>: <code>whenframe index --model large</code> reads each frame with PE core L/14 in place of
-          PE core B/16. On the four tests it finds 46.04 on average against 43.70, more on each of them, for about
-          two and a half times the indexing time.</li>
-        <li><b>Small</b>: <code>whenframe index --model small</code> reads each frame with PE core S/16 alone,
-          through whenframe's model taught by the large one: 37.93, 86.8 % of the current model's, for 43 % of the
-          indexing time, 94 MB to download and a search in 0.29 GB. This page searches with it.</li>
-      </ul>
+      <h3>Free for any use</h3>
+      <p>Everything the model learnt from is open: PE core S/16 and L/14 (Meta, Apache 2.0), DiDeMo's videos shared
+        under CC BY or CC BY-SA with their descriptions (BSD 2-Clause), and clip descriptions written by Qwen3-VL-2B
+        (Apache 2.0). No video is redistributed; their authors are credited in the model's release.</p>
     </div>
   </section>
 
   <footer>
     Videos and photos: shared on Flickr by their authors under CC BY 2.0 (YFCC100M), renamed, the videos shown
-    smaller and without their sound; <a href="credits.html">who took each one</a>. Models: SigLIP 2 (Google,
-    Apache 2.0), PE core B/16, L/14 and S/16 (Meta, Apache 2.0), and whenframe's own models (their weights are for
-    research and non-commercial use). The search runs in your browser with the small model, on frames embedded
+    smaller and without their sound; <a href="credits.html">who took each one</a>. Model: whenframe's, from PE core S/16
+    (Meta), under Apache 2.0. The search runs in your browser with it, on frames embedded
     beforehand; a description of your own is embedded there too, with onnxruntime-web (Microsoft, MIT).
     whenframe is MIT-licensed.
   </footer>

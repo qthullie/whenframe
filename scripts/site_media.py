@@ -68,7 +68,7 @@ def main() -> None:
     ap.add_argument("out", help="where the site's copies go (site/media)")
     ap.add_argument("--originals", help="keep the downloaded files there")
     a = ap.parse_args()
-    items = json.loads((ROOT / "site" / "library.json").read_text())
+    items = json.loads((ROOT / "site" / "library.json").read_text(encoding="utf-8"))
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
