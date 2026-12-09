@@ -19,7 +19,7 @@ from .encoder import MODELS, RELEASE5, download, model_folder
 
 HEADS = 4  # attention heads of the head's transformer
 LAYERS = 2
-ORDER_SHA256 = ""  # set with the head published in models-5
+ORDER_SHA256 = "34a0413528fd30cdc31375b8bcffaa9e9cfd73cbc31e80550d3e08d2802729a6"  # models-5
 RATIOS = np.linspace(0.15, 0.85, 8, dtype=np.float32)  # where the first clause may end inside a moment
 # "A, then B", "A and then B", "A. Then B", "A; after that B", ...
 SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.I)
