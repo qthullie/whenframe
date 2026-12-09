@@ -180,4 +180,4 @@ def test_each_second_repeats_a_frame_left_unchanged():
 
 
 def test_head_for_a_model_without_one_is_none():
-    assert order.head_for("siglip2-base") is None
+    assert order.head_for("no-such-model") is None

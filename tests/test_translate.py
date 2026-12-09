@@ -29,7 +29,7 @@ def test_a_search_translates_a_description_taken_for_french_unless_told_not_to(t
         return "a dog jumps into the pool" if translate.is_french(text) else text
 
     monkeypatch.setattr(translate, "to_english", fake)
-    lib = Library(tmp_path, Settings(model="siglip2-base"), encoder=object())
+    lib = Library(tmp_path, Settings(), encoder=object())
     assert Searcher(lib).searched_as("le chien saute dans la piscine") == "a dog jumps into the pool"
     assert Searcher(lib).searched_as("the dog") == "the dog"
     assert Searcher(lib, SearchConfig(translate=False)).searched_as("le chien") == "le chien"

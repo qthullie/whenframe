@@ -166,7 +166,3 @@ def find_media(paths: list[str | Path], photos: bool = True) -> list[Path]:
         elif p.is_file() and p.suffix.lower() in kinds:
             found.append(p)
     return found
-
-
-def find_videos(paths: list[str | Path]) -> list[Path]:
-    return find_media(paths, photos=False)

@@ -146,7 +146,7 @@ def test_a_text_tower_saved_for_openvino_runs_with_it_whatever_the_backend(tiny,
 
 @pytest.mark.skipif(importlib.util.find_spec("openvino") is None, reason="OpenVINO is not installed")
 def test_a_tower_exported_for_openvino_runs_with_it_whatever_the_backend(tiny, monkeypatch):
-    """As PE core B/16's image tower, which exists only for OpenVINO: SigLIP 2's may run with ONNX Runtime."""
+    """As whenframe's image tower, published for OpenVINO only, while a tower in ONNX may run with ONNX Runtime."""
     ov = enc._import_openvino()
     ov.save_model(ov.Core().read_model(str(tiny / "onnx" / "vision_model.onnx")), str(tiny / "onnx" / "tiny.xml"))
     monkeypatch.setitem(enc.MODELS, "tiny-xml", enc.ModelSpec("test/tiny", 8, 10.0, 0.0, vision_file="onnx/tiny.xml"))
