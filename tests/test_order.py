@@ -81,9 +81,8 @@ def test_head_matches_its_training():
     np.testing.assert_allclose(head.scores(frames, texts), reference(weights, frames, texts), rtol=1e-4, atol=1e-4)
 
 
-def test_place_returns_the_best_window_in_seconds():
-    rng = np.random.default_rng(0)
-    width, k = 8, 2
+def small_head(rng: np.random.Generator, width: int = 8, k: int = 2) -> order.Head:
+    """A head with random weights whose attention mixes the frames (its feed-forward is off)."""
     weights = {f"{p}.{n}": rng.normal(size=s).astype(np.float32) * 0.1 for p, n, s in [
         ("frame", "weight", (width, 512)), ("frame", "bias", (width,)), ("mix", "weight", (width, 512)),
         ("mix", "bias", (width,)), ("text", "weight", (width, 512)), ("text", "bias", (width,)),
@@ -104,12 +103,69 @@ def test_place_returns_the_best_window_in_seconds():
                     p + "norm2.weight": np.ones(width, np.float32),
                     p + "norm2.bias": np.zeros(width, np.float32)}  # fmt: skip
     weights["slot"] = np.zeros((k, width), np.float32)
-    head = order.Head(weights)
-    frames, texts = rng.normal(size=(12, 512)).astype(np.float32), rng.normal(size=(k, 512)).astype(np.float32)
+    return order.Head(weights)
+
+
+def test_place_returns_the_best_window_in_seconds():
+    rng = np.random.default_rng(0)
+    head = small_head(rng)
+    frames, texts = rng.normal(size=(12, 512)).astype(np.float32), rng.normal(size=(2, 512)).astype(np.float32)
     start, end, score = head.place(frames, texts, np.arange(12, dtype=np.float64))
     w = order.windows(12)[int(np.argmax(head.scores(frames, texts)))]
     assert (start, end) == (float(w[0]), float(w[1]))
     assert score == pytest.approx(float(head.scores(frames, texts).max()))
+
+
+def test_window_scores_of_chosen_windows_are_those_of_all_windows():
+    rng = np.random.default_rng(0)
+    o, prior = rng.normal(size=(9, 4)).astype(np.float32), rng.normal(size=9).astype(np.float32)
+    every = order.window_scores(o, prior)
+    chosen = order.windows(9)[[3, 17, 40]]
+    np.testing.assert_allclose(order.window_scores(o, prior, chosen), every[[3, 17, 40]], rtol=1e-6)
+
+
+def test_best_window_is_exact_on_a_short_video():
+    rng = np.random.default_rng(1)
+    o, prior = rng.normal(size=(20, 4)).astype(np.float32), rng.normal(size=20).astype(np.float32)
+    every = order.window_scores(o, prior)
+    s, e, score = order.best_window(o, prior, grid=32)
+    assert [s, e] == order.windows(20)[int(np.argmax(every))].tolist() and score == pytest.approx(every.max())
+
+
+def test_best_window_finds_a_moment_in_a_long_video():
+    t = 400
+    o = np.full((t, 4), -1.0, np.float32)
+    o[150:170, 2], o[170:183, 3] = 3.0, 3.0  # the first clause's phase, then the second's
+    o[150, 0], o[182, 1] = 5.0, 5.0  # its start and its last frame
+    s, e, _ = order.best_window(o, np.zeros(t, np.float32), grid=32)
+    assert (s, e) == (150, 183)
+
+
+def test_focus_keeps_a_short_video_whole():
+    frames = np.ones((50, 4), np.float32)
+    assert order.focus(frames, np.ones((2, 4), np.float32), span=64) == slice(0, 50)
+
+
+def test_focus_holds_where_both_clauses_are_seen():
+    t = 300
+    frames = np.tile(np.array([0.0, 0.0, 1.0], np.float32), (t, 1))
+    frames[200:205] = [1.0, 0.0, 0.0]  # the first clause
+    frames[210:215] = [0.0, 1.0, 0.0]  # the second
+    frames[20:25] = [1.0, 0.0, 0.0]  # the first clause alone, far before
+    part = order.focus(frames, np.eye(3, dtype=np.float32)[:2], span=64)
+    assert part.stop - part.start == 64 and part.start <= 200 and 215 <= part.stop
+
+
+def test_place_many_is_each_video_placed_alone():
+    rng = np.random.default_rng(2)
+    head = small_head(rng)
+    texts = rng.normal(size=(2, 512)).astype(np.float32)
+    videos = [(rng.normal(size=(n, 512)).astype(np.float32), np.arange(n, dtype=np.float64) + 0.5 * n)
+              for n in (12, 5, 30)]  # fmt: skip
+    together = head.place_many(videos, texts)
+    alone = [head.place(f, texts, t) for f, t in videos]
+    for a, b in zip(together, alone, strict=True):
+        assert a[:2] == b[:2] and a[2] == pytest.approx(b[2], rel=1e-4, abs=1e-4)
 
 
 def test_each_second_shows_the_last_frame_kept_by_then():
