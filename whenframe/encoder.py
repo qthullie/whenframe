@@ -49,6 +49,8 @@ class ModelSpec:
     # what is said and what is heard in a search, as chosen with this model on YouCook2's and UnAV-100's tuning sets
     speech_pad: float = 0.0  # seconds before and after a frame in which what is said counts
     sound_weight: float = 2.0  # of CLAP's standardised score, added to the frames'
+    # weight of the clips around each frame in its score (context.py), as chosen on the four tuning sets; 0: off
+    context: float = 0.0
 
 
 RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # the text tower
@@ -64,6 +66,7 @@ MODELS = {
         text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
         text_length=32, pad_token=None, text_openvino=True, bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
         speech_pad=5.0, sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
+        context=0.5,
         sources=(
             ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
              "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",

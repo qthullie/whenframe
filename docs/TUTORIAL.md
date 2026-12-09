@@ -264,14 +264,16 @@ for hit in Searcher(lib).search("sunset over the sea", k=5):
 
 Each `whenframe search` loads the text tower first, which takes a few seconds;
 from Python, keep one `Searcher` and the following searches take milliseconds:
-16 ms over 1,000 videos and 100 ms over 20,000 (880 hours) on an Intel Core
-i5-14600KF.
+9 ms over 1,000 videos and 107 ms over 20,000 (880 hours) on an Intel Core
+i5-14600KF, once the first search has laid out the library's clips (0.1 s and
+2.7 s).
 
 `SearchConfig` holds the few settings of the search: fixed windows or spans
 grown around peaks, the window length, how many moments per video, the weight
-of the query-bank correction (0 turns it off), and whether a description in
-French is translated first (`translate=False` searches it as written). The
-defaults are the ones chosen on DiDeMo training videos.
+of the query-bank correction (0 turns it off), the weight of the clips around
+each frame (`context`, 0 turns it off), and whether a description in French is
+translated first (`translate=False` searches it as written). The defaults are
+the ones chosen on the tuning sets.
 
 ## How it works
 
@@ -288,11 +290,17 @@ computer ([Opus-MT](https://github.com/Helsinki-NLP/Opus-MT) fr-en, greedily).
    4,096 unrelated descriptions: query-bank normalisation
    ([Bogolin et al., CVPR 2022](https://arxiv.org/abs/2112.12777)), applied to
    video frames. Each frame's correction is computed when it is indexed.
-4. With `--speech`, the words of the description said around a frame add to
+4. Each frame's score is mixed, half and half, with the scores of the clips of
+   4 seconds around it, a clip scored as the mean of its frames: a frame that
+   matches by chance among frames that do not counts for less than one inside
+   a matching moment. This follows the temporal fusion of
+   [Matching in Context](https://arxiv.org/abs/2609.08850), without its
+   rescaling video by video.
+5. With `--speech`, the words of the description said around a frame add to
    its score (Whisper and a full-text index); with `--sounds`, so does what is
    heard around it ([CLAP](https://arxiv.org/abs/2211.06687), standardised and
    added with weight 1.5).
-5. In each of the best videos, up to three moments are placed around the best
+6. In each of the best videos, up to three moments are placed around the best
    frames, and all moments are ranked together.
-6. For "A, then B", the order head places the moment in each video that can be
+7. For "A, then B", the order head places the moment in each video that can be
    returned, from the frames and both clauses.

@@ -4,6 +4,21 @@ All notable changes to whenframe.
 
 ## Unreleased
 
+### Changed
+
+- **Each frame is judged with the seconds around it.** A frame's score is now
+  mixed, half and half, with the scores of the clips of 4 seconds around it, a
+  clip scored as the mean of its frames, after the temporal fusion of
+  "Matching in Context" (arXiv 2609.08850): a frame that matches by chance
+  counts for less than one inside a matching moment. On the four tuning sets,
+  the open model's mean rose from 32.46 to 33.51: DiDeMo R@5 27.75 to 28.62,
+  Charades-STA R1 39.15 to 40.89, YouCook2 R@5 22.94 to 24.56, UnAV-100 P@10
+  40.00 to 40.00; in all, 150 descriptions and labels gained and 103 lost
+  (sign test p = 0.004). A search over 1,000 videos takes 9 ms instead of 8;
+  over 20,000 (880 hours), 107 ms instead of 66, after a first search that lays
+  out the library's clips (0.1 s and 2.7 s). `SearchConfig(context=0)` turns
+  it off.
+
 ### Added
 
 - **Your own videos, in your browser** (site/yours.html): drop videos and
