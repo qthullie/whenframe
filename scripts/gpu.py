@@ -484,8 +484,7 @@ class Moments:
     Videos: each collection by the square root of its number of descriptions), each with up to `frames` of its
     frames; half of them with another moment of the same video, which is then among its negatives."""
 
-    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int,
-                 licences: tuple[str, ...] = ()):
+    def __init__(self, folder: Path, extra: tuple[str, ...], seed: int, frames: int, licences: tuple[str, ...] = ()):
         import random
 
         import temporal

@@ -84,6 +84,7 @@ RELEASE = "https://github.com/qthullie/whenframe/releases/download/models-1"  # 
 RELEASE2 = "https://github.com/qthullie/whenframe/releases/download/models-2"  # the text towers in 8 bits
 RELEASE3 = "https://github.com/qthullie/whenframe/releases/download/models-3"  # PE core L/14's towers (large model)
 RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # PE core S/16's towers (small model)
+RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  # the open model's tower and order head
 SIGLIP2_BASE = (
     "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
     "ba1f3b0843f24bc5417d38e19c37b287d719b2f4"
@@ -178,6 +179,27 @@ MODELS = {
              "e10f8bccb48dcf8d11e7593402c05544485a9fef202832d1ba0b491f84187c5b"),
         ),
     ),
+    # the open model: PE core S/16's image tower trained on DiDeMo's CC BY and CC BY-SA videos only (distilled toward
+    # PE core L/14, Apache 2.0), free to use, commercial use included; its text tower is the small model's
+    "pe-core-s16-240-open": ModelSpec(
+        "whenframe/pe-core-s16-240-open", 240, 100.5763, -34.0148, vision_file="onnx/vision_model_int8.xml",
+        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
+        text_length=32, pad_token=None, clean="none", text_openvino=True,
+        bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
+        sources=(
+            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
+             "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
+             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
+            ("onnx/text_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
+             "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97"),
+            ("onnx/text_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
+             "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a"),
+            ("onnx/vision_model_int8.xml", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.xml",
+             "aa721b9bace3b1073d5ca8eb40d691958a2c05721b36b2c4a4477211822a0fc8"),
+            ("onnx/vision_model_int8.bin", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.bin",
+             "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61"),
+        ),
+    ),
     # the large model's second encoder: PE core L/14 (Apache 2.0), float image tower and 8-bit text tower, served by
     # our models-3 release. Bias as PE core B/16's; query bank from results/round14_bank.json
     "pe-core-l14-224": ModelSpec(
@@ -206,7 +228,9 @@ DEFAULT_MODEL = "siglip2-base"  # used when there is only a text to encode (the 
 DEFAULT_LIBRARY = "siglip2-base+pe-core-b16"
 LARGE_LIBRARY = "siglip2-base+pe-core-l14-224"
 SMALL_LIBRARY = "pe-core-s16-240"  # through a temporal model taught by the large one
-LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY}  # `whenframe index --model`
+OPEN_LIBRARY = "pe-core-s16-240-open"  # free to use, commercial use included; reads "A, then B" in order
+# `whenframe index --model`
+LIBRARIES = {"standard": DEFAULT_LIBRARY, "large": LARGE_LIBRARY, "small": SMALL_LIBRARY, "open": OPEN_LIBRARY}
 # weight of each model's scores in the precision mode's combined search, as tuned on DiDeMo training videos
 FUSION = {"siglip2-base": 1.0, "siglip2-b32": 0.25, "mobileclip-s2": 1.0}
 
