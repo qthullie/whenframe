@@ -1,5 +1,5 @@
-// A description embedded in the browser as the tool embeds it with the small model's text tower (PE core's, its
-// 8-bit weights: scripts/small.py web), with onnxruntime-web.
+// A description embedded in the browser as the tool embeds it with the model's text tower (PE core S/16's, its
+// 8-bit weights, from whenframe's release models-4), with onnxruntime-web.
 //
 // The tokenizer is CLIP's, as timm's tokenizer.json for PE core sets it: Unicode NFC, each run of white space one
 // space, lower case; then words, single digits and runs of other symbols, each one's UTF-8 bytes written with GPT-2's

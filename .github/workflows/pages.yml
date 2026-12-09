@@ -2,7 +2,7 @@ name: Site
 
 # Publishes site/ to GitHub Pages, with the videos and photos it searches (site/library.json),
 # downloaded here from YFCC100M's public copy and made smaller (scripts/site_media.py), kept in
-# the Actions cache, out of git; and with what the page embeds a visitor's description with, also out of git: the small
+# the Actions cache, out of git; and with what the page embeds a visitor's description with, also out of git: the
 # model's text tower from whenframe's release models-4 and onnxruntime-web from npm, each checked against its SHA-256. Pages has to be turned on once, with "GitHub Actions" as its source (Settings,
 # Pages); until then configure-pages stops with "Get Pages site failed". While the
 # repository is private this job is skipped.
@@ -40,7 +40,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           python3 -m pip install --quiet pillow
           python3 scripts/site_media.py site/media
-      - name: The small model's text tower and onnxruntime-web
+      - name: The model's text tower and onnxruntime-web
         run: |
           mkdir -p site/models site/ort
           release=https://github.com/qthullie/whenframe/releases/download/models-4

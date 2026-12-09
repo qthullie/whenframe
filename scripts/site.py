@@ -3,7 +3,6 @@ Flickr under CC BY 2.0 (YFCC100M), indexed once as `whenframe index` indexes a n
 
     python scripts/site_media.py site/media --originals DIR  # site/library.json's files, from YFCC100M's copy
     python scripts/site.py --media DIR                       # site/data/ and site/credits.html, from the originals
-    python scripts/site.py --preview                         # the README's animation, docs/figures/site(-dark).webp
 
 site/library.json lists the files: their names as a phone names them (VID_20140425_181116.mp4), their author, title,
 page and licence on Flickr, and the hash that finds them in YFCC100M's copy. They were chosen by hand among the media
@@ -14,8 +13,8 @@ nothing centred on a child or private. Writes site/data/:
     frames.json        when each frame is, which file it belongs to, the files, the models and how they are combined
     sheets/N.webp      the frames' thumbnails, 10 x 10 per sheet, in frame order (a photo is one frame)
     queries.MODEL.bin  the suggested searches, embedded here by each model (float32), and queries.json their text
-    expected.json      what the tool itself finds for each suggestion, which the page is checked against
-                       (scripts/site_check.mjs)
+    expected.json      what the tool itself finds for each suggestion, for checking that the page searches as it does
+site/data/summary.json holds the numbers the page shows, written by hand from the measurements.
 """
 
 from __future__ import annotations
@@ -32,9 +31,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from whenframe import Library, Searcher, temporal  # noqa: E402
-from whenframe.encoder import FUSED, LIBRARIES, MODELS  # noqa: E402
-from whenframe.library import Settings  # noqa: E402
+from whenframe import Library, Searcher  # noqa: E402
+from whenframe.encoder import MODEL, MODELS  # noqa: E402
 
 TILE = (160, 120)
 COLS, ROWS = 10, 10
@@ -48,10 +46,9 @@ SUGGESTIONS = [
 ]  # fmt: skip
 
 
-# the models whose text tower a browser runs: the small model's, from whenframe's release models-4, put beside the
-# page when the site is deployed (.github/workflows/pages.yml), with onnxruntime-web
-TEXT_TOWERS = {"pe-core-s16-240": {"onnx": "models/pe-core-s16-240-text-web.onnx",
-                                   "merges": "models/pe-core-s16-240-merges.txt", "mb": 64.9}}  # fmt: skip
+# the model's text tower as a browser runs it, from whenframe's release models-4, put beside the page when the site is
+# deployed (.github/workflows/pages.yml), with onnxruntime-web
+TEXT_TOWER = {"onnx": "models/pe-core-s16-240-text-web.onnx", "merges": "models/pe-core-s16-240-merges.txt", "mb": 64.9}
 
 
 def frames_at_one_fps(path: Path) -> np.ndarray:
@@ -81,7 +78,8 @@ def credits_page(items: list[dict], out: Path) -> None:
         f'<td><a href="{html.escape(it["license_url"])}">CC BY 2.0</a></td></tr>'
         for it in items
     )
-    out.write_text(f"""<!doctype html>
+    out.write_text(
+        f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -120,127 +118,29 @@ their sound and the photos at 500 pixels, and embeds them with whenframe; nothin
 </div>
 </body>
 </html>
-""")
-
-
-def preview(out: Path, scheme: str) -> None:
-    """Serve site/, drive it with scripts/site_preview.mjs (Playwright), and make an animated WebP of it."""
-    import functools
-    import os
-    import re
-    import tempfile
-    import threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
-    from PIL import Image
-
-    class Quiet(SimpleHTTPRequestHandler):
-        """Quiet, and answering byte ranges as GitHub Pages does, so that the videos can be seeked."""
-
-        def log_message(self, *args) -> None:
-            pass
-
-        def send_head(self):
-            path = self.translate_path(self.path.split("?")[0])
-            ranged = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range", ""))
-            if not ranged or not os.path.isfile(path):
-                return super().send_head()
-            size = os.path.getsize(path)
-            start, end = int(ranged[1]), int(ranged[2] or size - 1)
-            f = open(path, "rb")  # noqa: SIM115 (closed by the server once copied)
-            f.seek(start)
-            self.send_response(206)
-            for k, v in (("Content-Type", self.guess_type(path)), ("Content-Range", f"bytes {start}-{end}/{size}"),
-                         ("Content-Length", str(end - start + 1)), ("Accept-Ranges", "bytes")):  # fmt: skip
-                self.send_header(k, v)
-            self.end_headers()
-            return f
-
-        def copyfile(self, source, outputfile) -> None:
-            try:
-                super().copyfile(source, outputfile)
-            except (BrokenPipeError, ConnectionResetError):  # the browser seeked elsewhere
-                pass
-
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT / "site")))
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    with tempfile.TemporaryDirectory() as tmp:
-        try:
-            run = subprocess.run(["node", str(ROOT / "scripts" / "site_preview.mjs"), f"http://127.0.0.1:{httpd.server_port}",
-                                  tmp, scheme], capture_output=True, text=True, check=True)  # fmt: skip
-        finally:
-            httpd.shutdown()
-        # captured at twice the size, kept at 1600 pixels wide: sharp at the README's 800
-        frames = [Image.open(line).convert("RGB") for line in run.stdout.split()]
-        size = (1600, round(frames[0].height * 1600 / frames[0].width))
-        frames = [f.resize(size, Image.LANCZOS) for f in frames]
-        frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=140, loop=0, quality=60,
-                       method=6)  # fmt: skip
-    print(f"wrote {out}: {len(frames)} frames, {out.stat().st_size / 1e6:.1f} MB")
-
-
-def summary() -> dict:
-    """The page's numbers, from the benchmark's results like the README's (scripts/tables.py, readme_compare):
-    whenframe's model as it ships on DiDeMo's test, trained without Charades-STA's videos on Charades-STA, one image
-    per video's, and what others report; the large model's (`--model large`, fourteenth round) and the small model's
-    (`--model small`, sixteenth round, the page's own) the same way."""
-    names = ("round13_test", "round11_test", "published_didemo", "published_charades", "didemo_test_thumbnail",
-             "didemo_test")  # fmt: skip
-    get = {n: json.loads((ROOT / "results" / f"{n}.json").read_text()) for n in names}
-    r, shipped = get["round11_test"], get["round13_test"]["current"]["didemo"]
-    video = shipped["full"]["video"]
-    name, best = max(get["published_didemo"]["video_retrieval"].items(), key=lambda kv: kv[1]["R@5"])
-    others = sorted(get["published_charades"]["zero_shot"], key=lambda x: -x["R1@0.5"])[:2]
-    out = {
-        "video": video["R@5"], "video_r1": video["R@1"],
-        "moment": shipped["value"], "one_image": get["didemo_test_thumbnail"]["middle"]["R@5"],
-        "published": {"name": name, "R@5": best["R@5"] / 100},
-        "keyframe": get["didemo_test"]["scene"]["corpus"]["R@5 IoU>=0.5"],  # one keyframe per shot, the moments
-        "charades": r["fusion-no-charades"]["charades"]["value"],
-        "charades_others": [{"name": x["short"], "R1": x["R1@0.5"] / 100} for x in others],
-    }  # fmt: skip
-    f14 = ROOT / "results" / "round14_test.json"
-    big = json.loads(f14.read_text()) if f14.exists() else {}
-    if big.get("ships"):
-        large = big["large"]["didemo"]
-        out["large"] = {"video": large["full"]["video"]["R@5"], "moment": large["value"],
-                        "charades": big["left_out"]["large-no-charades"]["value"]}  # fmt: skip
-    f16 = ROOT / "results" / "round16_test.json"
-    little = json.loads(f16.read_text()) if f16.exists() else {}
-    if little and all(little["criteria"].values()):  # the small model ships, and this page searches with it
-        small = little["small"]["didemo"]
-        out["small"] = {"video": small["full"]["video"]["R@5"], "moment": small["value"],
-                        "charades": little["left_out"]["small16-no-charades"]["value"]}  # fmt: skip
-    return out
+""",
+        encoding="utf-8",
+    )
 
 
 def main() -> None:
     from PIL import Image
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--preview", action="store_true", help="only make the animation of the site")
     ap.add_argument("--media", help="the folder of site/library.json's files (scripts/site_media.sh)")
-    ap.add_argument("--model", choices=list(LIBRARIES), default="small",
-                    help="the model the library is indexed and searched with: the small one, whose text tower the "
-                         "page runs (sixteenth round)")  # fmt: skip
-    ap.add_argument("--library", help="where the library is indexed (results/cache/site-library-MODEL)")
+    ap.add_argument("--library", help="where the library is indexed (~/.cache/whenframe/site-library)")
     ap.add_argument("--out", default=str(ROOT / "site" / "data"))
     a = ap.parse_args()
-    if a.preview:
-        preview(ROOT / "docs" / "figures" / "site.webp", "light")
-        preview(ROOT / "docs" / "figures" / "site-dark.webp", "dark")
-        return
     if not a.media:
         ap.error("--media is required to build the data")
     out, media = Path(a.out), Path(a.media)
     (out / "sheets").mkdir(parents=True, exist_ok=True)
-    items = json.loads((ROOT / "site" / "library.json").read_text())
+    items = json.loads((ROOT / "site" / "library.json").read_text(encoding="utf-8"))
     credits_page(items, ROOT / "site" / "credits.html")
 
-    # a new library, as `whenframe index --model` makes it: each encoder through its own temporal model
-    model = LIBRARIES[a.model]
-    folder = a.library or str(ROOT / "results" / "cache" / f"site-library-{a.model}")
-    lib = Library(folder, Settings(model=model, temporal=temporal.for_library(model)))
+    # a new library, as `whenframe index` makes it
+    folder = a.library or str(Path.home() / ".cache" / "whenframe" / "site-library")
+    lib = Library(folder)
     for it in items:
         lib.add(media / it["file"])
     videos, embs, times = lib.snapshot()
@@ -249,7 +149,6 @@ def main() -> None:
     rows = np.concatenate([np.arange(v.start, v.start + v.count) for v in order])
     searcher = Searcher(lib)
     models = lib.settings.models
-    weights = FUSED[model].weights if model in FUSED else (1.0,)
 
     thumbs, item_of = [], []
     for i, (it, v) in enumerate(zip(items, order, strict=True)):
@@ -267,18 +166,18 @@ def main() -> None:
         sheet.save(out / "sheets" / f"{s // per_sheet}.webp", "WEBP", quality=72, method=6)
 
     spec = []
-    for name, weight in zip(models, weights, strict=True):
+    for name in models:
         embs[name][rows].astype("<f2").tofile(out / f"frames.{name}.bin")
         strength = searcher.config.bank * searcher._tuned(name)[1]
         (searcher.offsets(name) * strength)[rows].astype("<f4").tofile(out / f"offsets.{name}.bin")
         # one at a time, as the tool embeds a search: a batch's padding changes the last digits, enough to turn a tie
         queries = np.concatenate([lib.encoder_for(name).encode_texts([t]) for t in SUGGESTIONS]).astype("<f4")
         queries.tofile(out / f"queries.{name}.bin")
-        spec.append({"name": name, "dim": int(embs[name].shape[1]), "weight": weight})
+        spec.append({"name": name, "dim": int(embs[name].shape[1]), "weight": 1.0})
     first = MODELS[models[0]]
     meta = {
-        "models": spec, "library": a.model, "temporal": lib.settings.temporal, "count": int(len(rows)),
-        "text_tower": TEXT_TOWERS.get(model),  # the files the page embeds a description with, when it can
+        "models": spec, "library": MODEL, "count": int(len(rows)),
+        "text_tower": TEXT_TOWER,  # the files the page embeds a description with
         "scale": first.logit_scale, "bias": first.logit_bias,  # the first model's, for how sure a match is
         "window": searcher.config.window, "per_video": searcher.config.per_video, "moments": searcher.moments,
         "tile": list(TILE), "cols": COLS, "per_sheet": per_sheet,
@@ -287,18 +186,18 @@ def main() -> None:
                    "title": it["title"], "author": it["author"], "page": it["page"]}
                   for it, v in zip(items, order, strict=True)],
     }  # fmt: skip
-    (out / "frames.json").write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False))
-    (out / "queries.json").write_text(json.dumps(SUGGESTIONS, indent=1))
+    (out / "frames.json").write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    (out / "queries.json").write_text(json.dumps(SUGGESTIONS, indent=1), encoding="utf-8")
     # what the tool finds, for the check that the page searches as it does (scripts/site_check.mjs)
     expected = {}
     for q in SUGGESTIONS:
         hits = searcher.search(q, k=10)
         expected[q] = [{"file": Path(h.path).name, "start": round(h.start, 2), "end": round(h.end, 2),
                         "confidence": round(h.confidence, 4)} for h in hits]  # fmt: skip
-    (out / "expected.json").write_text(json.dumps(expected, indent=1, ensure_ascii=False))
-    for old in ("frames.bin", "offsets.bin", "queries.bin", "film.json"):  # files of earlier versions of the page
-        (out / old).unlink(missing_ok=True)
-    (out / "summary.json").write_text(json.dumps(summary()))
+    (out / "expected.json").write_text(json.dumps(expected, indent=1, ensure_ascii=False), encoding="utf-8")
+    for old in out.glob("*.bin"):  # the files of models the page no longer searches with
+        if not old.name.endswith(f".{MODEL}.bin"):
+            old.unlink()
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e6
     n_video = sum(it["kind"] == "video" for it in items)
     print(f"{len(rows)} frames from {n_video} videos and {len(items) - n_video} photos, "

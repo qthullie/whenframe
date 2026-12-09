@@ -1,8 +1,7 @@
-// whenframe in the browser: someone's phone library (library.json), indexed once by the tool with its small model
-// (scripts/site.py, `whenframe index --model small`) and searched here the way the tool searches it: the model's
-// cosine minus its query-bank offset (with several models, their scores standardised over the library and added, put
-// back on the first one's scale); ten-second windows around a video's best frames, a photo as its own moment. The
-// suggestions were embedded by the tool; a description of the visitor's own is embedded here, by the small model's text
+// whenframe in the browser: someone's phone library (library.json), indexed once by the tool with its model
+// (scripts/site.py, as `whenframe index` does) and searched here the way the tool searches it: the model's
+// cosine minus its query-bank offset; ten-second windows around a video's best frames, a photo as its own moment. The
+// suggestions were embedded by the tool; a description of the visitor's own is embedded here, by the model's text
 // tower (clip.js, onnxruntime-web), as the tool embeds it: it is downloaded the first time, and nothing is sent.
 const DATA = "data/", MEDIA = "media/";
 const HIDDEN_BELOW = 0.005;  // moments shown as "0 %" sure say nothing: left out, as the tool leaves them out
@@ -36,7 +35,7 @@ const el = (tag, cls, text) => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
-const sure = (cos) => 1 / (1 + Math.exp(-(meta.scale * cos + meta.bias)));  // the first model's, as the tool says it
+const sure = (cos) => 1 / (1 + Math.exp(-(meta.scale * cos + meta.bias)));  // as the tool says it
 
 function tile(row) {
   // a div showing frame `row` (a photo is one frame) from the thumbnail sheets
@@ -47,34 +46,16 @@ function tile(row) {
   return div;
 }
 
-function standardised(x) {
-  let mean = 0, sq = 0;
-  for (const v of x) mean += v;
-  mean /= x.length;
-  for (const v of x) sq += (v - mean) * (v - mean);
-  const sd = Math.max(Math.sqrt(sq / x.length), 1e-12);
-  return { z: x.map((v) => (v - mean) / sd), mean, sd };
-}
-
 function search(qs) {
-  // qs: the description embedded by each model, in meta.models' order
-  const n = meta.count, raw = [], corrected = [];
-  models.forEach((m, k) => {
-    const d = m.dim, r = new Float64Array(n), c = new Float64Array(n), q = qs[k];
-    for (let i = 0; i < n; i++) {
-      let s = 0;
-      for (let j = 0, o = i * d; j < d; j++) s += m.frames[o + j] * q[j];
-      r[i] = s;
-      c[i] = s - m.offsets[i];
-    }
-    raw.push(r);
-    corrected.push(c);
-  });
-  // the models together, as the tool adds them (encoder.FUSED), on the first model's scale
-  const sum = new Float64Array(n);
-  models.forEach((m, k) => standardised(corrected[k]).z.forEach((v, i) => { sum[i] += m.weight * v; }));
-  const first = standardised(corrected[0]), z = standardised(sum).z;
-  const ranking = z.map((v) => first.mean + first.sd * v);
+  // qs: the description embedded by the model (meta.models holds one): each frame's cosine minus its offset
+  const m = models[0], q = qs[0], n = meta.count, d = m.dim;
+  const cos = new Float64Array(n), ranking = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0, o = i * d; j < d; j++) s += m.frames[o + j] * q[j];
+    cos[i] = s;
+    ranking[i] = s - m.offsets[i];
+  }
   const best = meta.items.map((_, f) => Math.max(...rowsOf[f].map((i) => ranking[i])));
   const order = best.map((_, f) => f).sort((a, b) => best[b] - best[a]).slice(0, SHORTLIST);
   const out = [], W = meta.window;
@@ -82,7 +63,7 @@ function search(qs) {
     const item = meta.items[f], rows = rowsOf[f];
     if (item.kind === "photo") {
       const row = rows[0];
-      out.push({ item: f, start: 0, end: 0, row, score: ranking[row], confidence: sure(raw[0][row]) });
+      out.push({ item: f, start: 0, end: 0, row, score: ranking[row], confidence: sure(cos[row]) });
       continue;
     }
     const left = rows.map((i) => ranking[i]);
@@ -95,7 +76,7 @@ function search(qs) {
       const end = Math.min(item.duration, start + W);
       let inside = rows.filter((i) => meta.times[i] >= start && meta.times[i] < end);
       if (!inside.length) inside = rows;
-      const top = Math.max(...inside.map((i) => raw[0][i]));
+      const top = Math.max(...inside.map((i) => cos[i]));
       const row = inside.reduce((a, i) => (ranking[i] > ranking[a] ? i : a), inside[0]);
       out.push({ item: f, start, end, row, score: left[b], confidence: sure(top) });
       rows.forEach((i, j) => { if (Math.abs(meta.times[i] - t) < W) left[j] = -Infinity; });
@@ -264,7 +245,7 @@ async function download(url) {
 }
 
 function textTower() {
-  // the small model's text tower and onnxruntime-web, loaded once (the browser then keeps them); a failed load is
+  // the model's text tower and onnxruntime-web, loaded once (the browser then keeps them); a failed load is
   // tried again at the next description
   if (!tower) {
     tower = (async () => {
@@ -283,7 +264,7 @@ async function ask(query, turn) {
   $("results").replaceChildren();
   const say = (text) => { if (turn === asked) $("status").textContent = text; };
   const size = `${Math.round(meta.text_tower.mb)} MB`;
-  loading = (share) => say(`Downloading whenframe's small model to embed your description here: ` +
+  loading = (share) => say(`Downloading whenframe's model to embed your description here: ` +
                            `${Math.round(100 * share)} % of ${size}, once.`);
   say(`Embedding “${query}” in your browser…`);
   try {
@@ -295,29 +276,22 @@ async function ask(query, turn) {
     if (turn !== asked) return;
     showMoments(query, [v], Math.round(performance.now() - t0));
   } catch {
-    say("This browser could not run whenframe's small model. The descriptions below work without it.");
+    say("This browser could not run whenframe's model. The descriptions below work without it.");
   }
 }
 
 // ---- the model's numbers ----
 
 function numbers(sum) {
-  $("t-video").textContent = pct(sum.video);
-  $("t-moment").textContent = pct(sum.moment);
-  // the large and the small models' rows, once each ships (--model large, --model small)
-  const large = (key) => sum.large ? [["whenframe, large", sum.large[key], "--model large, on a CPU", true]] : [];
-  const small = (key) => sum.small ? [["whenframe, small", sum.small[key], "--model small: this page's", true]] : [];
+  const me = sum.systems.find((x) => x.me);
+  $("t-video").textContent = pct(me.moment);
+  $("t-moment").textContent = pct(me.order);
+  const rows = (key) => sum.systems.map((x) => [x.name, x[key], x.how, x.me]);
   const panels = [
-    { title: "Find the video among 979 personal videos", sub: "DiDeMo test: the right video in the first five",
-      rows: [...large("video"), ["whenframe", sum.video, "on a CPU", true], ...small("video"),
-             ["One image per video", sum.one_image, "its middle frame, SigLIP 2 B/16, on a CPU"],
-             [sum.published.name, sum.published["R@5"], "trained on DiDeMo, on a GPU, as its authors report"]] },
-    { title: "Find the moment among 979 videos", sub: "DiDeMo test: the right seconds in the first five, all videos at once",
-      rows: [...large("moment"), ["whenframe", sum.moment, "on a CPU", true], ...small("moment"),
-             ["One keyframe per shot", sum.keyframe, "as home video tools index videos, on a CPU"]] },
-    { title: "Place the moment in a given video", sub: "Charades-STA, never trained on it: the first answer right",
-      rows: [...large("charades"), ["whenframe", sum.charades, "on a CPU", true], ...small("charades"),
-             ...sum.charades_others.map((x) => [x.name, x.R1, "as its authors report"])] },
+    { title: "Find the moment “A, then B”", sub: `OrderBench, ${sum.pairs} pairs: from A's start to B's end, ` +
+      "found first in the video", rows: rows("moment") },
+    { title: "Tell “A, then B” from “B, then A”", sub: "OrderBench: the true order scores above " +
+      "the reversed one (chance: 50 %)", rows: rows("order") },
   ];
   const top = Math.max(...panels.flatMap((p) => p.rows.map((r) => r[1])));
   const scale = Math.ceil(top * 10) / 10;  // the same scale in every panel

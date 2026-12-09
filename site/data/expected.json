@@ -1,188 +1,188 @@
 {
  "a geyser shooting steam into the sky": [
   {
-   "file": "VID_20140425_181116.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.984
+   "file": "VID_20140219_091756.mp4",
+   "start": 1.5,
+   "end": 11.5,
+   "confidence": 0.9992
   },
   {
    "file": "VID_20140219_091756.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.9803
+   "start": 11.05,
+   "end": 21.05,
+   "confidence": 0.999
   },
   {
    "file": "VID_20140425_181116.mp4",
    "start": 5.42,
    "end": 15.42,
-   "confidence": 0.9778
+   "confidence": 0.9969
   },
   {
-   "file": "VID_20140219_091756.mp4",
-   "start": 7.5,
-   "end": 17.5,
-   "confidence": 0.9617
-  },
-  {
-   "file": "VID_20090404_152354.mp4",
+   "file": "VID_20140425_181116.mp4",
    "start": 0.0,
-   "end": 8.01,
-   "confidence": 0.0294
+   "end": 10.0,
+   "confidence": 0.9969
   },
   {
-   "file": "IMG_20120901_144549.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0007
+   "file": "VID_20081208_060028.mp4",
+   "start": 34.5,
+   "end": 44.5,
+   "confidence": 0.0314
   },
   {
    "file": "IMG_20080216_114821.jpg",
    "start": 0.0,
    "end": 0.0,
+   "confidence": 0.0018
+  },
+  {
+   "file": "VID_20090404_152354.mp4",
+   "start": 0.0,
+   "end": 8.01,
+   "confidence": 0.0008
+  },
+  {
+   "file": "IMG_20120901_144549.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0055
+  },
+  {
+   "file": "VID_20120629_105822.mp4",
+   "start": 6.5,
+   "end": 16.5,
+   "confidence": 0.0012
+  },
+  {
+   "file": "VID_20081208_060028.mp4",
+   "start": 0.0,
+   "end": 10.0,
    "confidence": 0.0009
-  },
-  {
-   "file": "VID_20081208_060028.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0097
-  },
-  {
-   "file": "VID_20131228_161100.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0024
-  },
-  {
-   "file": "VID_20081208_060028.mp4",
-   "start": 32.5,
-   "end": 42.5,
-   "confidence": 0.0039
   }
  ],
  "a pipe band marching down the street": [
   {
    "file": "VID_20120526_194248.mp4",
-   "start": 14.5,
-   "end": 24.5,
-   "confidence": 0.9971
+   "start": 10.5,
+   "end": 20.5,
+   "confidence": 0.9996
+  },
+  {
+   "file": "VID_20120526_194248.mp4",
+   "start": 65.11,
+   "end": 75.11,
+   "confidence": 0.9962
   },
   {
    "file": "IMG_20061119_144752.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.9779
+   "confidence": 0.9783
   },
   {
    "file": "VID_20120526_194248.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.9827
-  },
-  {
-   "file": "VID_20120526_194248.mp4",
-   "start": 27.5,
-   "end": 37.5,
-   "confidence": 0.9722
+   "confidence": 0.9976
   },
   {
    "file": "VID_20090620_145831.mp4",
    "start": 13.02,
    "end": 23.02,
-   "confidence": 0.6061
+   "confidence": 0.0194
   },
   {
    "file": "VID_20090620_145831.mp4",
-   "start": 5.5,
-   "end": 15.5,
-   "confidence": 0.5409
-  },
-  {
-   "file": "IMG_20110805_123021.jpg",
    "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0156
+   "end": 10.0,
+   "confidence": 0.0032
   },
   {
    "file": "VID_20090704_114925.mp4",
    "start": 5.5,
    "end": 15.5,
-   "confidence": 0.0794
+   "confidence": 0.0007
   },
   {
-   "file": "VID_20120716_212052.mp4",
-   "start": 12.5,
-   "end": 22.5,
-   "confidence": 0.0882
+   "file": "VID_20081017_062009.mp4",
+   "start": 8.5,
+   "end": 18.5,
+   "confidence": 0.0012
   },
   {
-   "file": "VID_20101010_005104.mp4",
+   "file": "IMG_20110805_123021.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0302
+   "end": 0.0,
+   "confidence": 0.0003
+  },
+  {
+   "file": "VID_20090225_175019.mp4",
+   "start": 57.5,
+   "end": 67.5,
+   "confidence": 0.0004
   }
  ],
  "snow falling at night": [
   {
    "file": "VID_20090406_221652.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.8444
+   "start": 8.5,
+   "end": 18.5,
+   "confidence": 0.9977
   },
   {
    "file": "VID_20090406_221652.mp4",
-   "start": 8.5,
-   "end": 18.5,
-   "confidence": 0.7595
-  },
-  {
-   "file": "IMG_20130222_174601.jpg",
    "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.2391
-  },
-  {
-   "file": "VID_20140222_062424.mp4",
-   "start": 33.5,
-   "end": 43.5,
-   "confidence": 0.2953
-  },
-  {
-   "file": "VID_20140222_062424.mp4",
-   "start": 54.5,
-   "end": 64.5,
-   "confidence": 0.0749
+   "end": 10.0,
+   "confidence": 0.9946
   },
   {
    "file": "VID_20100105_195604.mp4",
    "start": 50.83,
    "end": 60.83,
-   "confidence": 0.1073
+   "confidence": 0.0559
   },
   {
-   "file": "VID_20140222_062424.mp4",
-   "start": 16.5,
-   "end": 26.5,
-   "confidence": 0.0535
+   "file": "IMG_20130222_174601.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0339
   },
   {
    "file": "VID_20100105_195604.mp4",
-   "start": 27.5,
-   "end": 37.5,
-   "confidence": 0.0451
+   "start": 32.5,
+   "end": 42.5,
+   "confidence": 0.0552
   },
   {
    "file": "VID_20100105_195604.mp4",
    "start": 42.5,
    "end": 52.5,
-   "confidence": 0.0509
+   "confidence": 0.0343
+  },
+  {
+   "file": "VID_20140222_062424.mp4",
+   "start": 28.5,
+   "end": 38.5,
+   "confidence": 0.0064
+  },
+  {
+   "file": "VID_20140222_062424.mp4",
+   "start": 47.5,
+   "end": 57.5,
+   "confidence": 0.0081
+  },
+  {
+   "file": "VID_20140222_062424.mp4",
+   "start": 64.64,
+   "end": 74.64,
+   "confidence": 0.0031
   },
   {
    "file": "VID_20130313_123506.mp4",
    "start": 18.5,
    "end": 28.5,
-   "confidence": 0.0349
+   "confidence": 0.0042
   }
  ],
  "two cats cuddling": [
@@ -190,273 +190,279 @@
    "file": "VID_20130219_160547.mp4",
    "start": 0.5,
    "end": 10.5,
-   "confidence": 0.9395
+   "confidence": 0.9954
   },
   {
    "file": "VID_20090516_120731.mp4",
    "start": 0.0,
    "end": 9.91,
-   "confidence": 0.8562
+   "confidence": 0.7555
   },
   {
    "file": "VID_20090218_135441.mp4",
-   "start": 16.5,
-   "end": 26.5,
-   "confidence": 0.035
+   "start": 22.5,
+   "end": 32.5,
+   "confidence": 0.0086
   },
   {
    "file": "IMG_20120909_064614.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0065
+   "confidence": 0.0071
   },
   {
-   "file": "VID_20090218_135441.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0156
-  },
-  {
-   "file": "VID_20090218_135441.mp4",
-   "start": 28.5,
-   "end": 38.5,
-   "confidence": 0.0093
+   "file": "VID_20120716_193201.mp4",
+   "start": 1.5,
+   "end": 11.5,
+   "confidence": 0.0039
   },
   {
    "file": "IMG_20130907_131351.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0002
-  },
-  {
-   "file": "VID_20120716_193201.mp4",
-   "start": 3.5,
-   "end": 13.5,
-   "confidence": 0.002
+   "confidence": 0.0017
   },
   {
    "file": "IMG_20111021_214111.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0003
+   "confidence": 0.0012
   },
   {
-   "file": "VID_20081013_155432.mp4",
-   "start": 12.5,
-   "end": 22.5,
-   "confidence": 0.0036
+   "file": "VID_20090218_135441.mp4",
+   "start": 31.46,
+   "end": 41.46,
+   "confidence": 0.0004
+  },
+  {
+   "file": "VID_20090218_135441.mp4",
+   "start": 11.5,
+   "end": 21.5,
+   "confidence": 0.0002
+  },
+  {
+   "file": "VID_20121115_170335.mp4",
+   "start": 20.5,
+   "end": 30.5,
+   "confidence": 0.0001
   }
  ],
  "a dog running in a field": [
   {
    "file": "VID_20110620_213928.mp4",
-   "start": 6.85,
-   "end": 16.85,
-   "confidence": 0.9015
-  },
-  {
-   "file": "VID_20110620_213928.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.8952
+   "start": 1.5,
+   "end": 11.5,
+   "confidence": 0.997
   },
   {
    "file": "IMG_20100828_095741.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0797
+   "confidence": 0.8665
   },
   {
    "file": "IMG_20080216_145317.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0248
+   "confidence": 0.4536
+  },
+  {
+   "file": "VID_20081205_063747.mp4",
+   "start": 29.5,
+   "end": 39.5,
+   "confidence": 0.2056
+  },
+  {
+   "file": "VID_20081205_063747.mp4",
+   "start": 67.5,
+   "end": 77.5,
+   "confidence": 0.0865
+  },
+  {
+   "file": "VID_20081013_155432.mp4",
+   "start": 31.5,
+   "end": 41.5,
+   "confidence": 0.0097
+  },
+  {
+   "file": "VID_20081205_063747.mp4",
+   "start": 48.5,
+   "end": 58.5,
+   "confidence": 0.0305
   },
   {
    "file": "IMG_20130517_142258.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0361
-  },
-  {
-   "file": "VID_20081205_063747.mp4",
-   "start": 47.5,
-   "end": 57.5,
-   "confidence": 0.0834
-  },
-  {
-   "file": "VID_20081205_063747.mp4",
-   "start": 37.5,
-   "end": 47.5,
-   "confidence": 0.0455
-  },
-  {
-   "file": "VID_20121115_170335.mp4",
-   "start": 6.5,
-   "end": 16.5,
-   "confidence": 0.0168
-  },
-  {
-   "file": "VID_20081205_063747.mp4",
-   "start": 26.5,
-   "end": 36.5,
-   "confidence": 0.0272
+   "confidence": 0.0535
   },
   {
    "file": "VID_20130724_091224.mp4",
-   "start": 5.5,
-   "end": 15.5,
-   "confidence": 0.0103
+   "start": 6.5,
+   "end": 16.5,
+   "confidence": 0.0149
+  },
+  {
+   "file": "VID_20081208_060028.mp4",
+   "start": 21.5,
+   "end": 31.5,
+   "confidence": 0.1388
   }
  ],
  "a boat in the fog": [
   {
    "file": "VID_20131228_161100.mp4",
-   "start": 3.5,
-   "end": 13.5,
-   "confidence": 0.9859
+   "start": 5.5,
+   "end": 15.5,
+   "confidence": 0.9997
   },
   {
    "file": "VID_20131228_161100.mp4",
-   "start": 18.83,
-   "end": 28.83,
-   "confidence": 0.6049
+   "start": 16.5,
+   "end": 26.5,
+   "confidence": 0.9439
   },
   {
-   "file": "VID_20081208_060028.mp4",
-   "start": 37.05,
-   "end": 47.05,
-   "confidence": 0.111
-  },
-  {
-   "file": "VID_20091005_205739.mp4",
-   "start": 6.5,
-   "end": 16.5,
-   "confidence": 0.037
-  },
-  {
-   "file": "VID_20081208_060028.mp4",
+   "file": "VID_20131228_161100.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0482
+   "confidence": 0.9995
+  },
+  {
+   "file": "VID_20081208_060028.mp4",
+   "start": 34.5,
+   "end": 44.5,
+   "confidence": 0.0944
+  },
+  {
+   "file": "VID_20110819_072259.mp4",
+   "start": 0.5,
+   "end": 10.5,
+   "confidence": 0.0649
+  },
+  {
+   "file": "VID_20081208_060028.mp4",
+   "start": 10.5,
+   "end": 20.5,
+   "confidence": 0.0316
+  },
+  {
+   "file": "VID_20110819_072259.mp4",
+   "start": 10.5,
+   "end": 20.5,
+   "confidence": 0.0206
   },
   {
    "file": "IMG_20090818_211215.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0043
+   "confidence": 0.0219
   },
   {
-   "file": "VID_20081208_060028.mp4",
-   "start": 10.5,
-   "end": 20.5,
-   "confidence": 0.0305
-  },
-  {
-   "file": "IMG_20070806_211430.jpg",
+   "file": "IMG_20090825_072320.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0044
+   "confidence": 0.0635
   },
   {
    "file": "VID_20110819_072259.mp4",
-   "start": 10.5,
-   "end": 20.5,
-   "confidence": 0.0203
-  },
-  {
-   "file": "VID_20110819_072259.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0161
+   "start": 20.5,
+   "end": 30.5,
+   "confidence": 0.0103
   }
  ],
  "cooking with big flames": [
   {
    "file": "VID_20110729_212637.mp4",
-   "start": 31.5,
-   "end": 41.5,
-   "confidence": 0.6191
+   "start": 30.5,
+   "end": 40.5,
+   "confidence": 0.9841
+  },
+  {
+   "file": "VID_20110729_212637.mp4",
+   "start": 65.5,
+   "end": 75.5,
+   "confidence": 0.9646
   },
   {
    "file": "VID_20110729_212637.mp4",
    "start": 2.5,
    "end": 12.5,
-   "confidence": 0.4654
-  },
-  {
-   "file": "VID_20110729_212637.mp4",
-   "start": 12.5,
-   "end": 22.5,
-   "confidence": 0.3446
-  },
-  {
-   "file": "IMG_20130731_194551.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0003
-  },
-  {
-   "file": "IMG_20120405_184915.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0002
-  },
-  {
-   "file": "VID_20080817_091701.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0028
-  },
-  {
-   "file": "IMG_20060704_223425.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0014
-  },
-  {
-   "file": "IMG_20100704_213648.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0002
+   "confidence": 0.9732
   },
   {
    "file": "VID_20091014_073330.mp4",
    "start": 23.8,
    "end": 33.8,
-   "confidence": 0.0013
+   "confidence": 0.0036
   },
   {
-   "file": "VID_20080817_091701.mp4",
-   "start": 30.24,
-   "end": 40.24,
-   "confidence": 0.0009
+   "file": "IMG_20100704_213648.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0015
+  },
+  {
+   "file": "VID_20140219_091756.mp4",
+   "start": 1.5,
+   "end": 11.5,
+   "confidence": 0.0036
+  },
+  {
+   "file": "VID_20091014_073330.mp4",
+   "start": 16.5,
+   "end": 26.5,
+   "confidence": 0.0012
+  },
+  {
+   "file": "IMG_20120405_184915.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0011
+  },
+  {
+   "file": "VID_20140219_091756.mp4",
+   "start": 11.05,
+   "end": 21.05,
+   "confidence": 0.0012
+  },
+  {
+   "file": "VID_20081013_155432.mp4",
+   "start": 23.5,
+   "end": 33.5,
+   "confidence": 0.0005
   }
  ],
  "a bee on an orchid": [
   {
-   "file": "IMG_20100817_135923.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0144
-  },
-  {
    "file": "VID_20081026_130440.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0582
+   "confidence": 0.9438
   },
   {
    "file": "VID_20081026_130440.mp4",
-   "start": 36.85,
-   "end": 46.85,
-   "confidence": 0.0178
+   "start": 27.5,
+   "end": 37.5,
+   "confidence": 0.5504
   },
   {
    "file": "VID_20081026_130440.mp4",
-   "start": 24.5,
-   "end": 34.5,
-   "confidence": 0.011
+   "start": 16.5,
+   "end": 26.5,
+   "confidence": 0.0666
+  },
+  {
+   "file": "IMG_20100817_135923.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0097
+  },
+  {
+   "file": "VID_20101004_004712.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.0
   },
   {
    "file": "IMG_20080426_164527.jpg",
@@ -465,25 +471,13 @@
    "confidence": 0.0001
   },
   {
-   "file": "IMG_20080322_182847.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0001
-  },
-  {
-   "file": "IMG_20130329_032017.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0
-  },
-  {
-   "file": "IMG_20120626_224349.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0001
-  },
-  {
    "file": "IMG_20070405_221323.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0001
+  },
+  {
+   "file": "IMG_20080322_182847.jpg",
    "start": 0.0,
    "end": 0.0,
    "confidence": 0.0
@@ -493,6 +487,12 @@
    "start": 25.5,
    "end": 35.5,
    "confidence": 0.0001
+  },
+  {
+   "file": "IMG_20120626_224349.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0
   }
  ],
  "a clownfish": [
@@ -500,61 +500,61 @@
    "file": "VID_20130629_175905.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.9629
+   "confidence": 0.9999
   },
   {
    "file": "VID_20130629_175905.mp4",
    "start": 5.72,
    "end": 15.72,
-   "confidence": 0.9144
+   "confidence": 0.999
   },
   {
    "file": "VID_20090616_200059.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0916
-  },
-  {
-   "file": "VID_20110521_223717.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0458
+   "confidence": 0.0989
   },
   {
    "file": "VID_20110521_223717.mp4",
    "start": 5.32,
    "end": 15.32,
-   "confidence": 0.0171
-  },
-  {
-   "file": "VID_20090616_200059.mp4",
-   "start": 5.02,
-   "end": 15.02,
-   "confidence": 0.02
-  },
-  {
-   "file": "VID_20081026_130440.mp4",
-   "start": 6.5,
-   "end": 16.5,
-   "confidence": 0.0008
-  },
-  {
-   "file": "VID_20100301_092902.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0009
+   "confidence": 0.0026
   },
   {
    "file": "VID_20081013_155432.mp4",
    "start": 35.5,
    "end": 45.5,
-   "confidence": 0.0017
+   "confidence": 0.0061
   },
   {
-   "file": "VID_20091129_171900.mp4",
-   "start": 79.5,
-   "end": 89.5,
-   "confidence": 0.0011
+   "file": "VID_20110521_223717.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.0005
+  },
+  {
+   "file": "IMG_20120405_184915.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0001
+  },
+  {
+   "file": "VID_20090616_200059.mp4",
+   "start": 5.02,
+   "end": 15.02,
+   "confidence": 0.007
+  },
+  {
+   "file": "VID_20091014_073330.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.0001
+  },
+  {
+   "file": "IMG_20050827_181904.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0
   }
  ],
  "an elevated subway train": [
@@ -562,185 +562,185 @@
    "file": "VID_20120622_125724.mp4",
    "start": 0.0,
    "end": 9.74,
-   "confidence": 0.9277
+   "confidence": 0.9924
+  },
+  {
+   "file": "VID_20100105_195604.mp4",
+   "start": 8.5,
+   "end": 18.5,
+   "confidence": 0.6281
   },
   {
    "file": "IMG_20101204_153158.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0408
+   "confidence": 0.2338
+  },
+  {
+   "file": "VID_20100105_195604.mp4",
+   "start": 22.5,
+   "end": 32.5,
+   "confidence": 0.4178
+  },
+  {
+   "file": "VID_20140328_055955.mp4",
+   "start": 16.5,
+   "end": 26.5,
+   "confidence": 0.1896
   },
   {
    "file": "VID_20140328_055955.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0341
-  },
-  {
-   "file": "VID_20140328_055955.mp4",
-   "start": 14.5,
-   "end": 24.5,
-   "confidence": 0.0213
-  },
-  {
-   "file": "VID_20100105_195604.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0185
-  },
-  {
-   "file": "VID_20100105_195604.mp4",
-   "start": 17.5,
-   "end": 27.5,
-   "confidence": 0.0073
+   "confidence": 0.098
   },
   {
    "file": "IMG_20110709_172931.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0016
+   "confidence": 0.0187
   },
   {
-   "file": "VID_20140328_055955.mp4",
-   "start": 25.17,
-   "end": 35.17,
-   "confidence": 0.0125
+   "file": "VID_20100105_195604.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.1924
+  },
+  {
+   "file": "VID_20130213_144457.mp4",
+   "start": 58.5,
+   "end": 68.5,
+   "confidence": 0.0089
   },
   {
    "file": "VID_20100911_162246.mp4",
    "start": 30.5,
    "end": 40.5,
-   "confidence": 0.004
-  },
-  {
-   "file": "IMG_20101106_154307.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.001
+   "confidence": 0.0086
   }
  ],
  "people dancing in a bar": [
   {
    "file": "VID_20100305_163251.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.9579
+   "start": 7.5,
+   "end": 17.5,
+   "confidence": 0.9976
   },
   {
    "file": "VID_20100305_163251.mp4",
-   "start": 14.5,
-   "end": 24.5,
-   "confidence": 0.9247
-  },
-  {
-   "file": "VID_20130728_174006.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.7754
+   "confidence": 0.9566
   },
   {
    "file": "VID_20100305_163251.mp4",
    "start": 21.1,
    "end": 31.1,
-   "confidence": 0.8503
+   "confidence": 0.6103
   },
   {
-   "file": "VID_20110109_151227.mp4",
-   "start": 28.5,
-   "end": 38.5,
-   "confidence": 0.1048
-  },
-  {
-   "file": "VID_20110109_151227.mp4",
-   "start": 49.5,
-   "end": 59.5,
-   "confidence": 0.0532
-  },
-  {
-   "file": "VID_20100930_124307.mp4",
-   "start": 34.5,
-   "end": 44.5,
-   "confidence": 0.0092
+   "file": "VID_20130728_174006.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.008
   },
   {
    "file": "VID_20100930_124307.mp4",
    "start": 15.5,
    "end": 25.5,
-   "confidence": 0.0093
+   "confidence": 0.0007
   },
   {
    "file": "VID_20110109_151227.mp4",
+   "start": 43.5,
+   "end": 53.5,
+   "confidence": 0.0039
+  },
+  {
+   "file": "IMG_20080325_225048.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0288
+   "end": 0.0,
+   "confidence": 0.0009
+  },
+  {
+   "file": "VID_20100930_124307.mp4",
+   "start": 34.5,
+   "end": 44.5,
+   "confidence": 0.0002
   },
   {
    "file": "VID_20100930_124307.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0064
+   "confidence": 0.0003
+  },
+  {
+   "file": "VID_20090525_130650.mp4",
+   "start": 5.5,
+   "end": 15.5,
+   "confidence": 0.0009
   }
  ],
  "a vintage car in a parade": [
   {
    "file": "VID_20090704_114925.mp4",
-   "start": 9.39,
-   "end": 19.39,
-   "confidence": 0.9364
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.9996
   },
   {
    "file": "VID_20090704_114925.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.9312
-  },
-  {
-   "file": "VID_20120716_212052.mp4",
-   "start": 3.5,
-   "end": 13.5,
-   "confidence": 0.0462
-  },
-  {
-   "file": "VID_20120716_212052.mp4",
-   "start": 22.0,
-   "end": 32.0,
-   "confidence": 0.0274
-  },
-  {
-   "file": "VID_20120526_194248.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0197
-  },
-  {
-   "file": "VID_20120526_194248.mp4",
-   "start": 49.5,
-   "end": 59.5,
-   "confidence": 0.0165
-  },
-  {
-   "file": "VID_20101010_005104.mp4",
-   "start": 3.5,
-   "end": 13.5,
-   "confidence": 0.0137
+   "start": 9.39,
+   "end": 19.39,
+   "confidence": 0.9981
   },
   {
    "file": "VID_20120526_194248.mp4",
    "start": 28.5,
    "end": 38.5,
-   "confidence": 0.0116
+   "confidence": 0.5182
+  },
+  {
+   "file": "VID_20120716_212052.mp4",
+   "start": 2.5,
+   "end": 12.5,
+   "confidence": 0.2632
+  },
+  {
+   "file": "VID_20120526_194248.mp4",
+   "start": 2.5,
+   "end": 12.5,
+   "confidence": 0.2675
   },
   {
    "file": "IMG_20110421_104834.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0006
+   "confidence": 0.0233
   },
   {
-   "file": "IMG_20120902_124931.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0011
+   "file": "VID_20120716_212052.mp4",
+   "start": 22.0,
+   "end": 32.0,
+   "confidence": 0.0754
+  },
+  {
+   "file": "VID_20120526_194248.mp4",
+   "start": 49.5,
+   "end": 59.5,
+   "confidence": 0.1252
+  },
+  {
+   "file": "VID_20101010_005104.mp4",
+   "start": 3.5,
+   "end": 13.5,
+   "confidence": 0.0206
+  },
+  {
+   "file": "VID_20120716_212052.mp4",
+   "start": 12.5,
+   "end": 22.5,
+   "confidence": 0.0114
   }
  ],
  "the pyramids": [
@@ -748,61 +748,61 @@
    "file": "IMG_20100420_100419.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.8749
-  },
-  {
-   "file": "VID_20091205_000000.mp4",
-   "start": 20.33,
-   "end": 30.33,
-   "confidence": 0.0066
-  },
-  {
-   "file": "VID_20130213_144457.mp4",
-   "start": 47.5,
-   "end": 57.5,
-   "confidence": 0.0022
-  },
-  {
-   "file": "VID_20130213_144457.mp4",
-   "start": 27.5,
-   "end": 37.5,
-   "confidence": 0.0016
-  },
-  {
-   "file": "VID_20130213_144457.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0024
+   "confidence": 1.0
   },
   {
    "file": "VID_20091205_000000.mp4",
    "start": 0.5,
    "end": 10.5,
-   "confidence": 0.0018
+   "confidence": 0.0472
   },
   {
-   "file": "IMG_20101202_220445.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0002
-  },
-  {
-   "file": "IMG_20110817_174611.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0005
+   "file": "VID_20130213_144457.mp4",
+   "start": 18.5,
+   "end": 28.5,
+   "confidence": 0.0171
   },
   {
    "file": "IMG_20071016_115039.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0001
+   "confidence": 0.0376
   },
   {
-   "file": "VID_20131228_161100.mp4",
+   "file": "VID_20130213_144457.mp4",
+   "start": 5.5,
+   "end": 15.5,
+   "confidence": 0.0099
+  },
+  {
+   "file": "VID_20130213_144457.mp4",
+   "start": 47.5,
+   "end": 57.5,
+   "confidence": 0.0114
+  },
+  {
+   "file": "IMG_20090905_145747.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0007
+   "end": 0.0,
+   "confidence": 0.0555
+  },
+  {
+   "file": "IMG_20110817_174611.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0404
+  },
+  {
+   "file": "IMG_20101202_220445.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0127
+  },
+  {
+   "file": "IMG_20090606_140813.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0247
   }
  ],
  "a striped lighthouse": [
@@ -810,61 +810,61 @@
    "file": "IMG_20110730_115933.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.8862
+   "confidence": 0.9952
   },
   {
    "file": "IMG_20071227_120551.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0807
-  },
-  {
-   "file": "IMG_20090825_072320.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0863
+   "confidence": 0.8548
   },
   {
    "file": "IMG_20130511_210415.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0445
+   "confidence": 0.3386
+  },
+  {
+   "file": "IMG_20090825_072320.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.4618
   },
   {
    "file": "IMG_20130806_142811.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0082
+   "confidence": 0.1895
+  },
+  {
+   "file": "IMG_20100417_124147.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0658
   },
   {
    "file": "VID_20120524_100449.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0153
+   "confidence": 0.0437
   },
   {
    "file": "VID_20110819_072259.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0087
-  },
-  {
-   "file": "VID_20091005_205739.mp4",
-   "start": 5.5,
-   "end": 15.5,
-   "confidence": 0.0072
+   "start": 26.7,
+   "end": 36.7,
+   "confidence": 0.0154
   },
   {
    "file": "VID_20091005_205739.mp4",
    "start": 21.23,
    "end": 31.23,
-   "confidence": 0.0146
+   "confidence": 0.0048
   },
   {
-   "file": "VID_20131228_161100.mp4",
-   "start": 5.5,
-   "end": 15.5,
-   "confidence": 0.0056
+   "file": "VID_20100531_133432.mp4",
+   "start": 14.48,
+   "end": 24.48,
+   "confidence": 0.0026
   }
  ],
  "a leopard": [
@@ -872,61 +872,61 @@
    "file": "IMG_20111029_073801.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.5274
-  },
-  {
-   "file": "VID_20090218_135441.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0102
+   "confidence": 0.9977
   },
   {
    "file": "IMG_20130907_131351.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0007
-  },
-  {
-   "file": "VID_20090218_135441.mp4",
-   "start": 28.5,
-   "end": 38.5,
-   "confidence": 0.0038
-  },
-  {
-   "file": "VID_20090218_135441.mp4",
-   "start": 10.5,
-   "end": 20.5,
-   "confidence": 0.0041
-  },
-  {
-   "file": "VID_20120716_193201.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0049
+   "confidence": 0.3267
   },
   {
    "file": "VID_20081013_155432.mp4",
    "start": 32.5,
    "end": 42.5,
-   "confidence": 0.0019
+   "confidence": 0.0088
   },
   {
-   "file": "VID_20081013_155432.mp4",
-   "start": 7.5,
-   "end": 17.5,
-   "confidence": 0.0032
-  },
-  {
-   "file": "IMG_20120525_164454.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0003
-  },
-  {
-   "file": "VID_20081013_155432.mp4",
+   "file": "VID_20090218_135441.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0025
+   "confidence": 0.0016
+  },
+  {
+   "file": "VID_20081013_155432.mp4",
+   "start": 12.5,
+   "end": 22.5,
+   "confidence": 0.0037
+  },
+  {
+   "file": "VID_20090218_135441.mp4",
+   "start": 18.5,
+   "end": 28.5,
+   "confidence": 0.0008
+  },
+  {
+   "file": "VID_20090218_135441.mp4",
+   "start": 8.5,
+   "end": 18.5,
+   "confidence": 0.0004
+  },
+  {
+   "file": "VID_20110620_213928.mp4",
+   "start": 2.5,
+   "end": 12.5,
+   "confidence": 0.0021
+  },
+  {
+   "file": "VID_20130629_175905.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.0006
+  },
+  {
+   "file": "IMG_20060613_103233.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0008
   }
  ],
  "hot chocolate with marshmallows": [
@@ -934,31 +934,49 @@
    "file": "IMG_20100430_170813.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.5713
-  },
-  {
-   "file": "IMG_20091224_215719.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.0329
+   "confidence": 0.9999
   },
   {
    "file": "IMG_20120422_084019.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0209
+   "confidence": 0.8603
+  },
+  {
+   "file": "IMG_20091224_215719.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.4614
   },
   {
    "file": "IMG_20091010_163331.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0044
+   "confidence": 0.0853
   },
   {
    "file": "IMG_20080808_203046.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0005
+   "confidence": 0.0028
+  },
+  {
+   "file": "VID_20140222_062424.mp4",
+   "start": 20.5,
+   "end": 30.5,
+   "confidence": 0.0003
+  },
+  {
+   "file": "VID_20110729_212637.mp4",
+   "start": 30.5,
+   "end": 40.5,
+   "confidence": 0.0
+  },
+  {
+   "file": "IMG_20120526_190730.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0
   },
   {
    "file": "IMG_20121023_074158.jpg",
@@ -967,90 +985,72 @@
    "confidence": 0.0001
   },
   {
-   "file": "VID_20140222_062424.mp4",
-   "start": 18.5,
-   "end": 28.5,
-   "confidence": 0.0001
-  },
-  {
-   "file": "VID_20140222_062424.mp4",
-   "start": 7.5,
-   "end": 17.5,
-   "confidence": 0.0001
-  },
-  {
-   "file": "VID_20110729_212637.mp4",
-   "start": 30.5,
-   "end": 40.5,
-   "confidence": 0.0001
-  },
-  {
-   "file": "VID_20110729_212637.mp4",
+   "file": "IMG_20121024_203206.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0001
+   "end": 0.0,
+   "confidence": 0.0
   }
  ],
  "fireworks": [
   {
+   "file": "VID_20080817_091701.mp4",
+   "start": 30.24,
+   "end": 40.24,
+   "confidence": 0.9736
+  },
+  {
+   "file": "VID_20080817_091701.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.9444
+  },
+  {
+   "file": "VID_20080817_091701.mp4",
+   "start": 18.5,
+   "end": 28.5,
+   "confidence": 0.9353
+  },
+  {
    "file": "IMG_20070704_211541.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.7972
-  },
-  {
-   "file": "IMG_20060704_223425.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.9321
-  },
-  {
-   "file": "IMG_20100704_213648.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.4383
+   "confidence": 0.8953
   },
   {
    "file": "IMG_20120518_212942.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.5512
+   "confidence": 0.865
   },
   {
-   "file": "VID_20080817_091701.mp4",
+   "file": "IMG_20060704_223425.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.643
+   "end": 0.0,
+   "confidence": 0.9068
   },
   {
-   "file": "VID_20080817_091701.mp4",
-   "start": 14.5,
-   "end": 24.5,
-   "confidence": 0.569
-  },
-  {
-   "file": "VID_20080817_091701.mp4",
-   "start": 28.5,
-   "end": 38.5,
-   "confidence": 0.5494
-  },
-  {
-   "file": "VID_20120716_212052.mp4",
-   "start": 4.5,
-   "end": 14.5,
-   "confidence": 0.0138
-  },
-  {
-   "file": "VID_20130728_174006.mp4",
+   "file": "IMG_20100704_213648.jpg",
    "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0082
+   "end": 0.0,
+   "confidence": 0.553
   },
   {
    "file": "IMG_20081024_192356.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0007
+   "confidence": 0.0024
+  },
+  {
+   "file": "IMG_20101105_203201.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0005
+  },
+  {
+   "file": "VID_20120716_212052.mp4",
+   "start": 14.5,
+   "end": 24.5,
+   "confidence": 0.0001
   }
  ],
  "a castle on a hill by the sea": [
@@ -1058,61 +1058,61 @@
    "file": "IMG_20130806_142811.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.7427
-  },
-  {
-   "file": "IMG_20130706_180750.jpg",
-   "start": 0.0,
-   "end": 0.0,
-   "confidence": 0.1551
+   "confidence": 0.9955
   },
   {
    "file": "IMG_20090825_072320.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0967
+   "confidence": 0.9848
   },
   {
-   "file": "VID_20091205_000000.mp4",
-   "start": 0.0,
-   "end": 10.0,
-   "confidence": 0.0444
-  },
-  {
-   "file": "IMG_20090615_113358.jpg",
+   "file": "IMG_20130706_180750.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0089
+   "confidence": 0.8092
   },
   {
    "file": "VID_20100531_133432.mp4",
    "start": 14.48,
    "end": 24.48,
-   "confidence": 0.0111
+   "confidence": 0.3755
   },
   {
-   "file": "VID_20091205_000000.mp4",
-   "start": 20.33,
-   "end": 30.33,
-   "confidence": 0.0143
-  },
-  {
-   "file": "IMG_20101202_220445.jpg",
+   "file": "IMG_20090615_113358.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0019
+   "confidence": 0.203
   },
   {
    "file": "IMG_20110803_093317.jpg",
    "start": 0.0,
    "end": 0.0,
-   "confidence": 0.0023
+   "confidence": 0.0059
+  },
+  {
+   "file": "VID_20091205_000000.mp4",
+   "start": 0.0,
+   "end": 10.0,
+   "confidence": 0.0067
   },
   {
    "file": "VID_20100531_133432.mp4",
    "start": 0.0,
    "end": 10.0,
-   "confidence": 0.0027
+   "confidence": 0.0015
+  },
+  {
+   "file": "IMG_20071227_120551.jpg",
+   "start": 0.0,
+   "end": 0.0,
+   "confidence": 0.0047
+  },
+  {
+   "file": "VID_20091205_000000.mp4",
+   "start": 20.33,
+   "end": 30.33,
+   "confidence": 0.002
   }
  ]
 }

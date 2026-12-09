@@ -1,6 +1,6 @@
 """Descriptions written in French, searched in English: Opus-MT (Helsinki-NLP, Apache 2.0) run with ONNX Runtime.
 
-SigLIP 2 read many languages in training; PE core's text tower and CLAP read English. A description taken for French
+The model's text tower (PE core's) and CLAP read English. A description taken for French
 (`is_french`) is translated into English on the computer, greedily, and searched as an English one. Nothing leaves
 the computer: the translator is downloaded once, like the models.
 """

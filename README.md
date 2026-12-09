@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Describe a moment, find it in your videos.</b><br>
-  whenframe's own model runs on your computer: no GPU, nothing sent anywhere.<br>
+  One small model, free for any use, commercial included. It runs on your CPU and understands "A, then B".<br>
   <a href="https://qthullie.github.io/whenframe/"><b>Try it in your browser</b></a>
 </p>
 
@@ -27,8 +27,9 @@
 pip install git+https://github.com/qthullie/whenframe   # Python 3.10+ and ffmpeg
 whenframe index ~/Videos
 whenframe search "the dog jumps into the pool"
-whenframe search "le chien saute dans la piscine"   # French is translated on your computer
-whenframe serve                                     # the same search in your browser
+whenframe search "a man opens the door, then sits down"   # two events, in this order
+whenframe search "le chien saute dans la piscine"        # French is translated on your computer
+whenframe serve                                          # the same search in your browser
 ```
 
 Or in a container, serving the search page and keeping the index up to date:
@@ -43,8 +44,14 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenfram
 - **Finds the moment, not just the file**: each result is a video and the
   seconds where the description happens, ranked across the whole library.
   Photos are searched alongside.
-- **Runs on a CPU**, indexing once and searching in a fraction of a second.
-  After the models are downloaded, nothing goes over the network.
+- **Understands order**: "someone cooks, then they eat" is read as two events,
+  the first before the second. Other video search tools embed the sentence as
+  one vector, and that vector is almost the same for "B, then A".
+- **Runs on a CPU, fast**: a 100 MB download. A search takes 16 ms over 1,000
+  videos and 100 ms over 20,000 videos (880 hours). Nothing leaves your
+  computer.
+- **Free to use**: the code is under MIT. The model is under Apache 2.0, and it
+  was trained only on openly licensed videos and models.
 - **Hears too** (optional): what is said, transcribed by Whisper
   (`--speech`), and what is heard, embedded by CLAP (`--sounds`), count in
   the search.
@@ -53,55 +60,62 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenfram
 - **Fits in a home server**: links each moment to the same video in
   [Jellyfin](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-jellyfin) or [Immich](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-immich).
 
-## Results
+## Two events, in order
 
-Measured on public benchmarks, on test videos the model never saw, with a
-protocol written before each test.
+OrderBench has 1,153 descriptions "A, then B" of two moments that follow each
+other in the same video, from the tuning videos of Charades-STA, DiDeMo and
+YouCook2. It checks two things: is the moment from A's start to B's end found
+first (overlap of at least half), and does the true order score above the
+reversed one ("B, then A") on the same video, where chance is 50 %.
 
-<!-- table readme-compare -->
-|  | whenframe, on a CPU | `--model large` | `--model small` | others |
-|---|---|---|---|---|
-| **Find the video** among 979 (DiDeMo, in the first 5) | **50.9 %** | **54.4 %** | 40.1 % | 25.4 % EventFormer (2024), trained on DiDeMo, on a GPU · 30.7 % one image per video |
-| **Find the moment** among 979 videos (DiDeMo, in the first 5) | **32.0 %** | **35.0 %** | 23.8 % | 2.3 % one keyframe per shot, as home video tools index |
-| **Place the moment** in a given video, never trained on it (Charades-STA, first answer) | **49.9 %** | **53.5 %** | 41.3 % | 43.7 % VTG-GPT · 50.0 % TFVTG · 56.8 % a 7B vision-language model |
-<!-- /table -->
+| | Moment found | Order right | Time per video |
+|---|---|---|---|
+| **whenframe** | **51.0 %** | **66.6 %** | **6 ms, CPU** |
+| Qwen3-VL-2B, asked for the seconds and for the order | 22.2 % | 64.4 % | 1.8 s, GPU |
+| CLIP-style search (the sentence's cosine to each frame) | 20.8 % | 50.7 % | 0.5 ms, CPU |
 
-Every number, how it was measured, and the ideas that were tried and not
-kept: [results](https://github.com/qthullie/whenframe/blob/main/docs/RESULTS.md) · [protocol](https://github.com/qthullie/whenframe/blob/main/docs/PROTOCOL.md).
-
-## Choose a model
-
-A library keeps the model it was built with; `--model` chooses it the first
-time a folder is indexed.
-
-| `whenframe index --model` | Image encoders | Mean of the four tests | Indexing time | Download |
-|---|---|---|---|---|
-| `standard` (default) | SigLIP 2 B/16 + PE core B/16 | 43.70 | 1× | 1.4 GB |
-| `large` | SigLIP 2 B/16 + PE core L/14 | 46.04 | about 2.5× | 2.3 GB |
-| `small`, for phones and slow computers | PE core S/16 at 240 px | 37.93 | 0.43× | 94 MB |
-
-The four tests are DiDeMo, Charades-STA, YouCook2 and UnAV-100, each by its
-primary metric. The large model finds more on each of them (sign test
-p = 4.8e-15); the small one searches the demo site in your browser.
+These are tuning videos. The measure on test videos, with a protocol written
+beforehand, is under way.
 
 ## How it works
 
-1. Frames are read at one a second and embedded by frozen image encoders
-   (Google's SigLIP 2, Meta's Perception Encoder), with OpenVINO on the CPU.
-2. whenframe's **temporal model**, a small transformer, rewrites each frame's
-   embedding with what the frames around it show, so that "starts to dance"
-   need not be read from a single image.
-3. A description is embedded by the encoders' text towers. Frames that match
-   almost any description (a dim room, an empty sky) are marked down, the
-   encoders' scores are combined, and moments are placed around the best
-   frames.
+1. Frames are read at one a second and embedded by the model's image tower
+   (PE core S/16, 8-bit, OpenVINO on the CPU). A frame that barely changed is
+   skipped.
+2. A description is embedded by its text tower. Frames that match almost any
+   description (a dim room, an empty sky) are marked down, and moments are
+   placed around each video's best frames.
+3. A description of two events in order is split into its clauses. The
+   **order head**, a small transformer run with numpy, reads the frames with
+   both clauses and places the moment whose start shows the first and whose
+   end shows the second.
 
-The whole index is about 11 MB per hour of video.
-[Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md) · [related work](https://github.com/qthullie/whenframe/blob/main/docs/RESEARCH.md).
+The index takes at most 4 MB per hour of video.
+[Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
+
+## The model
+
+whenframe's model is free to use, commercial use included, because everything
+it learnt from is:
+
+- the image tower starts from Meta's PE core S/16 (Apache 2.0). It was trained
+  further on the 1,980 DiDeMo videos that their authors published on Flickr
+  under CC BY or CC BY-SA, with their DiDeMo and TEMPO descriptions (BSD
+  2-Clause). Its teacher was PE core L/14 (Apache 2.0);
+- the order head learnt from the same videos. Qwen3-VL-2B (Apache 2.0)
+  described their clips three seconds at a time, which gives thousands of
+  ordered pairs with no human label. A loss makes the true order outscore the
+  reversed one.
+
+The videos are not redistributed. Their authors are credited in
+[the release](https://github.com/qthullie/whenframe/releases/tag/models-5), and
+the licences of every component are listed in
+[credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md).
 
 ## Licence
 
-The code is under the MIT licence. The weights of whenframe's temporal models
-were trained on research datasets and are for research and non-commercial use
-([credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md)); `whenframe index --no-temporal` does without
-them.
+The code is under the MIT licence. The model's files are under Apache 2.0, with
+the notices in their release.
+
+A library indexed by whenframe before 0.2 used other models: index its videos
+again into a new library.

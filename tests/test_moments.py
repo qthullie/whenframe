@@ -1,6 +1,6 @@
 import numpy as np
-import pytest
 
+from whenframe.encoder import MODEL
 from whenframe.moments import on_grid, smooth, spans, windows
 
 
@@ -55,33 +55,15 @@ def test_windows_are_centred_on_the_best_frames_and_do_not_repeat_them():
     assert (second.start, second.end, second.peak) == (15.5, 25.5, 0.8)  # 6 is too close to 4
 
 
-def test_the_search_defaults_are_the_tuned_ones():
-    import json
-    from pathlib import Path
-
+def test_the_query_bank_is_as_tuned_for_each_kind_of_moments():
     from whenframe import SearchConfig, Searcher
-    from whenframe.encoder import MODELS
-
-    tuned = Path(__file__).resolve().parents[1] / "results" / "didemo_tuned.json"
-    if not tuned.exists():
-        pytest.skip("no tuning run")
-    t = json.loads(tuned.read_text())
-    windows, spans = t["whenframe_dedup"]["params"], t["whenframe_bank"]["params"]
-    c = SearchConfig()
-    assert (c.window, c.per_video) == (windows["window"], windows["per_video"])
-    assert (c.step, c.sigma, c.alpha, c.contrast, c.min_length) == tuple(
-        spans[k] for k in ("step", "sigma", "alpha", "contrast", "min_length")
-    )
-    spec = MODELS["siglip2-base"]
-    assert (spec.bank_beta, spec.bank_lambda) == (windows["beta"], windows["lam"])
-    assert (spec.bank_beta, spec.spans_lambda) == (spans["beta"], spans["lam"])
 
     class Bare(Searcher):  # only the parameters, no library
         def __init__(self, config):
             self.config = config
 
-    assert Bare(SearchConfig(moments="windows"))._tuned("siglip2-base") == (50.0, 1.0)
-    assert Bare(SearchConfig(moments="spans"))._tuned("siglip2-base") == (50.0, 0.5)
+    assert Bare(SearchConfig(moments="windows"))._tuned(MODEL) == (20.0, 0.5)
+    assert Bare(SearchConfig(moments="spans"))._tuned(MODEL) == (20.0, 0.5)
 
 
 def test_auto_places_spans_in_libraries_of_long_videos():
@@ -102,15 +84,23 @@ def test_auto_places_spans_in_libraries_of_long_videos():
     assert Bare(Shelf([20.0, 30.0, 300.0])).moments == "windows"  # mostly short clips: DiDeMo's kind
     assert Bare(Shelf([45.0, 289.0, 600.0])).moments == "spans"  # mostly long videos: YouCook2's kind
     assert Bare(Shelf([0.0, 0.0, 0.0, 120.0])).moments == "spans"  # photos (no duration) do not count
-    assert Bare(Shelf([45.0, 289.0]))._tuned("siglip2-base") == (50.0, 0.5)  # with the spans' bank strength
+    assert Bare(Shelf([45.0, 289.0]))._tuned(MODEL) == (20.0, 0.5)  # with the spans' bank strength
 
 
-def test_every_model_a_library_is_built_with_has_the_query_bank_it_was_measured_with():
+def test_the_model_has_the_query_bank_it_was_measured_with():
     from whenframe import bank
-    from whenframe.encoder import DEFAULT_LIBRARY, LARGE_LIBRARY, SMALL_LIBRARY
 
-    # a new library's (standard, large or small), and those of libraries built in the modes of earlier versions
-    built = (*DEFAULT_LIBRARY.split("+"), *LARGE_LIBRARY.split("+"), SMALL_LIBRARY)
-    for model in (*built, "siglip2-b32", "siglip2-so400m"):
-        b = bank.load(model)
-        assert b is not None and b.shape[0] == 4096, model
+    b = bank.load(MODEL)
+    assert b is not None and b.shape[0] == 4096
+
+
+def test_each_videos_best_score_is_the_highest_of_its_own_rows():
+    from whenframe.library import Video
+    from whenframe.search import video_best
+
+    rng = np.random.default_rng(0)
+    scores = rng.normal(size=40).astype(np.float32)
+    # out of order in the frame files, with dead rows between them, the last one ending the files
+    videos = [Video(1, "b", 5.0, 20, 6), Video(0, "a", 3.0, 2, 4), Video(2, "c", 0.0, 9, 1), Video(3, "d", 9.0, 34, 6)]
+    want = [scores[v.start : v.start + v.count].max() for v in videos]
+    np.testing.assert_array_equal(video_best(scores, videos), want)

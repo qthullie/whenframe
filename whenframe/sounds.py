@@ -1,7 +1,7 @@
 """What is heard besides speech: laughter, applause, a dog barking, music (CLAP, on the CPU).
 
 LAION's CLAP (larger_clap_general, Apache 2.0) embeds a sound and a text in one
-space, as SigLIP does an image and a text. The sound track is cut into windows
+space, as whenframe's model does an image and a text. The sound track is cut into windows
 of a few seconds, each embedded once at indexing; a search embeds the
 description with CLAP's text tower and scores every window by its cosine.
 
@@ -13,7 +13,7 @@ computed here with numpy, as transformers' ClapFeatureExtractor computes them.
 Optional: `whenframe index --sounds`. A search then adds CLAP's score of the
 window around each frame, standardised over the library, to the frame's own
 standardised score, with the weight and window length chosen on UnAV-100 tuning
-videos (docs/PROTOCOL.md).
+videos.
 """
 
 from __future__ import annotations

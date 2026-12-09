@@ -2,7 +2,7 @@
 
 The frames' embeddings are stored as float16. numpy converts float16 one value at a
 time, about ten times slower than ONNX Runtime's Cast, which a one-node model shipped
-with the package (data/cast16.onnx, written by scripts/cast16.py) runs instead.
+with the package (data/cast16.onnx) runs instead.
 """
 
 from __future__ import annotations

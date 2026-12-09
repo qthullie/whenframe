@@ -6,7 +6,7 @@ Layout of a library folder:
     frames.MODEL.f16      the frame embeddings of each model, float16, appended in indexing order
     times.f32             the instant (seconds) each row stands for, shared by the models
     offsets.MODEL.f32     each frame's query-bank offset (see bank.py), filled in at the first search
-    config.json           the models and sampling settings the library was built with
+    config.json           the model and sampling settings the library was built with
 
 Embeddings are only ever appended. A re-indexed or deleted video leaves dead
 rows behind, which `compact()` removes.
@@ -26,33 +26,29 @@ from pathlib import Path
 import numpy as np
 
 from . import bank as qbank
-from . import sounds, speech, temporal
-from .encoder import DEFAULT_LIBRARY, Encoder
+from . import sounds, speech
+from .encoder import MODEL, Encoder
 from .half import float32_copy, memory_budget
 from .video import RepeatFilter, VideoError, is_photo, iter_frames, probe, read_photo, thumbnails
 
 
 @dataclass
 class Settings:
-    model: str = DEFAULT_LIBRARY  # several models joined by "+" are indexed together
+    model: str = MODEL
     fps: float = 1.0
     dedup: float = 4.0  # 0 encodes every sampled frame
     max_gap: int = 4
     speech: str = ""  # Whisper model transcribing the videos ("base", "small"), or "" for none
     photos: bool = True  # photos are indexed with the videos, each as a single frame
     sounds: bool = False  # CLAP embeds windows of the sound tracks, to search what is heard
-    # the temporal model of each image model, "+"-joined in the same order ("" for none)
-    temporal: str = ""
 
     @property
     def models(self) -> tuple[str, ...]:
-        return tuple(self.model.split("+"))
+        return (self.model,)
 
-    @property
-    def temporal_models(self) -> dict[str, str]:
-        """The name of the temporal model each model's frames go through, for those that go through one."""
-        names = self.temporal.split("+") if self.temporal else []
-        return {m: n for m, n in zip(self.models, names, strict=False) if n}
+
+class EarlierLibrary(ValueError):
+    """A library indexed by a version of whenframe before 0.2, with models it no longer ships."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +60,9 @@ class Video:
     count: int
 
 
+# the models of whenframe before 0.2; a library indexed with them must be indexed again
+RETIRED = ("siglip2-base", "siglip2-b32", "siglip2-so400m", "mobileclip-s2", "pe-core-b16", "pe-core-l14-224",
+           "pe-core-s16-240")  # fmt: skip
 COMPACT_ABOVE = 0.25  # share of dead rows in the frame files that is worth a compaction
 MTIME_TOLERANCE = 1e-6  # seconds: a file whose time moved more than this has changed
 
@@ -83,13 +82,18 @@ create table if not exists videos (
 
 class Library:
     def __init__(self, folder: str | Path, settings: Settings | None = None, encoder: Encoder | None = None,
-                 encoders: dict[str, Encoder] | None = None, backend: str | None = None,
+                 encoders: dict[str, Encoder] | None = None,
                  transcriber=None, listener=None):  # fmt: skip
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         cfg = self.folder / "config.json"
         if cfg.exists():
-            stored = Settings(**json.loads(cfg.read_text(encoding="utf-8")))
+            found = json.loads(cfg.read_text(encoding="utf-8"))
+            if "+" in found.get("model", "") or found.get("temporal") or found.get("model") in RETIRED:
+                raise EarlierLibrary(f"{self.folder} was indexed by an earlier whenframe, with {found['model']}; "
+                                     "whenframe now has one model, free to use: index the videos again into a new "
+                                     "library (whenframe --library NEW_FOLDER index ...)")  # fmt: skip
+            stored = Settings(**found)
             if settings and settings != stored:
                 raise ValueError(f"{self.folder} was built with {stored}; use a new folder for other settings")
             self.settings = stored
@@ -102,36 +106,11 @@ class Library:
         self._listener = listener  # sounds.Listener, made when first needed
         self._heard = None  # (video ids, window starts, embeddings) of every window, loaded at the first search
         self._lock = threading.RLock()
-        self.backend = backend  # runtime of the image tower (encoder.BACKENDS); None: the default
         self._encoders = dict(encoders or {})
         if encoder is not None:
             self._encoders[self.settings.models[0]] = encoder
         self._cache = None
         self.generation = 0  # counts the changes to the frame files: a search's cached corrections follow it
-        self._temporal = None  # the first model's temporal model's weights, loaded when first needed
-        self._temporals: dict[str, dict] = {}  # the other models'
-
-    @property
-    def temporal_model(self) -> dict:
-        """The weights of the temporal model this library's first model's frames go through (whenframe/temporal.py)."""
-        if self._temporal is None:
-            self._temporal = self._load_temporal(self.settings.models[0])
-        return self._temporal
-
-    def temporal_for(self, model: str) -> dict:
-        """The weights of the temporal model this model's frames go through."""
-        if model == self.settings.models[0]:
-            return self.temporal_model
-        if model not in self._temporals:
-            self._temporals[model] = self._load_temporal(model)
-        return self._temporals[model]
-
-    def _load_temporal(self, model: str) -> dict:
-        name = self.settings.temporal_models.get(model, "")
-        p = temporal.load(name=f"{name}.npz") if name else None
-        if p is None:
-            raise ValueError(f"{self.folder} was indexed with {self.settings.temporal}, which is not installed")
-        return p
 
     def enable_speech(self, size: str) -> None:
         """Transcribe this library's videos with Whisper `size` from now on (and those not transcribed yet)."""
@@ -164,7 +143,7 @@ class Library:
     def encoder_for(self, model: str) -> Encoder:
         with self._lock:  # `serve --watch` indexes and searches from two threads: one encoder each model
             if model not in self._encoders:
-                self._encoders[model] = Encoder(model, backend=self.backend)
+                self._encoders[model] = Encoder(model)
             return self._encoders[model]
 
     @property
@@ -303,10 +282,6 @@ class Library:
             raise VideoError(f"{path}: no frame decoded")
         embs = {m: np.concatenate(e) for m, e in embs.items()}
         times = np.concatenate(kept_times)
-        # each frame told what the frames around it show, by its model's temporal model (a photo has none around it)
-        for model in s.temporal_models:
-            adapted = temporal.apply(self.temporal_for(model), embs[model].astype(np.float32), times)
-            embs[model] = adapted.astype(np.float16)
         return self._store(path, st, embs, times, info.duration or float(seen / s.fps))
 
     def _add_photo(self, path: Path, st: os.stat_result) -> Video:
