@@ -28,6 +28,8 @@ const VIDEO = /\.(mp4|m4v|mov|webm|mkv|ogv|avi|3gp)$/i, IMAGE = /\.(jpe?g|png|we
 const files = new Map();  // key -> File, this visit
 let records = [];  // what the browser keeps of each file indexed (IndexedDB)
 let lib = null, models = null, busy = false;
+let asked = 0;  // the latest search asked for: an older one finishing late is not shown
+let searching = false, grew = false;  // a search of the library as it is read; the library grew meanwhile
 const shown = [];  // object URLs of the results' pictures
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -200,7 +202,8 @@ async function add(list) {
       }
       done++;
       build();
-      if (records.length) setTarget("yours");
+      if (records.length && mine()) again();  // results that grow with the library, as each file is read
+      else if (records.length) setTarget("yours");  // its listener searches the box's words there (refresh)
     }
     build();
     if (records.length) setTarget("yours");
@@ -216,6 +219,7 @@ async function add(list) {
   } finally {
     busy = false;
   }
+  again();  // the whole library, now read: its results no longer "so far"
 }
 
 function build() {
@@ -250,13 +254,28 @@ function refresh() {
   if (box.dataset.example) { box.value = ""; delete box.dataset.example; }
   const q = box.value.trim();
   $("results").replaceChildren();
-  if (q && records.length) ask(q).catch((err) => status(`The search failed: ${err.message}`, { warn: true }));
+  if (q && records.length) again();
   else say(records.length ? HINT : "");
+}
+
+function again() {
+  // the box's words searched in the visitor's library as it is now, one search at a time: a file read meanwhile
+  // has them searched once more after
+  const q = $("q").value.trim();
+  if (!mine() || !q || $("q").dataset.example) return;
+  if (searching) { grew = true; return; }
+  searching = true;
+  grew = false;
+  ask(q).catch((err) => status(`The search failed: ${err.message}`, { warn: true })).finally(() => {
+    searching = false;
+    if (grew) again();
+  });
 }
 
 // ---- the search ----
 
 async function ask(query) {
+  const turn = ++asked;
   const m = await load();
   if (!mine()) return;
   const parts = clauses(query);
@@ -271,7 +290,7 @@ async function ask(query) {
   } else {
     hits = search(lib, q, 24);
   }
-  if (mine()) show(hits, parts, performance.now() - t0);
+  if (mine() && turn === asked) show(hits, parts, performance.now() - t0);
 }
 
 function show(hits, parts, ms) {
@@ -281,6 +300,7 @@ function show(hits, parts, ms) {
   say(hits.length
     ? `${hits.length} moment${hits.length > 1 ? "s" : ""} in ${ms.toFixed(0)} ms` +
       (parts ? ` — “${parts[0]}”, then “${parts[1]}”, placed by the order head.` : ".")
+    : busy ? "Nothing matches well enough so far: the other files are still being read."
     : "Nothing matches well enough: try other words.");
   for (const h of hits) {
     const it = lib.items[h.item], rec = records.find((r) => r.key === it.key);
