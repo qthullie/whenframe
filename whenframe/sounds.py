@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from tokenizers import Tokenizer
 
 from .encoder import OnnxRuntimeTower, OpenVinoTower, backend_name, fetch_files, normalize, ort_session
 from .video import read_audio
@@ -198,8 +199,6 @@ class Clap:
     """CLAP's two towers; the audio tower runs with OpenVINO by default, about four times faster."""
 
     def __init__(self, folder: str | Path | None = None, threads: int | None = None, backend: str | None = None):
-        from tokenizers import Tokenizer
-
         folder = Path(folder) if folder else fetch_files(REPO, FILES)
         self.backend = backend_name(backend)
         runtime = OpenVinoTower if self.backend == "openvino" else OnnxRuntimeTower

@@ -9,6 +9,7 @@ with numpy, on frames at one a second.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from pathlib import Path
@@ -214,16 +215,14 @@ def each_second(times: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 HEADS_OF = {
     "pe-core-s16-240-open": ("order.npz", f"{RELEASE5}/pe-core-s16-240-open-order.npz", ORDER_SHA256),
 }
-_loaded: dict[str, Head] = {}
 
 
+@functools.cache
 def head_for(model: str) -> Head | None:
     """The order head trained on this model's frames, downloaded once; None when the model has none."""
     if model not in HEADS_OF:
         return None
-    if model not in _loaded:
-        name, url, sha = HEADS_OF[model]
-        path = model_folder(MODELS[model].repo) / name
-        download(url, path, sha)
-        _loaded[model] = Head.load(path)
-    return _loaded[model]
+    name, url, sha = HEADS_OF[model]
+    path = model_folder(MODELS[model].repo) / name
+    download(url, path, sha)
+    return Head.load(path)

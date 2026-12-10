@@ -7,6 +7,7 @@ the computer: the translator is downloaded once, like the models.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import threading
@@ -118,8 +119,12 @@ def fetch() -> Path:
     return folder
 
 
-_translator: Translator | None = None
-_lock = threading.Lock()
+_lock = threading.Lock()  # one translation at a time, and one download of the translator
+
+
+@functools.cache
+def _translator() -> Translator:
+    return Translator(fetch(), ENCODER, DECODER)
 
 
 def to_english(text: str) -> str:
@@ -127,9 +132,6 @@ def to_english(text: str) -> str:
     typed otherwise. The translator is downloaded the first time a description needs it."""
     if not is_french(text):
         return text
-    global _translator
     with _lock:
-        if _translator is None:
-            _translator = Translator(fetch(), ENCODER, DECODER)
-        out = _translator([text], batch=1)[0].strip()
+        out = _translator()([text], batch=1)[0].strip()
     return out or text

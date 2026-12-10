@@ -7,13 +7,18 @@ with the package (data/cast16.onnx) runs instead.
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 from importlib import resources
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-_session = None
+from .encoder import ort_session
+
+if TYPE_CHECKING:
+    import onnxruntime as ort
 
 BLOCK = 1 << 16  # rows converted at a time: 200 MB of float32 for 768 dimensions
 FALLBACK_BUDGET = 2e9  # bytes, when the machine's memory cannot be read
@@ -23,12 +28,12 @@ def to_float32(x: np.ndarray) -> np.ndarray:
     """A float32 copy of a 2-D array; float16 goes through ONNX Runtime's Cast."""
     if x.dtype != np.float16 or x.ndim != 2 or len(x) == 0:
         return np.asarray(x, dtype=np.float32)
-    global _session
-    if _session is None:
-        from .encoder import ort_session
+    return _cast().run(None, {"half": np.ascontiguousarray(x)})[0]
 
-        _session = ort_session(resources.files("whenframe.data").joinpath("cast16.onnx").read_bytes())
-    return _session.run(None, {"half": np.ascontiguousarray(x)})[0]
+
+@functools.cache
+def _cast() -> ort.InferenceSession:
+    return ort_session(resources.files("whenframe.data").joinpath("cast16.onnx").read_bytes())
 
 
 def float32_copy(x: np.ndarray) -> np.ndarray:

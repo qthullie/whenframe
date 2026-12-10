@@ -21,6 +21,7 @@ from importlib import resources
 
 import numpy as np
 
+from .encoder import MODELS
 from .half import to_float32
 
 DEFAULT_BETA = 50.0  # for a model the bank was never tuned for
@@ -41,8 +42,6 @@ def load(model: str) -> np.ndarray | None:
 
 def beta(model: str) -> float:
     """The beta a model's bank was tuned with (encoder.ModelSpec.bank_beta)."""
-    from .encoder import MODELS
-
     spec = MODELS.get(model)
     return spec.bank_beta if spec else DEFAULT_BETA
 
