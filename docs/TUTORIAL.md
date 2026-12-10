@@ -233,9 +233,9 @@ Immich.
 ## In a container
 
 ```bash
-docker build -t whenframe https://github.com/qthullie/whenframe.git
+docker pull ghcr.io/qthullie/whenframe
 docker run -d --name whenframe -p 8765:8765 \
-    -v /srv/videos:/videos:ro -v whenframe:/data whenframe
+    -v /srv/videos:/videos:ro -v whenframe:/data ghcr.io/qthullie/whenframe
 ```
 
 The container serves the search page on port 8765 and keeps the index of
@@ -245,11 +245,20 @@ name replaces that one, for instance to embed what is heard, the first time:
 
 ```bash
 docker run -d --name whenframe -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
-    whenframe serve --host 0.0.0.0 --watch /videos --sounds
+    ghcr.io/qthullie/whenframe serve --host 0.0.0.0 --watch /videos --sounds
 ```
 
-CI builds the image and starts the tool in it; indexing inside the container
-was not tested.
+Each release publishes the image, tagged with its version (`:0.3.0`) and
+`latest`: `docker pull` fetches a newer one, and the container is then created
+again. The image is built for x86-64. On another processor (a Raspberry Pi,
+say), build it from the repository and give `whenframe` as the image's name:
+
+```bash
+docker build -t whenframe https://github.com/qthullie/whenframe.git
+```
+
+CI builds the image and starts the tool in it; indexing inside the container,
+and the image built on ARM, were not tested.
 
 ## From Python
 

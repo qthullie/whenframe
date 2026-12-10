@@ -1,4 +1,5 @@
-# whenframe in a container: docker build -t whenframe . (see docs/TUTORIAL.md, "On a home server")
+# whenframe in a container (docs/TUTORIAL.md, "In a container"). Each release publishes it as
+# ghcr.io/qthullie/whenframe; docker build -t whenframe . builds it from this folder.
 FROM python:3.12-slim
 
 RUN apt-get update \

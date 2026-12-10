@@ -36,10 +36,6 @@ git push origin v0.2.0
 A version cannot be published twice on PyPI: a mistake found after the push
 is fixed by the next version.
 
-Once the image's package on ghcr.io is public (step 3 above), the Docker
-lines of the README and of docs/TUTORIAL.md can become
-`docker pull ghcr.io/qthullie/whenframe`.
-
 ## A release that stopped halfway
 
 Once what stopped it is fixed (the image's access to its package, say), "Re-run
