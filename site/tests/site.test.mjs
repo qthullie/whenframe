@@ -1,6 +1,6 @@
 // The page's search against the tool's: values the Python package computes for the same inputs (whenframe/order.py,
 // whenframe/moments.py), on small synthetic videos.
-//     node --test site/tests/
+//     node --test site/tests/site.test.mjs
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
