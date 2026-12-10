@@ -50,8 +50,9 @@ def smooth(values: np.ndarray, sigma: float) -> np.ndarray:
     return np.convolve(np.pad(values, r, mode="edge"), k, mode="valid")
 
 
-def spans(grid: np.ndarray, curve: np.ndarray, step: float, alpha: float = 0.6, count: int = 3,
-          min_length: float = 1.0) -> list[Span]:  # fmt: skip
+def spans(
+    grid: np.ndarray, curve: np.ndarray, step: float, alpha: float = 0.6, count: int = 3, min_length: float = 1.0
+) -> list[Span]:
     """Up to `count` moments around the highest peaks of `curve`."""
     if len(curve) == 0:
         return []
@@ -79,8 +80,14 @@ def spans(grid: np.ndarray, curve: np.ndarray, step: float, alpha: float = 0.6, 
     return out
 
 
-def windows(times: np.ndarray, values: np.ndarray, duration: float, length: float = 10.0, count: int = 3,
-            frame_length: float = 1.0) -> list[Span]:  # fmt: skip
+def windows(
+    times: np.ndarray,
+    values: np.ndarray,
+    duration: float,
+    length: float = 10.0,
+    count: int = 3,
+    frame_length: float = 1.0,
+) -> list[Span]:
     """Up to `count` moments of a fixed `length` around the best frames.
 
     Each moment is centred on its frame (which stands for `frame_length`

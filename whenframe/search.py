@@ -130,13 +130,17 @@ def _rows_of(videos: list[Video]) -> dict[int, tuple[int, int]]:
 
 
 class Searcher:
-    def __init__(self, library: Library, config: SearchConfig | None = None,
-                 banks: dict[str, np.ndarray] | None = None):  # fmt: skip
+    def __init__(
+        self, library: Library, config: SearchConfig | None = None, banks: dict[str, np.ndarray] | None = None
+    ):
         self.library = library
         config = config or SearchConfig()
         speech, sound = chosen(library)
-        self.config = replace(config, speech=speech if config.speech is None else config.speech,
-                              sound=sound if config.sound is None else config.sound)  # fmt: skip
+        self.config = replace(
+            config,
+            speech=speech if config.speech is None else config.speech,
+            sound=sound if config.sound is None else config.sound,
+        )
         self.models = library.settings.models
         banks = banks or {}
         self.banks = {m: banks[m] if m in banks else qbank.load(m) for m in self.models}
@@ -269,8 +273,9 @@ class Searcher:
         cos = sounds.frame_scores(times, _rows_of(videos), ids, starts, heard, length)
         return sounds.standardised(cos)
 
-    def search(self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None,
-               heard: np.ndarray | None = None) -> list[Hit]:  # fmt: skip
+    def search(
+        self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None, heard: np.ndarray | None = None
+    ) -> list[Hit]:
         snapshot = self.library.snapshot()
         videos, embs, times = snapshot
         if not videos:
@@ -312,16 +317,35 @@ class Searcher:
                 inside = np.flatnonzero((t >= start) & (t < end))
                 inside = inside if len(inside) else np.arange(len(t))
                 frame = inside[np.argmax(g[inside])]
-                hits.append(Hit(v.path, start, end, float(best_of[i]), float(prob(np.float64(r[inside].max()))),
-                                v.id, float(t[frame]), heard=float(loud[v.start + frame])))  # fmt: skip
+                hits.append(
+                    Hit(
+                        v.path,
+                        start,
+                        end,
+                        score=float(best_of[i]),
+                        confidence=float(prob(np.float64(r[inside].max()))),
+                        video_id=v.id,
+                        at=float(t[frame]),
+                        heard=float(loud[v.start + frame]),
+                    )
+                )
                 continue
             for s in self.video_moments(v, ranking, times):
                 inside = np.flatnonzero((t >= s.start) & (t < s.end))
                 inside = inside if len(inside) else np.arange(len(t))
                 top = r[inside].max()
                 frame = inside[np.argmax(g[inside])]
-                hit = Hit(v.path, s.start, s.end, self.rank_score(s), float(prob(np.float64(top))), v.id,
-                          float(t[frame]), photo=v.duration == 0, heard=float(loud[v.start + frame]))  # fmt: skip
+                hit = Hit(
+                    v.path,
+                    s.start,
+                    s.end,
+                    score=self.rank_score(s),
+                    confidence=float(prob(np.float64(top))),
+                    video_id=v.id,
+                    at=float(t[frame]),
+                    photo=v.duration == 0,
+                    heard=float(loud[v.start + frame]),
+                )
                 hits.append(hit)
         hits.sort(key=lambda h: -h.score)
         return [self._with_quote(h, segments) for h in hits[:k]]

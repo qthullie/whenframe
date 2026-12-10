@@ -65,8 +65,13 @@ def is_french(text: str) -> bool:
 class Translator:
     """An Opus-MT model as Xenova exports it to ONNX: tokenizer.json, config.json and onnx/ENCODER, onnx/DECODER."""
 
-    def __init__(self, folder: str | Path, encoder: str = "encoder_model.onnx", decoder: str = "decoder_model.onnx",
-                 threads: int | None = None):  # fmt: skip
+    def __init__(
+        self,
+        folder: str | Path,
+        encoder: str = "encoder_model.onnx",
+        decoder: str = "decoder_model.onnx",
+        threads: int | None = None,
+    ):
         folder = Path(folder)
         cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         self.start, self.eos, self.pad = cfg["decoder_start_token_id"], cfg["eos_token_id"], cfg["pad_token_id"]

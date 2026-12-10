@@ -32,7 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .library import Library
 from .search import HEARD, SearchConfig, Searcher, worth_showing
-from .video import is_photo
+from .video import QUIET, is_photo
 
 CHUNK = 1 << 20  # bytes of a video sent at a time
 THUMBNAILS = 512  # kept in memory
@@ -46,8 +46,8 @@ CACHING = {"application/json": "no-store", "text/html": "no-cache"}
 def thumbnail(path: str, at: float, width: int = 480) -> bytes:
     # no seeking in a photo: ffmpeg drops the only frame of some JPEGs when asked to seek, even to 0
     seek = [] if is_photo(path) else ["-ss", f"{max(at, 0.0):.2f}"]
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", *seek, "-i", path, "-frames:v", "1",
-           "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]  # fmt: skip
+    jpeg = ["-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]
+    cmd = ["ffmpeg", *QUIET, *seek, "-i", path, "-frames:v", "1", *jpeg]
     return subprocess.run(cmd, capture_output=True, timeout=THUMBNAIL_SECONDS).stdout
 
 
@@ -73,12 +73,24 @@ class App:
             "query": query,
             "searched_as": self.searcher.searched_as(query),
             "ms": round(1000 * (time.perf_counter() - t0)),
-            "hits": [{"video": h.video_id, "name": Path(h.path).name, "folder": str(Path(h.path).parent),
-                      "start": h.start, "end": h.end, "at": h.at, "confidence": h.confidence, "said": h.said,
-                      "photo": h.photo, "heard": h.heard >= HEARD, "shown": worth_showing(h),
-                      "links": [{"name": s.name, "url": u} for s in self.links if (u := s.link(h.path))]}
-                     for h in hits],
-        }  # fmt: skip
+            "hits": [
+                {
+                    "video": h.video_id,
+                    "name": Path(h.path).name,
+                    "folder": str(Path(h.path).parent),
+                    "start": h.start,
+                    "end": h.end,
+                    "at": h.at,
+                    "confidence": h.confidence,
+                    "said": h.said,
+                    "photo": h.photo,
+                    "heard": h.heard >= HEARD,
+                    "shown": worth_showing(h),
+                    "links": [{"name": s.name, "url": u} for s in self.links if (u := s.link(h.path))],
+                }
+                for h in hits
+            ],
+        }
 
     def thumb(self, video: int, at: float) -> bytes | None:
         key = (video, round(at, 1))
@@ -196,8 +208,13 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(library: Library, host: str = "127.0.0.1", port: int = 8765, config: SearchConfig | None = None,
-          links: list | None = None) -> None:  # fmt: skip
+def serve(
+    library: Library,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    config: SearchConfig | None = None,
+    links: list | None = None,
+) -> None:
     app = App(library, config, links)
     app.searcher.search("warm up", k=1)  # loads the text model and the bank offsets before the first visitor
     httpd = ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))

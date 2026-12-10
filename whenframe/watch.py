@@ -39,8 +39,13 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 class Watcher:
-    def __init__(self, library: Library, folders: Iterable[str | Path], settle: float = SETTLE,
-                 report: Callable[[str, Path, str], None] | None = None):  # fmt: skip
+    def __init__(
+        self,
+        library: Library,
+        folders: Iterable[str | Path],
+        settle: float = SETTLE,
+        report: Callable[[str, Path, str], None] | None = None,
+    ):
         self.library = library
         self.roots = [Path(f).resolve() for f in folders]
         self.settle = settle
@@ -101,6 +106,7 @@ class Watcher:
             try:
                 self.sync()
             except Exception as e:  # noqa: BLE001
-                print(f"whenframe: a pass over {', '.join(map(str, self.roots))} failed: {e}", file=sys.stderr,
-                      flush=True)  # fmt: skip
+                print(
+                    f"whenframe: a pass over {', '.join(map(str, self.roots))} failed: {e}", file=sys.stderr, flush=True
+                )
             time.sleep(every)

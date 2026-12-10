@@ -37,16 +37,25 @@ class Jellyfin(MediaServer):
 
     def _get(self, endpoint: str, **params) -> dict:
         query = urllib.parse.urlencode(params)
-        req = urllib.request.Request(f"{self.url}{endpoint}?{query}",
-                                     headers={"Authorization": f'MediaBrowser Token="{self.key}"'})  # fmt: skip
+        req = urllib.request.Request(
+            f"{self.url}{endpoint}?{query}", headers={"Authorization": f'MediaBrowser Token="{self.key}"'}
+        )
         with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (the user's own server)
             return json.load(r)
 
     def _load(self) -> None:
         ids, server, start = {}, "", 0
         while True:
-            page = self._get("/Items", Recursive="true", IncludeItemTypes=KINDS, Fields="Path", EnableImages="false",
-                             EnableUserData="false", StartIndex=start, Limit=PAGE)  # fmt: skip
+            page = self._get(
+                "/Items",
+                Recursive="true",
+                IncludeItemTypes=KINDS,
+                Fields="Path",
+                EnableImages="false",
+                EnableUserData="false",
+                StartIndex=start,
+                Limit=PAGE,
+            )
             items = page.get("Items", [])
             for item in items:
                 if item.get("Path"):

@@ -62,26 +62,53 @@ MODELS = {
     # bias only set how sure a result is shown, not the ranking: on DiDeMo training videos the image tower never learnt
     # from, each description's first fifty frames get the spread of the logits earlier versions showed.
     MODEL: ModelSpec(
-        "whenframe/pe-core-s16-240-open", 240, 157.7752, -31.9426, vision_file="onnx/vision_model_int8.xml",
-        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, text_openvino=True, bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
-        speech_pad=5.0, sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
+        repo="whenframe/pe-core-s16-240-open",
+        image_size=240,
+        logit_scale=157.7752,
+        logit_bias=-31.9426,
+        vision_file="onnx/vision_model_int8.xml",
+        text_file="onnx/text_model_int8.xml",
+        image_output="image_embeds",
+        text_output="text_embeds",
+        text_length=32,
+        pad_token=None,
+        text_openvino=True,
+        bank_beta=20.0,
+        bank_lambda=0.5,
+        spans_lambda=0.5,
+        speech_pad=5.0,
+        sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
         context=0.5,
         sources=(
-            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
-             "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
-             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
-            ("onnx/text_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
-             "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97"),
-            ("onnx/text_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
-             "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a"),
-            ("onnx/vision_model_int8.xml", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.xml",
-             "aa721b9bace3b1073d5ca8eb40d691958a2c05721b36b2c4a4477211822a0fc8"),
-            ("onnx/vision_model_int8.bin", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.bin",
-             "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61"),
+            (
+                "tokenizer.json",
+                "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
+                "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
+                "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c",
+            ),
+            (
+                "onnx/text_model_int8.xml",
+                f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
+                "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97",
+            ),
+            (
+                "onnx/text_model_int8.bin",
+                f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
+                "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a",
+            ),
+            (
+                "onnx/vision_model_int8.xml",
+                f"{RELEASE5}/pe-core-s16-240-open-vision-int8.xml",
+                "aa721b9bace3b1073d5ca8eb40d691958a2c05721b36b2c4a4477211822a0fc8",
+            ),
+            (
+                "onnx/vision_model_int8.bin",
+                f"{RELEASE5}/pe-core-s16-240-open-vision-int8.bin",
+                "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61",
+            ),
         ),
     ),
-}  # fmt: skip
+}
 
 
 def cache_dir() -> Path:
@@ -180,8 +207,9 @@ class OnnxRuntimeTower:
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         if self.one_at_a_time:
-            return np.concatenate([self._session.run([self._output], {self._input: x[i : i + 1]})[0]
-                                   for i in range(len(x))])  # fmt: skip
+            return np.concatenate(
+                [self._session.run([self._output], {self._input: x[i : i + 1]})[0] for i in range(len(x))]
+            )
         return self._session.run([self._output], {self._input: x})[0]
 
 
@@ -231,8 +259,13 @@ def normalize(x: np.ndarray) -> np.ndarray:
 
 
 class Encoder:
-    def __init__(self, model: str = MODEL, folder: str | Path | None = None, threads: int | None = None,
-                 backend: str | None = None):  # fmt: skip
+    def __init__(
+        self,
+        model: str = MODEL,
+        folder: str | Path | None = None,
+        threads: int | None = None,
+        backend: str | None = None,
+    ):
         self.name = model
         self.spec = MODELS[model]
         self.backend = backend_name(backend)
@@ -257,8 +290,9 @@ class Encoder:
     def images(self) -> OnnxRuntimeTower | OpenVinoTower:
         """The image tower, loaded on first use: searching only needs the text tower."""
         if self._vision is None:
-            self._vision = self._tower(self._vision_path, self.spec.image_input, self.spec.image_output,
-                                       self.backend == "openvino")  # fmt: skip
+            self._vision = self._tower(
+                self._vision_path, self.spec.image_input, self.spec.image_output, self.backend == "openvino"
+            )
         return self._vision
 
     def _tower(self, path: Path, input: str, output: str, openvino: bool) -> OnnxRuntimeTower | OpenVinoTower:
@@ -282,8 +316,12 @@ class Encoder:
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
         if self._text is None:  # only needed at query time
-            self._text = self._tower(self._text_path, self.spec.text_input, self.spec.text_output,
-                                     self.backend == "openvino" and self.spec.text_openvino)  # fmt: skip
+            self._text = self._tower(
+                self._text_path,
+                self.spec.text_input,
+                self.spec.text_output,
+                self.backend == "openvino" and self.spec.text_openvino,
+            )
         return normalize(self._text(self.tokenize(texts)))
 
     @property

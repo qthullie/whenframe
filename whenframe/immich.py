@@ -35,9 +35,12 @@ class Immich(MediaServer):
         self._down_since = float("-inf")
 
     def _post(self, endpoint: str, body: dict) -> dict:
-        req = urllib.request.Request(f"{self.url}{endpoint}", data=json.dumps(body).encode(), method="POST",
-                                     headers={"x-api-key": self.key, "Content-Type": "application/json",
-                                              "Accept": "application/json"})  # fmt: skip
+        req = urllib.request.Request(
+            f"{self.url}{endpoint}",
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={"x-api-key": self.key, "Content-Type": "application/json", "Accept": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (the user's own server)
             return json.load(r)
 

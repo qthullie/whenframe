@@ -146,8 +146,9 @@ class Head:
         """x (B, n, width); pad (B, n), True where a video has no frame: no token attends to those."""
         b, n, width = x.shape
         qkv = (x.reshape(b * n, width) @ self.w[p + "in_proj_weight"].T + self.w[p + "in_proj_bias"]).reshape(b, n, -1)
-        q, k, v = (qkv[..., i * width : (i + 1) * width].reshape(b, n, HEADS, -1).transpose(0, 2, 1, 3)
-                   for i in range(3))  # fmt: skip
+        q, k, v = (
+            qkv[..., i * width : (i + 1) * width].reshape(b, n, HEADS, -1).transpose(0, 2, 1, 3) for i in range(3)
+        )
         a = q @ k.transpose(0, 1, 3, 2) / math.sqrt(width // HEADS)
         a = np.where(pad[:, None, None, :], -np.inf, a)
         a = np.exp(a - a.max(-1, keepdims=True))

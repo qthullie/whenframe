@@ -154,8 +154,14 @@ class Listener:
         return out
 
 
-def frame_scores(times: np.ndarray, ranges: dict[int, tuple[int, int]], video_ids: np.ndarray,
-                 starts: np.ndarray, cos: np.ndarray, length: float) -> np.ndarray:  # fmt: skip
+def frame_scores(
+    times: np.ndarray,
+    ranges: dict[int, tuple[int, int]],
+    video_ids: np.ndarray,
+    starts: np.ndarray,
+    cos: np.ndarray,
+    length: float,
+) -> np.ndarray:
     """For every row (frame), the best cosine of the windows around its middle; NaN where nothing was heard.
 
     A frame stands for the second after it; a window counts for it when the frame's
@@ -217,6 +223,7 @@ class Clap:
         """Unit vectors (n, 512). One text at a time: the exported tower takes no attention mask."""
         if self._text is None:
             self._text = ort_session(self._text_path)
-        out = [self._text.run(["text_embeds"], {"input_ids": np.array([self._tokenizer.encode(t).ids])})[0]
-               for t in texts]  # fmt: skip
+        out = [
+            self._text.run(["text_embeds"], {"input_ids": np.array([self._tokenizer.encode(t).ids])})[0] for t in texts
+        ]
         return normalize(np.concatenate(out)).astype(np.float32)

@@ -17,6 +17,8 @@ import numpy as np
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".mts", ".m2ts", ".mpg", ".mpeg", ".wmv"}
 # read by ffmpeg as well; HEIC and HEIF only where ffmpeg was built to read them
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".tif", ".tiff", ".bmp"}
+QUIET = ("-v", "error", "-nostdin")  # report errors only, and leave stdin alone
+RAW_RGB = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-")  # frames as RGB bytes on stdout
 
 
 class VideoError(RuntimeError):
@@ -29,11 +31,8 @@ class VideoInfo:
 
 
 def probe(path: str | Path) -> VideoInfo:
-    cmd = [
-        "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=duration:format=duration",
-        "-of", "json", str(path),
-    ]  # fmt: skip
+    entries = "stream=duration:format=duration"
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "json", str(path)]
     out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise VideoError(f"{path}: {out.stderr.strip() or 'ffprobe failed'}")
@@ -55,11 +54,8 @@ def iter_frames(path: str | Path, fps: float = 1.0, size: int = 224, chunk: int 
     the chunk, whatever the length of the video. `seconds` stops reading there.
     """
     limit = ["-t", f"{seconds:g}"] if seconds else []
-    cmd = [
-        "ffmpeg", "-v", "error", "-nostdin", *limit, "-i", str(path), "-an", "-sn",
-        "-vf", f"fps={fps},scale={size}:{size}:flags=bilinear",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-    ]  # fmt: skip
+    resample = f"fps={fps},scale={size}:{size}:flags=bilinear"
+    cmd = ["ffmpeg", *QUIET, *limit, "-i", str(path), "-an", "-sn", "-vf", resample, *RAW_RGB]
     frame_bytes = size * size * 3
     done = 0
     with tempfile.TemporaryFile() as err, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err) as proc:
@@ -130,8 +126,8 @@ def drop_repeats(frames: np.ndarray, threshold: float = 4.0, max_gap: int = 4) -
 def read_audio(path: str | Path, rate: int, start: float = 0.0, seconds: float | None = None) -> np.ndarray:
     """The sound track from `start`, mono at `rate` Hz, float32; empty when there is none."""
     limit = ["-t", f"{seconds:.3f}"] if seconds is not None else []
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.3f}", *limit, "-i", str(path),
-           "-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]  # fmt: skip
+    mono = ["-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]  # one channel of float32 on stdout
+    cmd = ["ffmpeg", *QUIET, "-ss", f"{start:.3f}", *limit, "-i", str(path), *mono]
     run = subprocess.run(cmd, capture_output=True)
     if run.returncode == 0:
         return np.frombuffer(run.stdout, dtype=np.float32)
@@ -147,8 +143,8 @@ def is_photo(path: str | Path) -> bool:
 
 def read_photo(path: str | Path, size: int = 224) -> np.ndarray:
     """A photo as a single frame (1, size, size, 3), squashed like video frames and turned as its EXIF says."""
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-frames:v", "1",
-           "-vf", f"scale={size}:{size}:flags=bilinear", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]  # fmt: skip
+    scale = f"scale={size}:{size}:flags=bilinear"
+    cmd = ["ffmpeg", *QUIET, "-i", str(path), "-frames:v", "1", "-vf", scale, *RAW_RGB]
     run = subprocess.run(cmd, capture_output=True)
     n = size * size * 3
     if run.returncode != 0 or len(run.stdout) < n:

@@ -40,8 +40,9 @@ def test_mel_filters_are_slaney_triangles_from_50_hz_to_14_khz():
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 def test_the_sound_of_a_video(tmp_path):
     video = tmp_path / "tone.mp4"
-    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x48:d=2", "-f", "lavfi", "-i",
-           "sine=frequency=440:duration=2", "-shortest", "-c:v", "libx264", "-c:a", "aac", str(video)]  # fmt: skip
+    picture, sound = "color=c=black:s=64x48:d=2", "sine=frequency=440:duration=2"
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", sound, "-shortest"]
+    cmd += ["-c:v", "libx264", "-c:a", "aac", str(video)]
     subprocess.run(cmd, check=True)
     wave = sounds.sound(video)
     assert abs(len(wave) - 2 * sounds.RATE) < 0.1 * sounds.RATE

@@ -87,8 +87,14 @@ def near_dots(emb: np.ndarray, gaps: int, block: int = BLOCK) -> np.ndarray:
     return out
 
 
-def fuse(clips: Clips, cos: np.ndarray, ranking: np.ndarray, lengths: np.ndarray, alpha: float,
-         shift: np.ndarray | None = None) -> np.ndarray:  # fmt: skip
+def fuse(
+    clips: Clips,
+    cos: np.ndarray,
+    ranking: np.ndarray,
+    lengths: np.ndarray,
+    alpha: float,
+    shift: np.ndarray | None = None,
+) -> np.ndarray:
     """(1 - alpha) * each frame's ranking score + alpha * the scores of the clips around it, (rows,) -> (rows,).
 
     A clip's score: the cosine of its mean picture (`cos` averaged, over `lengths`), less the mean of its frames'

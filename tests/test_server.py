@@ -57,8 +57,12 @@ def test_thumbnails_and_byte_ranges(server):
 
 def test_unknown_videos_and_bad_requests_are_refused(server):
     base, _ = server
-    for path, code in (("/video?id=999", 404), ("/video?id=../../etc/passwd", 400), ("/thumb?video=1", 400),
-                       ("/files/a.mp4", 404)):  # fmt: skip
+    for path, code in (
+        ("/video?id=999", 404),
+        ("/video?id=../../etc/passwd", 400),
+        ("/thumb?video=1", 400),
+        ("/files/a.mp4", 404),
+    ):
         with pytest.raises(urllib.error.HTTPError) as e:
             get(base + path)
         assert e.value.code == code

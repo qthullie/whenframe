@@ -43,8 +43,10 @@ def open_library(args) -> Library:
         stored = {**vars(Settings()), **json.loads(config.read_text(encoding="utf-8"))}
         changed = [FIXED[k] for k, v in overrides.items() if stored[k] != v]
         if changed:
-            raise SystemExit(f"{args.library} was indexed with other settings: {' and '.join(changed)} need a library "
-                             "of its own (whenframe --library FOLDER ...)")  # fmt: skip
+            raise SystemExit(
+                f"{args.library} was indexed with other settings: {' and '.join(changed)} need a library "
+                "of its own (whenframe --library FOLDER ...)"
+            )
         overrides = {}
     try:
         lib = Library(args.library, Settings(**overrides) if overrides else None)
@@ -132,8 +134,10 @@ def cmd_stats(args) -> int:
         return 1
     s = lib.stats()
     size = s["index_bytes"] / 1e6
-    print(f"{s['videos']} videos ({s['hours']:.1f} h) and {s['photos']} photos, {s['embeddings']} frames indexed, "
-          f"{size:.1f} MB on disk")  # fmt: skip
+    print(
+        f"{s['videos']} videos ({s['hours']:.1f} h) and {s['photos']} photos, {s['embeddings']} frames indexed, "
+        f"{size:.1f} MB on disk"
+    )
     print(f"settings: {s['settings']}")
     return 0
 
@@ -190,8 +194,10 @@ def cmd_serve(args) -> int:
             return 2
         links.append(Immich(args.immich, key, args.immich_path))
     if not is_loopback(args.host):
-        print(f"whenframe: anyone who can reach {args.host}:{args.port} can search the library and play its videos",
-              file=sys.stderr)  # fmt: skip
+        print(
+            f"whenframe: anyone who can reach {args.host}:{args.port} can search the library and play its videos",
+            file=sys.stderr,
+        )
     lib = open_library(args)  # a new library is built as `whenframe index` builds one
     if args.watch:
         watcher = Watcher(lib, args.watch, settle=args.settle, report=print_event)
@@ -217,19 +223,33 @@ def main(argv: list[str] | None = None) -> int:
     def indexing_options(p: argparse.ArgumentParser) -> None:
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
-        p.add_argument("--no-photos", action="store_true", help="index videos only, not the photos next to them "
-                       "(fixed for a library)")  # fmt: skip
-        p.add_argument("--speech", choices=["base", "small"], default=None,
-                       help="also transcribe what is said, with this Whisper model (pip install whenframe[speech]); "
-                            "kept for the library from then on")  # fmt: skip
-        p.add_argument("--sounds", action="store_true",
-                       help="also embed the sound tracks with CLAP, to find laughter, applause, a dog barking, "
-                            "music; kept for the library from then on")  # fmt: skip
+        p.add_argument(
+            "--no-photos",
+            action="store_true",
+            help="index videos only, not the photos next to them (fixed for a library)",
+        )
+        p.add_argument(
+            "--speech",
+            choices=["base", "small"],
+            default=None,
+            help="also transcribe what is said, with this Whisper model (pip install whenframe[speech]); "
+            "kept for the library from then on",
+        )
+        p.add_argument(
+            "--sounds",
+            action="store_true",
+            help="also embed the sound tracks with CLAP, to find laughter, applause, a dog barking, "
+            "music; kept for the library from then on",
+        )
 
     def moment_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--moments", choices=["auto", "windows", "spans"], default="auto",
-                       help="windows: 10 seconds around the best frames; spans: as long as the frames match; auto "
-                            "(default): spans when most videos last over a minute")  # fmt: skip
+        p.add_argument(
+            "--moments",
+            choices=["auto", "windows", "spans"],
+            default="auto",
+            help="windows: 10 seconds around the best frames; spans: as long as the frames match; auto "
+            "(default): spans when most videos last over a minute",
+        )
         p.add_argument("--as-typed", action="store_true", help="search a French description without translating it")
 
     def watching_options(p: argparse.ArgumentParser) -> None:
@@ -264,14 +284,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--watch", nargs="+", metavar="FOLDER", help="also keep the library in step with these folders")
     watching_options(p)
     indexing_options(p)  # for a library served for the first time, and what --watch indexes
-    p.add_argument("--jellyfin", metavar="URL", help="link each moment to its video in this Jellyfin server "
-                   "(API key in $JELLYFIN_API_KEY)")  # fmt: skip
-    p.add_argument("--jellyfin-path", action="append", type=path_pair, metavar="HERE=THERE",
-                   help="a folder as whenframe sees it, and as Jellyfin does (repeatable)")  # fmt: skip
-    p.add_argument("--immich", metavar="URL", help="link each moment to its video or photo in this Immich server "
-                   "(API key in $IMMICH_API_KEY)")  # fmt: skip
-    p.add_argument("--immich-path", action="append", type=path_pair, metavar="HERE=THERE",
-                   help="a folder as whenframe sees it, and as Immich does (repeatable)")  # fmt: skip
+    p.add_argument(
+        "--jellyfin",
+        metavar="URL",
+        help="link each moment to its video in this Jellyfin server (API key in $JELLYFIN_API_KEY)",
+    )
+    p.add_argument(
+        "--jellyfin-path",
+        action="append",
+        type=path_pair,
+        metavar="HERE=THERE",
+        help="a folder as whenframe sees it, and as Jellyfin does (repeatable)",
+    )
+    p.add_argument(
+        "--immich",
+        metavar="URL",
+        help="link each moment to its video or photo in this Immich server (API key in $IMMICH_API_KEY)",
+    )
+    p.add_argument(
+        "--immich-path",
+        action="append",
+        type=path_pair,
+        metavar="HERE=THERE",
+        help="a folder as whenframe sees it, and as Immich does (repeatable)",
+    )
     p.set_defaults(fn=cmd_serve)
     sub.add_parser("stats", help="what the library contains").set_defaults(fn=cmd_stats)
     sub.add_parser("compact", help="reclaim space left by re-indexed or removed videos").set_defaults(fn=cmd_compact)

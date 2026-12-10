@@ -171,8 +171,7 @@ def test_the_correction_is_computed_when_indexing_and_moves_with_its_rows(videos
     lib.remove(videos / "a.mp4")
     lib.compact()
     _, embs, _ = lib.snapshot()
-    np.testing.assert_allclose(np.fromfile(path, dtype=np.float32), qbank.offsets(embs["toy"], bank, 50.0),
-                               atol=1e-6)  # fmt: skip
+    np.testing.assert_allclose(np.fromfile(path, dtype=np.float32), qbank.offsets(embs["toy"], bank, 50.0), atol=1e-6)
     assert Searcher(lib).search("green", k=1)[0].path.endswith("b.mp4")
 
 
@@ -200,8 +199,8 @@ class SentenceToy(ToyEncoder):
     """The toy encoder, reading a sentence as the mean of the colours it names."""
 
     def encode_texts(self, texts):
-        x = np.array([np.mean([COLORS[w] for w in t.replace(",", " ").split() if w in COLORS], axis=0)
-                      for t in texts], dtype=np.float64) - 100.0  # fmt: skip
+        means = [np.mean([COLORS[w] for w in t.replace(",", " ").split() if w in COLORS], axis=0) for t in texts]
+        x = np.array(means, dtype=np.float64) - 100.0
         return x / np.linalg.norm(x, axis=1, keepdims=True)
 
 
