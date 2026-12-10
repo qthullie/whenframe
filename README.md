@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/whenframe/"><img src="https://img.shields.io/pypi/v/whenframe?logo=pypi&amp;logoColor=white" alt="whenframe on PyPI"></a>
+  <a href="https://huggingface.co/qthullie/whenframe"><img src="https://img.shields.io/badge/Hugging%20Face-model-ffcc4d?logo=huggingface&amp;logoColor=black" alt="The model on Hugging Face"></a>
+</p>
+
+<p align="center">
   <a href="https://qthullie.github.io/whenframe/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site-dark.webp">
@@ -163,6 +168,8 @@ The videos are not redistributed. Their authors are credited in
 [the release](https://github.com/qthullie/whenframe/releases/tag/models-5), and
 the licences of every component are listed in
 [credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md).
+The model's files and its card are also on
+[Hugging Face](https://huggingface.co/qthullie/whenframe).
 
 ## Licence
 

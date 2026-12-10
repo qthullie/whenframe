@@ -2,6 +2,13 @@
 
 All notable changes to whenframe.
 
+## Unreleased
+
+### Added
+
+- **On Hugging Face**: the model's files and its card, with the test
+  results, at [huggingface.co/qthullie/whenframe](https://huggingface.co/qthullie/whenframe).
+
 ## 0.3.0
 
 ### Changed
