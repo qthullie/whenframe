@@ -25,7 +25,7 @@ def jellyfin():
         def log_message(self, *args):
             pass
 
-        def do_GET(self):  # noqa: N802
+        def do_GET(self):
             url = urllib.parse.urlparse(self.path)
             query = dict(urllib.parse.parse_qsl(url.query))
             seen.append((url.path, query, self.headers.get("Authorization")))

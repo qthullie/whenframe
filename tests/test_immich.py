@@ -22,7 +22,7 @@ def immich():
         def log_message(self, *args):
             pass
 
-        def do_POST(self):  # noqa: N802
+        def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append((self.path, body, self.headers.get("x-api-key")))
             if self.headers.get("x-api-key") != "secret":

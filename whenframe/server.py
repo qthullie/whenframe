@@ -130,7 +130,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
         def fail(self, status: HTTPStatus) -> None:
             self.send(status, status.phrase.encode(), "text/plain; charset=utf-8")
 
-        def do_HEAD(self) -> None:  # noqa: N802
+        def do_HEAD(self) -> None:
             self.do_GET()
 
         def addressed_here(self) -> bool:
@@ -141,9 +141,10 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
             name = host[: host.find("]") + 1] if host.startswith("[") else host.split(":")[0]
             return name in LOCAL_NAMES
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             if not self.addressed_here():
-                return self.fail(HTTPStatus.FORBIDDEN)
+                self.fail(HTTPStatus.FORBIDDEN)
+                return
             url = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
@@ -169,7 +170,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
                 self.fail(HTTPStatus.BAD_REQUEST)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the browser moved on
-            except Exception as e:  # noqa: BLE001 - one request failing must not stop the server
+            except Exception as e:  # noqa: BLE001 (one request failing must not stop the server)
                 print(f"whenframe: {url.path} failed: {e!r}", file=sys.stderr, flush=True)
                 with contextlib.suppress(OSError):
                     self.fail(HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -177,7 +178,8 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
         def video(self, video: int) -> None:
             path = app.paths().get(video)
             if path is None or not Path(path).is_file():
-                return self.fail(HTTPStatus.NOT_FOUND)
+                self.fail(HTTPStatus.NOT_FOUND)
+                return
             size = Path(path).stat().st_size
             kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
             start, end = 0, size - 1
@@ -187,7 +189,8 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
                 start = int(first) if first else max(size - int(last), 0)
                 end = int(last) if first and last else size - 1
                 if start > end or start >= size:
-                    return self.send(416, b"", kind, {"Content-Range": f"bytes */{size}"})
+                    self.send(416, b"", kind, {"Content-Range": f"bytes */{size}"})
+                    return
                 end = min(end, size - 1)
             self.send_response(206 if ranged else 200)
             self.send_header("Content-Type", kind)

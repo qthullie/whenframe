@@ -58,4 +58,5 @@ line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+# BLE: a broad `except` is marked as meant; RUF100: no noqa comment outlives its reason
+select = ["E", "F", "I", "B", "UP", "BLE", "C4", "PIE", "RET", "RUF100"]

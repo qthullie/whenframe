@@ -19,9 +19,9 @@ from pathlib import Path
 # ONNX Runtime 1.29 sends usage telemetry to Microsoft unless told not to; nothing should leave the machine
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
-import numpy as np  # noqa: E402
-import onnxruntime as ort  # noqa: E402
-from tokenizers import Tokenizer  # noqa: E402
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,8 @@ class ModelSpec:
     context: float = 0.0
 
 
+# the tokenizer, from PE core's own repository
+PE_CORE = "https://huggingface.co/timm/PE-Core-S-16-384/resolve/3249a38eb1c432ec19231c6fe1774acb6a4e4efe"
 RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # the text tower
 RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  # the image tower and the order head
 MODEL = "pe-core-s16-240-open"
@@ -76,14 +78,14 @@ MODELS = {
         bank_beta=20.0,
         bank_lambda=0.5,
         spans_lambda=0.5,
+        # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
         speech_pad=5.0,
-        sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
+        sound_weight=1.5,
         context=0.5,
         sources=(
             (
                 "tokenizer.json",
-                "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
-                "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
+                f"{PE_CORE}/tokenizer.json",
                 "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c",
             ),
             (
@@ -138,7 +140,7 @@ def download(url: str, dest: Path, sha256: str = "") -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:  # noqa: S310 (fixed hosts)
+    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
         while chunk := r.read(1 << 20):
             f.write(chunk)
             h.update(chunk)

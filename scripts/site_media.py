@@ -40,7 +40,7 @@ def download(url: str, dest: Path) -> None:
     tmp = dest.with_suffix(dest.suffix + ".part")
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:  # noqa: S310 (fixed host)
+            with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
                 while chunk := r.read(1 << 20):
                     f.write(chunk)
             tmp.replace(dest)

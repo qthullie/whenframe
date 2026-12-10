@@ -40,7 +40,7 @@ class Jellyfin(MediaServer):
         req = urllib.request.Request(
             f"{self.url}{endpoint}?{query}", headers={"Authorization": f'MediaBrowser Token="{self.key}"'}
         )
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (the user's own server)
+        with urllib.request.urlopen(req, timeout=30) as r:
             return json.load(r)
 
     def _load(self) -> None:

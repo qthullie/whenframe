@@ -41,7 +41,7 @@ class Immich(MediaServer):
             method="POST",
             headers={"x-api-key": self.key, "Content-Type": "application/json", "Accept": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (the user's own server)
+        with urllib.request.urlopen(req, timeout=30) as r:
             return json.load(r)
 
     def _find(self, theirs: str) -> str | None:

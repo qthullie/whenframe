@@ -217,7 +217,7 @@ class Library:
             if before:  # a changed file: what was heard and said in the old one goes
                 with self._lock:
                     for table in ("heard", "transcribed"):
-                        self.db.execute(f"delete from {table} where video_id = ?", before)  # noqa: S608
+                        self.db.execute(f"delete from {table} where video_id = ?", before)
                     self.db.commit()
         if self.needs_sounds(path):
             video = video or self._video(path)
@@ -368,7 +368,7 @@ class Library:
             row = self.db.execute("select id from videos where path = ?", (str(Path(path).resolve()),)).fetchone()
             if row:
                 for table in ("speech", "transcribed", "sound", "heard"):
-                    self.db.execute(f"delete from {table} where video_id = ?", row)  # noqa: S608 (fixed names)
+                    self.db.execute(f"delete from {table} where video_id = ?", row)
                 self.db.execute("delete from videos where id = ?", row)
             self.db.commit()
             self._cache = None
