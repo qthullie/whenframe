@@ -1,9 +1,12 @@
 // whenframe in the browser: the videos and photos dropped on the page are read here (frames.js), embedded by the
 // model's image tower (onnxruntime-web, on the graphics card through WebGPU when the browser has it), kept in this
-// browser (IndexedDB) and searched as the tool searches (search.js, order.js). Nothing is sent anywhere.
+// browser (IndexedDB) and searched as the tool searches (search.js, order.js). Nothing is sent anywhere. The page's
+// search box searches them once there are some (target.js); someone's phone (app.js) otherwise.
 
 import { frames, photo, pixels } from "./frames.js";
+import { bytes, runtime, textTower, wantsGpu } from "./runtime.js";
 import { MODEL, bankOffsets, clauses, npy, search, searchOrdered } from "./search.js";
+import { setTarget, target } from "./target.js";
 
 const $ = (id) => document.getElementById(id);
 const BATCH = 16, THUMB = 180;
@@ -16,10 +19,9 @@ const THEMES = ["dog", "beach", "cooking", "dancing", "fireworks", "cat", "socce
 const URLS = {
   vision: "models/pe-core-s16-240-open-vision-web.onnx",
   order: "models/pe-core-s16-240-open-order-web.onnx",
-  text: "models/pe-core-s16-240-text-web.onnx",
-  merges: "models/pe-core-s16-240-merges.txt",
   bank: "models/bank-pe-core-s16-240.npy",
 };
+const HINT = "Describe a moment in your videos, in English. Two in order? Write “A, then B”.";
 const VERSION = 1;  // of what is kept for a file: another version indexes the file again
 const VIDEO = /\.(mp4|m4v|mov|webm|mkv|ogv|avi|3gp)$/i, IMAGE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 
@@ -37,11 +39,19 @@ const el = (tag, cls, text) => {
   return e;
 };
 
+const mine = () => target() === "yours";  // the visitor's library is the one the search box searches
+
 function status(text, { warn = false, share = null } = {}) {
-  $("status").textContent = text;
-  $("status").classList.toggle("warn", warn);
-  $("bar").hidden = share === null;
-  if (share !== null) $("bar").firstElementChild.style.width = `${Math.round(100 * share)}%`;
+  // the reading of the files, under the place where they are dropped
+  $("y-status").textContent = text;
+  $("y-status").classList.toggle("warn", warn);
+  $("y-bar").hidden = share === null;
+  if (share !== null) $("y-bar").firstElementChild.style.width = `${Math.round(100 * share)}%`;
+}
+
+function say(text) {
+  // a line about the search, above the results, while the visitor's library is the one searched
+  if (mine()) $("status").textContent = text;
 }
 
 // ---- what the browser keeps ----
@@ -75,31 +85,9 @@ const forget = async () => {
 
 // ---- the model ----
 
-async function bytes(url, progress) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const total = Number(r.headers.get("content-length")) || 0, reader = r.body.getReader(), parts = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    progress(got, total);
-  }
-  const out = new Uint8Array(got);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
-
 function load() {
   if (!models) {
     models = (async () => {
-      const [ort, clip] = await Promise.all([import("./ort/ort.webgpu.min.mjs"), import("./clip.js")]);
-      ort.env.wasm.wasmPaths = new URL("ort/", location.href).href;
-      ort.env.logLevel = "error";  // not its notes on which operations stay on the processor
-      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1;
       const sizes = {}, got = {};
       const progress = (name) => (n, total) => {
         got[name] = n;
@@ -108,14 +96,15 @@ function load() {
         status(`Downloading whenframe's model, once (then your browser keeps it): ${Math.round(have / 1e6)} of about 100 MB`,
                { share: Math.min(1, have / Math.max(all, 1e8)) });
       };
-      const [vision, order, textModel, bankBytes] = await Promise.all([
-        bytes(URLS.vision, progress("vision")), bytes(URLS.order, progress("order")),
-        bytes(URLS.text, progress("text")), bytes(URLS.bank, progress("bank")),
+      // the text tower is shared with someone's phone: already there if a description was typed for it
+      const [{ ort }, vision, order, bankBytes, text] = await Promise.all([
+        runtime(), bytes(URLS.vision, progress("vision")), bytes(URLS.order, progress("order")),
+        bytes(URLS.bank, progress("bank")), textTower(progress("text")),
       ]);
       status("Starting the model…", { share: 1 });
       let ep = "wasm";
       let visionSession = null, orderSession = null;
-      if (navigator.gpu && !new URLSearchParams(location.search).has("cpu")) {  // ?cpu: the processor only
+      if (wantsGpu()) {
         try {
           visionSession = await ort.InferenceSession.create(vision, { executionProviders: ["webgpu"], logSeverityLevel: 3 });
           orderSession = await ort.InferenceSession.create(order, { executionProviders: ["webgpu"], logSeverityLevel: 3 });
@@ -127,7 +116,6 @@ function load() {
       }
       visionSession ??= await ort.InferenceSession.create(vision, { executionProviders: ["wasm"], logSeverityLevel: 3 });
       orderSession ??= await ort.InferenceSession.create(order, { executionProviders: ["wasm"], logSeverityLevel: 3 });
-      const text = await clip.TextTower.load(ort, textModel, URLS.merges);
       const bank = npy(bankBytes.buffer).data;
       status(ep === "webgpu" ? "The model is ready, on your graphics card (WebGPU)."
                              : "The model is ready, on the processor (this browser has no WebGPU).");
@@ -212,8 +200,10 @@ async function add(list) {
       }
       done++;
       build();
+      if (records.length) setTarget("yours");
     }
     build();
+    if (records.length) setTarget("yours");
     const took = (performance.now() - t0) / 1000;
     const summary = read ? `Read ${read} file${read > 1 ? "s" : ""} in ${took.toFixed(0)} s` +
                          (seconds ? ` (${(seconds / took).toFixed(0)} s of video a second, ${m.ep === "webgpu" ? "WebGPU" : "processor"}).` : ".")
@@ -244,19 +234,31 @@ function build() {
   lib = { items, emb, times, offsets };
   const videos = records.filter((r) => r.kind === "video"), minutes = videos.reduce((a, r) => a + r.duration, 0) / 60;
   const playable = records.filter((r) => files.has(r.key)).length;
-  $("lib").hidden = !records.length;
-  $("libtext").textContent = `This browser keeps ${videos.length} video${videos.length === 1 ? "" : "s"} (${minutes.toFixed(0)} min)` +
+  $("y-lib").hidden = !records.length;
+  $("y-libtext").textContent = `This browser keeps ${videos.length} video${videos.length === 1 ? "" : "s"} (${minutes.toFixed(0)} min)` +
     ` and ${records.length - videos.length} photo${records.length - videos.length === 1 ? "" : "s"}; ${playable} can be played now.`;
-  $("q").disabled = $("go").disabled = !records.length;
-  $("hint").textContent = records.length
-    ? "Describe a moment in English. Two in order? Write “A, then B”."
-    : "Index a few videos first.";
+  $("target").hidden = !records.length;
+  $("to-yours").textContent = `Your videos · ${records.length}`;
+  $("to-yours").classList.toggle("on", mine());
+  $("to-demo").classList.toggle("on", !mine());
+}
+
+function refresh() {
+  // the visitor's library just became the one searched: what the box holds, searched there, unless it is one of
+  // someone's phone's suggestions
+  const box = $("q");
+  if (box.dataset.example) { box.value = ""; delete box.dataset.example; }
+  const q = box.value.trim();
+  $("results").replaceChildren();
+  if (q && records.length) ask(q).catch((err) => status(`The search failed: ${err.message}`, { warn: true }));
+  else say(records.length ? HINT : "");
 }
 
 // ---- the search ----
 
 async function ask(query) {
   const m = await load();
+  if (!mine()) return;
   const parts = clauses(query);
   const t0 = performance.now();
   const q = await m.text.embed(query);
@@ -269,17 +271,17 @@ async function ask(query) {
   } else {
     hits = search(lib, q, 24);
   }
-  show(hits, parts, performance.now() - t0);
+  if (mine()) show(hits, parts, performance.now() - t0);
 }
 
 function show(hits, parts, ms) {
   shown.splice(0).forEach((u) => URL.revokeObjectURL(u));
   const grid = $("results");
   grid.replaceChildren();
-  $("hint").textContent = hits.length
+  say(hits.length
     ? `${hits.length} moment${hits.length > 1 ? "s" : ""} in ${ms.toFixed(0)} ms` +
       (parts ? ` — “${parts[0]}”, then “${parts[1]}”, placed by the order head.` : ".")
-    : "Nothing matches well enough: try other words.";
+    : "Nothing matches well enough: try other words.");
   for (const h of hits) {
     const it = lib.items[h.item], rec = records.find((r) => r.key === it.key);
     const card = el("div", "card");
@@ -304,7 +306,7 @@ function show(hits, parts, ms) {
 
 function play(it, h) {
   const file = files.get(it.key);
-  if (!file) { status(`Drop ${it.name} on the page again to play it: the browser keeps what it learnt, not the file.`, { warn: true }); return; }
+  if (!file) { say(`Drop ${it.name} on the page again to play it: the browser keeps what it learnt, not the file.`); return; }
   const url = URL.createObjectURL(file), body = $("pbody");
   $("ptitle").textContent = it.name;
   $("pwhen").textContent = it.duration ? `${clock(h.start)} – ${clock(h.end)}` : "";
@@ -356,11 +358,11 @@ async function folderFiles(dir, out = []) {
 
 function wire() {
   const drop = $("drop");
-  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("over")));
-  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) drop.classList.remove("over"); });
   document.addEventListener("drop", async (e) => {
     e.preventDefault();
+    drop.classList.remove("over");
     const items = [...(e.dataTransfer?.items || [])].filter((i) => i.kind === "file");
     const list = (await Promise.all(items.map(entries))).flat();
     add(list.length ? list : [...(e.dataTransfer?.files || [])]);
@@ -381,14 +383,21 @@ function wire() {
   $("ask").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = $("q").value.trim();
-    if (q && lib) ask(q).catch((err) => status(`The search failed: ${err.message}`, { warn: true }));
+    if (mine() && q && lib) ask(q).catch((err) => status(`The search failed: ${err.message}`, { warn: true }));
+  });
+  $("to-yours").addEventListener("click", () => setTarget("yours"));
+  $("to-demo").addEventListener("click", () => setTarget("demo"));
+  document.addEventListener("whenframe:target", () => {
+    $("to-yours").classList.toggle("on", mine());
+    $("to-demo").classList.toggle("on", !mine());
+    if (mine()) refresh();
   });
   $("pclose").addEventListener("click", () => $("player").close());
   $("forget").addEventListener("click", async () => {
     await forget();
     records = [];
     build();
-    $("results").replaceChildren();
+    setTarget("demo");
     status("Forgotten: nothing of your videos is kept in this browser any more.");
   });
 }
@@ -419,11 +428,11 @@ async function samples() {
     return new File([blob], x.file, { type: blob.type || "video/mp4", lastModified: 0 });
   }));
   await add(list);
-  const chips = $("chips");
+  const chips = $("y-chips");
   chips.replaceChildren(...TRIES.map((q) => {
     const c = el("button", "chip", q);
     c.type = "button";
-    c.addEventListener("click", () => { $("q").value = q; $("ask").requestSubmit(); });
+    c.addEventListener("click", () => { $("q").value = q; delete $("q").dataset.example; $("ask").requestSubmit(); });
     return c;
   }));
   chips.hidden = false;
@@ -438,7 +447,8 @@ async function start() {
   }
   build();
   if (records.length) {
-    status("Your library from your last visit is here: search it, or drop more files.");
+    setTarget("yours");  // a returning visitor finds their own library first
+    say("Your library from your last visit is here: describe a moment in it, or drop more files.");
     load();  // the model, from the browser's cache: the first search does not wait for it
     const dirs = await folders().catch(() => []);
     if (dirs.length && "showDirectoryPicker" in window) {
