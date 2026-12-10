@@ -36,7 +36,7 @@ Changelog = "https://github.com/qthullie/whenframe/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 # Whisper on the CPU, to search what is said (whenframe index --speech base)
 speech = ["faster-whisper>=1.1"]
-dev = ["pytest>=7", "ruff>=0.5", "onnx>=1.15"]
+dev = ["pytest>=7", "ruff>=0.5", "mypy>=2.4", "onnx>=1.15"]
 
 [project.scripts]
 whenframe = "whenframe.cli:main"
@@ -49,7 +49,7 @@ include = ["whenframe*"]
 
 [tool.setuptools.package-data]
 "whenframe.data" = ["*.npy", "*.onnx", "NOTICE"]
-whenframe = ["web/*.html"]
+whenframe = ["web/*.html", "py.typed"]
 
 [tool.ruff]
 line-length = 120
@@ -67,3 +67,12 @@ mypy-init-return = true  # an __init__ whose arguments are typed returns None
 # the package logs; the command line and the scripts print
 "whenframe/cli.py" = ["T201"]
 "scripts/*" = ["T201"]
+
+[tool.mypy]
+files = ["whenframe"]
+strict = true
+
+[[tool.mypy.overrides]]
+# shipped without type information; faster-whisper is an optional dependency
+module = ["onnxruntime.*", "openvino.*", "faster_whisper.*"]
+ignore_missing_imports = true

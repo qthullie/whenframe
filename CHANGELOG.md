@@ -8,6 +8,9 @@ All notable changes to whenframe.
 
 - **On Hugging Face**: the model's files and its card, with the test
   results, at [huggingface.co/qthullie/whenframe](https://huggingface.co/qthullie/whenframe).
+- **Type information.** The package is checked with mypy in strict mode and
+  ships a `py.typed` marker: code that uses it is type-checked against its
+  annotations.
 
 ### Changed
 

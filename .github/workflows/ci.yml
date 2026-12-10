@@ -19,6 +19,8 @@ jobs:
         run: |
           python -m ruff check .
           python -m ruff format --check .
+      - name: Types
+        run: python -m mypy
       # The tests use generated videos and a toy encoder: no model download, no network.
       - name: Tests
         run: python -m pytest -q
