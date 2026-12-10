@@ -29,6 +29,9 @@ All notable changes to whenframe.
 
 ### Added
 
+- **A picture when the link is shared.** Posted on LinkedIn, X, Slack or
+  Discord, whenframe's address now shows the page as it opens, beside its
+  name (`site/og.jpg`, 1200×630, in the page's Open Graph tags).
 - **Your own videos, in your browser**: drop videos and photos on the
   page, describe a moment, jump to it. The browser reads the
   files and runs whenframe's model itself (onnxruntime-web, on the graphics
