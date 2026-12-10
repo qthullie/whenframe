@@ -2,7 +2,8 @@
 
 1. One matrix-vector product scores every indexed frame against the query.
 2. Frames that match almost any description are marked down (query-bank
-   normalisation, see bank.py).
+   normalisation, see bank.py), and each frame's score is mixed with the
+   scores of the clips of a few seconds around it (context.py).
 3. When the videos were transcribed, the words of the query that are said
    around a frame add to its score (speech.py); when their sound tracks were
    embedded, so does CLAP's score of what is heard around it (sounds.py); with
@@ -14,7 +15,9 @@
    head instead (order.py).
 6. All moments are ranked together.
 
-The defaults were chosen on DiDeMo training videos.
+The defaults were chosen on DiDeMo training videos; the weight of the clips
+around each frame on the tuning sets of Charades-STA, YouCook2 and UnAV-100
+too.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from . import bank as qbank
-from . import order, sounds, translate
+from . import context, order, sounds, translate
 from .encoder import MODELS
 from .half import BLOCK, to_float32
 from .library import Library, Video
@@ -44,6 +47,7 @@ class SearchConfig:
     bank: float = 1.0  # strength of the query-bank correction, times each model's tuned strength; 0 turns it off
     beta: float | None = None  # replaces each model's tuned beta when set
     shortlist: int = 64  # videos examined in detail
+    context: float | None = None  # replaces the model's tuned weight of the clips around each frame when set; 0: off
     # for "spans"
     step: float = 0.5  # seconds per grid cell
     sigma: float = 0.0  # smoothing, in grid cells
@@ -137,6 +141,8 @@ class Searcher:
         banks = banks or {}
         self.banks = {m: banks[m] if m in banks else qbank.load(m) for m in self.models}
         self._offsets: dict[str, tuple[int, np.ndarray]] = {}  # by model: (library generation, offsets)
+        # the clips of a state of the library: (its times, clips, their lengths, {strength: shift})
+        self._clips: tuple[np.ndarray, context.Clips, np.ndarray, dict[float, np.ndarray]] | None = None
         self._english: dict[str, str] = {}
 
     def searched_as(self, query: str) -> str:
@@ -198,6 +204,34 @@ class Searcher:
         strength = self.config.bank * self._tuned(model)[1]
         return raw[model] if off is None else raw[model] - strength * off
 
+    def context_weight(self) -> float:
+        """The weight of the clips around each frame in its score: as configured, or as tuned for the model."""
+        if self.config.context is not None:
+            return self.config.context
+        spec = MODELS.get(self.models[0])
+        return spec.context if spec is not None else 0.0
+
+    def in_context(self, ranking: np.ndarray, raw: dict[str, np.ndarray], snapshot) -> np.ndarray:
+        """The ranking scores mixed with those of the clips around each frame (context.py). The clips of a state of
+        the library are laid out once, when it is first searched."""
+        alpha = self.context_weight()
+        if alpha <= 0:
+            return ranking
+        videos, embs, times = snapshot
+        model = self.models[0]
+        if self._clips is None or self._clips[0] is not times:
+            clips = context.layout(times, [v.start for v in videos], [v.count for v in videos])
+            self._clips = (times, clips, clips.lengths(embs[model]), {})
+        _, clips, lengths, shifts = self._clips
+        off = self.offsets(model)
+        if off is None:
+            return context.fuse(clips, raw[model], ranking, lengths, alpha)
+        # the query bank's corrections are the same for every description: their share is worked out once
+        strength = self.config.bank * self._tuned(model)[1]
+        if strength not in shifts:
+            shifts[strength] = context.clips_shift(clips, strength * off)
+        return context.fuse(clips, raw[model], ranking, lengths, alpha, shifts[strength])
+
     def video_moments(self, video: Video, scores: np.ndarray, times: np.ndarray) -> list[Span]:
         c = self.config
         sl = slice(video.start, video.start + video.count)
@@ -237,7 +271,8 @@ class Searcher:
 
     def search(self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None,
                heard: np.ndarray | None = None) -> list[Hit]:  # fmt: skip
-        videos, embs, times = self.library.snapshot()
+        snapshot = self.library.snapshot()
+        videos, embs, times = snapshot
         if not videos:
             return []
         query = self.searched_as(query)
@@ -245,7 +280,7 @@ class Searcher:
         head = order.head_for(self.models[0]) if parts else None
         clause_emb = self.library.encoder_for(self.models[0]).encode_texts(parts) if head else None
         raw = self.frame_scores(query) if scores is None else scores
-        ranking = self.ranking_scores(raw)
+        ranking = self.in_context(self.ranking_scores(raw), raw, snapshot)
         extra, segments = self.speech_scores(query, ranking, videos, times)
         # what is heard and what is seen are added as standardised scores, with the tuned weight
         loud = self.sound_scores(query, videos, times, heard)

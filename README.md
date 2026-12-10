@@ -91,8 +91,9 @@ beforehand, is under way.
    (PE core S/16, 8-bit, OpenVINO on the CPU). A frame that barely changed is
    skipped.
 2. A description is embedded by its text tower. Frames that match almost any
-   description (a dim room, an empty sky) are marked down, and moments are
-   placed around each video's best frames.
+   description (a dim room, an empty sky) are marked down, each frame is
+   judged with the few seconds around it, and moments are placed around each
+   video's best frames.
 3. A description of two events in order is split into its clauses. The
    **order head**, a small transformer run with numpy, reads the frames with
    both clauses and places the moment whose start shows the first and whose

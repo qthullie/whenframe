@@ -1,8 +1,11 @@
 // whenframe in the browser: someone's phone library (library.json), indexed once by the tool with its model
 // (scripts/site.py, as `whenframe index` does) and searched here the way the tool searches it: the model's
-// cosine minus its query-bank offset; ten-second windows around a video's best frames, a photo as its own moment. The
+// cosine minus its query-bank offset, mixed with the scores of the clips around each frame (search.js, as
+// whenframe/context.py); ten-second windows around a video's best frames, a photo as its own moment. The
 // suggestions were embedded by the tool; a description of the visitor's own is embedded here, by the model's text
 // tower (clip.js, onnxruntime-web), as the tool embeds it: it is downloaded the first time, and nothing is sent.
+import { MODEL, inContext } from "./search.js";
+
 const DATA = "data/", MEDIA = "media/";
 const HIDDEN_BELOW = 0.005;  // moments shown as "0 %" sure say nothing: left out, as the tool leaves them out
 const SHORTLIST = 64;  // files examined in detail, as the tool's search does
@@ -10,6 +13,7 @@ const SHOWN = 24, GALLERY = 30;
 const $ = (id) => document.getElementById(id);
 
 let meta, models, suggestions, rowsOf;
+let clipLibrary = null;  // the library as search.js reads it for the clips around each frame (null: rows not in order)
 let playing = null;  // the moment being played in the dialog, which stops at its end; null for a whole video
 let asked = 0;  // the latest description asked for: an older one embedded late is dropped
 let tower = null;  // the text tower, once its loading has started (a promise)
@@ -49,13 +53,15 @@ function tile(row) {
 function search(qs) {
   // qs: the description embedded by the model (meta.models holds one): each frame's cosine minus its offset
   const m = models[0], q = qs[0], n = meta.count, d = m.dim;
-  const cos = new Float64Array(n), ranking = new Float64Array(n);
+  const cos = new Float64Array(n);
+  let ranking = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     let s = 0;
     for (let j = 0, o = i * d; j < d; j++) s += m.frames[o + j] * q[j];
     cos[i] = s;
     ranking[i] = s - m.offsets[i];
   }
+  if (clipLibrary) ranking = inContext(clipLibrary, cos, ranking, MODEL.context);
   const best = meta.items.map((_, f) => Math.max(...rowsOf[f].map((i) => ranking[i])));
   const order = best.map((_, f) => f).sort((a, b) => best[b] - best[a]).slice(0, SHORTLIST);
   const out = [], W = meta.window;
@@ -344,6 +350,11 @@ async function start() {
   }));
   rowsOf = meta.items.map(() => []);
   meta.item.forEach((f, i) => rowsOf[f].push(i));
+  // the clips around each frame need each file's rows one after the other, as the tool keeps them
+  if (rowsOf.every((rows) => rows.length && rows.every((r, j) => r === rows[0] + j))) {
+    clipLibrary = { items: rowsOf.map((rows) => ({ start: rows[0], count: rows.length })), times: meta.times,
+                    emb: models[0].frames };
+  }
   if (meta.text_tower) {
     $("ask").hidden = false;
     $("privacy").hidden = false;

@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -118,6 +119,23 @@ def test_the_query_bank_marks_down_frames_that_match_everything(videos, tmp_path
     grey, red = off[a.start + np.flatnonzero(t == 0)[0]], off[a.start + np.flatnonzero(t == 6)[0]]
     assert grey > red  # a.mp4 is grey, then red from 6 s
     assert np.array_equal(lib.offsets("toy", bank, 10.0), off)  # kept on disk, not recomputed
+
+
+def test_a_frame_shown_for_seconds_ranks_above_the_same_frame_flashed(tmp_path):
+    make_video(str(tmp_path / "flash.mp4"), [("grey", 4), ("red", 1), ("grey", 4)])
+    make_video(str(tmp_path / "held.mp4"), [("grey", 4), ("red", 4), ("grey", 4)])
+    lib = Library(tmp_path / "lib", Settings(model="toy"), encoder=ToyEncoder())
+    lib.add(tmp_path / "flash.mp4")
+    config = SearchConfig(window=4.0, per_video=1)
+    searcher = Searcher(lib, replace(config, context=0.5))
+    assert Searcher(lib, config).context_weight() == 0.0  # off for a model never tuned
+    assert searcher.search("red", k=1)[0].path.endswith("flash.mp4")
+    lib.add(tmp_path / "held.mp4")  # the clips are laid out again for the new state of the library
+    plain = {Path(h.path).stem: h.score for h in Searcher(lib, config).search("red", k=2)}
+    mixed = {Path(h.path).stem: h.score for h in searcher.search("red", k=2)}
+    # the one red frame of each video is kept and matches as well; around it, red lasts 4 s in one and 1 s in the other
+    assert abs(plain["held"] - plain["flash"]) < 0.05
+    assert mixed["held"] - mixed["flash"] > 0.2
 
 
 def test_unchanged_videos_are_not_indexed_twice_and_compaction_keeps_results(videos, tmp_path):

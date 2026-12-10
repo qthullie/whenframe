@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { bestWindow, clauses, focus } from "../order.js";
-import { eachSecond, halves, npy, search } from "../search.js";
+import { eachSecond, halves, npy, scores, search } from "../search.js";
 
 const grid = (rows, cols, f) => Float32Array.from({ length: rows * cols }, (_, k) => f(Math.floor(k / cols), k % cols));
 
@@ -43,7 +43,8 @@ test("each second reads the last frame kept by then", () => {
   assert.deepEqual(seconds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
-test("moments are moments.windows', ranked across the videos", () => {
+// two toy videos of 30 and 8 frames, a frame a second, with 4-dimensional embeddings padded to the model's 512
+function toyLibrary() {
   const video = (n, phase) => {
     const e = grid(n, 4, (i, j) => Math.cos(0.3 * i * (j + 1) + phase + j));
     for (let i = 0; i < n; i++) {
@@ -61,9 +62,13 @@ test("moments are moments.windows', ranked across the videos", () => {
     offsets: Float32Array.from({ length: 38 }, (_, i) => 0.01 * Math.sin(i)),
   };
   const q = Float32Array.from([1, 0.5, 0, 0].map((x) => x / Math.hypot(1, 0.5)));
-  // the model's own dimension is 512: pad the toy vectors with zeros
-  const pad = (x, n) => { const out = new Float32Array((x.length / 4) * 512); for (let i = 0; i < x.length / 4; i++) out.set(x.subarray(4 * i, 4 * i + 4), 512 * i); return out; };
-  const got = search({ ...lib, emb: pad(lib.emb, 38) }, pad(q, 1));
+  const pad = (x) => { const out = new Float32Array((x.length / 4) * 512); for (let i = 0; i < x.length / 4; i++) out.set(x.subarray(4 * i, 4 * i + 4), 512 * i); return out; };
+  return { lib: { ...lib, emb: pad(lib.emb) }, q: pad(q) };
+}
+
+test("moments are moments.windows', ranked across the videos", () => {
+  const { lib, q } = toyLibrary();
+  const got = search(lib, q, 24, 0);  // the frames' own scores, without the clips around them
   const want = [["a.mp4", 12.5, 22.5, 0.944292], ["a.mp4", 0, 10, 0.726514], ["b.mp4", 0, 8, 0.22704], ["a.mp4", 20, 30, -0.139556]];
   assert.equal(got.length, want.length);
   got.forEach((h, k) => {
@@ -71,6 +76,14 @@ test("moments are moments.windows', ranked across the videos", () => {
     assert.deepEqual([h.start, h.end], want[k].slice(1, 3));
     assert.ok(Math.abs(h.score - want[k][3]) < 1e-5);
   });
+});
+
+test("each frame's score is mixed with the clips around it as context.fuse mixes it", () => {
+  const { lib, q } = toyLibrary();
+  const { ranking } = scores(lib, q, 0.5);
+  const want = { 0: 0.6658, 5: -0.223589, 13: -0.757875, 29: -0.384743, 30: -0.034787, 34: -0.575951, 37: -0.405101 };
+  for (const [i, v] of Object.entries(want)) assert.ok(Math.abs(ranking[i] - v) < 2e-6, `${i}: ${ranking[i]} for ${v}`);
+  assert.ok(Math.abs(ranking.reduce((s, x) => s + x, 0) - -2.73557) < 1e-4);
 });
 
 test(".npy files of float16 are read", () => {
