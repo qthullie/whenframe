@@ -30,6 +30,7 @@ dependencies = ["numpy>=1.24", "onnxruntime>=1.17", "openvino>=2025.0", "tokeniz
 Homepage = "https://github.com/qthullie/whenframe"
 Documentation = "https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md"
 Demo = "https://qthullie.github.io/whenframe/"
+Model = "https://huggingface.co/qthullie/whenframe"
 Changelog = "https://github.com/qthullie/whenframe/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]

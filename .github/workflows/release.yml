@@ -1,11 +1,18 @@
 name: Release
 
-# A tag v0.1.0 publishes version 0.1.0: the package on PyPI, the image on ghcr.io and a
-# GitHub release with the changelog. docs/RELEASING.md says what has to be set up first.
+# A tag v0.1.0 publishes version 0.1.0: the package on PyPI, a GitHub release with the
+# changelog and the image on ghcr.io. docs/RELEASING.md says what has to be set up first.
+# Run by hand with the tag of a version already pushed, it finishes that version's release:
+# what is already published is left as it is.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the tag of a version already pushed, as v0.3.0"
+        required: true
 
 jobs:
   release:
@@ -15,15 +22,19 @@ jobs:
       contents: write  # the GitHub release
       id-token: write  # PyPI's trusted publishing: no token stored anywhere
       packages: write  # the image on ghcr.io
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: The tag is the package's version
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' whenframe/__init__.py)
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
+          test "v$version" = "$TAG" || { echo "tag $TAG, package $version"; exit 1; }
           grep -q "^## $version$" CHANGELOG.md || { echo "no changelog entry for $version"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Build
@@ -33,6 +44,15 @@ jobs:
           python -m twine check --strict dist/*
       - name: Publish on PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true  # a release finished by hand: its files are already there
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "release $TAG already there"; exit 0; fi
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" dist/* --title "whenframe $VERSION" --notes-file notes.md
       - name: Image on ghcr.io
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
@@ -41,9 +61,3 @@ jobs:
           docker run --rm "$image:$VERSION" --version
           docker push "$image:$VERSION"
           docker push "$image:latest"
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "whenframe $VERSION" --notes-file notes.md

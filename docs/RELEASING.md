@@ -1,8 +1,8 @@
 # Releasing
 
 A version is published by pushing its tag: `.github/workflows/release.yml`
-then builds the package, publishes it on PyPI, pushes the image to ghcr.io and
-creates the GitHub release with the changelog's entry.
+then builds the package, publishes it on PyPI, creates the GitHub release with
+the changelog's entry and pushes the image to ghcr.io.
 
 ## Once, before the first release
 
@@ -13,9 +13,11 @@ creates the GitHub release with the changelog's entry.
    project, and no token is stored anywhere.
 2. On GitHub: Settings, Environments, New environment `pypi`. Requiring a
    reviewer there makes every release wait for a click.
-3. After the first release: the package `whenframe` on the GitHub profile,
-   Package settings, visibility public, so that `docker pull` works without
-   logging in.
+3. The image's package, `whenframe` on the GitHub profile: in its Package
+   settings, Manage Actions access must give the repository `whenframe` the
+   Write role (a package first pushed from elsewhere has none, and the push
+   is denied), and its visibility must be public, so that `docker pull`
+   works without logging in.
 
 ## Each release
 
@@ -35,3 +37,10 @@ is fixed by the next version.
 Once the image's package on ghcr.io is public (step 3 above), the Docker
 lines of the README and of docs/TUTORIAL.md can become
 `docker pull ghcr.io/qthullie/whenframe`.
+
+## A release that stopped halfway
+
+Actions, Release, "Run workflow", with the version's tag (`v0.3.0`): the
+workflow builds that tag again and finishes its release. What is already
+published is left as it is: the files already on PyPI, and the GitHub
+release if it exists.
