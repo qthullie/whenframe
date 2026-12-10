@@ -7,7 +7,7 @@
 <p align="center">
   <b>Describe a moment, find it in your videos.</b><br>
   One small model, free for any use, commercial included. It runs on your CPU and understands "A, then B".<br>
-  <a href="https://qthullie.github.io/whenframe/"><b>Try it in your browser</b></a>
+  <a href="https://qthullie.github.io/whenframe/yours.html"><b>Search your own videos in your browser</b></a>: nothing uploaded, nothing to install.
 </p>
 
 <p align="center">
@@ -22,6 +22,12 @@
 </p>
 
 ## Quickstart
+
+Nothing to install: open [the page](https://qthullie.github.io/whenframe/yours.html) and drop your videos on it. Your
+browser reads them and runs the model itself, on your graphics card when it has WebGPU; nothing is sent anywhere,
+and what it learnt stays in the browser for your next visit. Descriptions in English.
+
+On your computer, for a whole library, in any language:
 
 ```bash
 pip install git+https://github.com/qthullie/whenframe   # Python 3.10+ and ffmpeg
@@ -50,6 +56,8 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenfram
 - **Runs on a CPU, fast**: a 100 MB download. A search takes 16 ms over 1,000
   videos and 100 ms over 20,000 videos (880 hours). Nothing leaves your
   computer.
+- **Or in a web page**: the same model, the same search and the same order head
+  run in the browser (onnxruntime-web): drop videos, describe a moment, jump to it.
 - **Free to use**: the code is under MIT. The model is under Apache 2.0, and it
   was trained only on openly licensed videos and models.
 - **Hears too** (optional): what is said, transcribed by Whisper

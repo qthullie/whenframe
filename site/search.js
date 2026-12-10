@@ -1,0 +1,205 @@
+// The tool's search (whenframe/search.py) over a library the page indexed itself: each frame's cosine to the
+// description minus the frame's query-bank offset (bank.py), the files ranked by their best frame, a few moments a
+// video around its best frames; a description of two events in order ("A, then B") is placed by the order head in
+// the first videos (order.js), as the tool places it.
+
+import { clauses, place } from "./order.js";
+
+export const MODEL = {
+  name: "pe-core-s16-240-open", dim: 512,
+  scale: 157.7752, bias: -31.9426,  // how sure a match is: the sigmoid of scale * cosine + bias (encoder.MODELS)
+  beta: 20.0, strength: 0.5,  // the query bank's beta and lambda (encoder.MODELS)
+};
+export const WINDOW = 10.0, PER_VIDEO = 3, SHORTLIST = 64, HIDDEN_BELOW = 0.005;
+// a library whose videos last more than a minute (the median) gets moments of their own length (moments.spans):
+// a grid of half seconds, a moment stopping where the score falls below 60 % of the way from the video's median
+// to the peak, at least 10 s
+const AUTO_SPANS = 60.0, STEP = 0.5, ALPHA = 0.6, MIN_LENGTH = 10.0;
+
+// An .npy file of float16 or float32 values as {data: Float32Array, shape}
+export function npy(buffer) {
+  const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+  if (bytes[0] !== 0x93 || String.fromCharCode(...bytes.subarray(1, 6)) !== "NUMPY") throw new Error("not an .npy file");
+  const major = bytes[6], length = major >= 2 ? view.getUint32(8, true) : view.getUint16(8, true);
+  const start = major >= 2 ? 12 : 10, header = new TextDecoder().decode(bytes.subarray(start, start + length));
+  const descr = /'descr':\s*'([^']+)'/.exec(header)[1];
+  const shape = /'shape':\s*\(([^)]*)\)/.exec(header)[1].split(",").map((s) => s.trim()).filter(Boolean).map(Number);
+  const at = start + length, n = shape.reduce((a, b) => a * b, 1);
+  if (descr === "<f4") return { data: new Float32Array(buffer.slice(at, at + 4 * n)), shape };
+  if (descr !== "<f2") throw new Error(`.npy of ${descr}: only float16 and float32 are read`);
+  return { data: halves(new Uint16Array(buffer.slice(at, at + 2 * n))), shape };
+}
+
+// IEEE half-precision values as Float32Array
+export function halves(u16) {
+  const out = new Float32Array(u16.length);
+  for (let i = 0; i < u16.length; i++) {
+    const h = u16[i], s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 0x1f, m = h & 0x3ff;
+    out[i] = e === 0 ? s * m * 2 ** -24 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * 2 ** (e - 15);
+  }
+  return out;
+}
+
+// offset(frame) = (1 / beta) * log mean_b exp(beta * cos(b, frame)), times the bank's strength (bank.offsets)
+export function bankOffsets(emb, bank, d, beta = MODEL.beta, strength = MODEL.strength) {
+  const n = emb.length / d, nb = bank.length / d, out = new Float32Array(n), z = new Float32Array(nb);
+  for (let i = 0; i < n; i++) {
+    let top = -Infinity;
+    for (let b = 0; b < nb; b++) {
+      let s = 0;
+      for (let j = 0, o = b * d, p = i * d; j < d; j++) s += bank[o + j] * emb[p + j];
+      z[b] = beta * s;
+      if (z[b] > top) top = z[b];
+    }
+    let sum = 0;
+    for (let b = 0; b < nb; b++) sum += Math.exp(z[b] - top);
+    out[i] = (strength * (top + Math.log(sum / nb))) / beta;
+  }
+  return out;
+}
+
+export const sure = (cos) => 1 / (1 + Math.exp(-(MODEL.scale * cos + MODEL.bias)));
+
+// The head reads one frame a second: for each whole second, the row of the last frame kept by then, and the seconds
+// (order.each_second).
+export function eachSecond(times) {
+  const rows = [], seconds = [];
+  let r = 0;
+  for (let s = Math.floor(times[0]); s <= Math.floor(times[times.length - 1]); s++) {
+    while (r + 1 < times.length && times[r + 1] <= s + 1e-6) r++;
+    rows.push(r);
+    seconds.push(s);
+  }
+  return { rows, seconds };
+}
+
+// Each frame's cosine to the description `q` (normalised) and its ranking score, the cosine minus its offset.
+export function scores(lib, q) {
+  const d = MODEL.dim, n = lib.times.length, cos = new Float32Array(n), ranking = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0, o = i * d; j < d; j++) s += lib.emb[o + j] * q[j];
+    cos[i] = s;
+    ranking[i] = s - lib.offsets[i];
+  }
+  return { cos, ranking };
+}
+
+function shortlist(lib, ranking) {
+  const best = lib.items.map((it) => {
+    let m = -Infinity;
+    for (let i = it.start; i < it.start + it.count; i++) m = Math.max(m, ranking[i]);
+    return m;
+  });
+  const order = best.map((_, f) => f).sort((a, b) => best[b] - best[a]).slice(0, SHORTLIST);
+  return { best, order };
+}
+
+function hitIn(lib, f, cos, ranking, start, end, score) {
+  const it = lib.items[f];
+  let inside = [];
+  for (let i = it.start; i < it.start + it.count; i++) if (lib.times[i] >= start && lib.times[i] < end) inside.push(i);
+  if (!inside.length) inside = Array.from({ length: it.count }, (_, j) => it.start + j);
+  let top = -Infinity, row = inside[0];
+  for (const i of inside) {
+    top = Math.max(top, cos[i]);
+    if (ranking[i] > ranking[row]) row = i;
+  }
+  return { item: f, start, end, time: lib.times[row], row, score, confidence: sure(top) };
+}
+
+// "spans" when the library's videos last more than AUTO_SPANS seconds (the median), else "windows" (search.moments)
+export function kindOf(lib) {
+  const lengths = lib.items.map((it) => it.duration).filter((x) => x > 0).sort((a, b) => a - b);
+  if (!lengths.length) return "windows";
+  const m = lengths.length % 2 ? lengths[(lengths.length - 1) / 2] : (lengths[lengths.length / 2 - 1] + lengths[lengths.length / 2]) / 2;
+  return m > AUTO_SPANS ? "spans" : "windows";
+}
+
+function median(values) {
+  const s = Float64Array.from(values).sort(), n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+
+// moments.on_grid then moments.spans: up to PER_VIDEO moments around the highest peaks of the video's curve
+function spansOf(times, values, duration) {
+  const last = times[times.length - 1] + STEP, end = Math.max(duration, last), grid = [], curve = [];
+  for (let g = 0, i = 0; g < end - 1e-9; g += STEP) {
+    while (i + 1 < times.length && times[i + 1] <= g + 1e-6) i++;
+    grid.push(g);
+    curve.push(values[i]);
+  }
+  const floor = median(curve), free = curve.map(() => true), out = [];
+  for (let m = 0; m < PER_VIDEO; m++) {
+    let i = -1;
+    curve.forEach((v, j) => { if (free[j] && (i < 0 || v > curve[i])) i = j; });
+    if (i < 0) break;
+    const peak = curve[i], level = floor + ALPHA * (peak - floor);
+    let lo = i, hi = i;
+    while (lo > 0 && free[lo - 1] && curve[lo - 1] >= level) lo--;
+    while (hi < curve.length - 1 && free[hi + 1] && curve[hi + 1] >= level) hi++;
+    let start = grid[lo], stop = grid[hi] + STEP;
+    if (stop - start < MIN_LENGTH) {
+      const pad = (MIN_LENGTH - (stop - start)) / 2;
+      start = Math.max(0, start - pad);
+      stop = Math.min(grid[grid.length - 1] + STEP, stop + pad);
+    }
+    out.push({ start, end: stop, peak });
+    for (let j = lo; j <= hi; j++) free[j] = false;
+  }
+  return out;
+}
+
+// lib: {items: [{name, duration (0 for a photo), start, count}], emb: Float32Array (N * d), times: Float32Array (N),
+// offsets: Float32Array (N)}; q: the description's embedding, normalised. The first k hits, best first: {item, start,
+// end, time (the best frame's), row, score, confidence}; those shown as 0 % sure are left out, as the tool leaves them.
+export function search(lib, q, k = 24) {
+  const { cos, ranking } = scores(lib, q), { order } = shortlist(lib, ranking), out = [], kind = kindOf(lib);
+  for (const f of order) {
+    const it = lib.items[f];
+    if (!it.duration) {  // a photo: its one frame
+      out.push(hitIn(lib, f, cos, ranking, 0, 0, ranking[it.start]));
+      continue;
+    }
+    if (kind === "spans") {
+      const times = lib.times.subarray(it.start, it.start + it.count), values = ranking.subarray(it.start, it.start + it.count);
+      for (const s of spansOf(times, values, it.duration)) out.push(hitIn(lib, f, cos, ranking, s.start, s.end, s.peak));
+      continue;
+    }
+    const left = Array.from({ length: it.count }, (_, j) => ranking[it.start + j]);
+    for (let m = 0; m < PER_VIDEO; m++) {
+      let b = -1;
+      left.forEach((v, j) => { if (v > -Infinity && (b < 0 || v > left[b])) b = j; });
+      if (b < 0) break;
+      const t = lib.times[it.start + b];
+      const start = Math.min(Math.max(0, t + 0.5 - WINDOW / 2), Math.max(0, it.duration - WINDOW));
+      const end = Math.min(it.duration, start + WINDOW);
+      out.push(hitIn(lib, f, cos, ranking, start, end, left[b]));
+      for (let j = 0; j < it.count; j++) if (Math.abs(lib.times[it.start + j] - t) < WINDOW) left[j] = -Infinity;
+    }
+  }
+  return out.filter((h) => h.confidence >= HIDDEN_BELOW).sort((a, b) => b.score - a.score).slice(0, k);
+}
+
+// "A, then B": the files ranked by the whole description, as any search; the order head places the moment in each of
+// the first k videos (one moment a video), scored by the video's best frame; photos keep their one frame (search.py).
+export async function searchOrdered(lib, q, clauseEmb, head, k = 24) {
+  const { cos, ranking } = scores(lib, q), { best, order } = shortlist(lib, ranking), out = [];
+  const d = MODEL.dim, chosen = new Set(order.filter((f) => lib.items[f].duration > 0).slice(0, k));
+  for (const f of order) {
+    const it = lib.items[f];
+    if (!it.duration) {
+      out.push(hitIn(lib, f, cos, ranking, 0, 0, ranking[it.start]));
+      continue;
+    }
+    if (!chosen.has(f)) continue;
+    const times = lib.times.subarray(it.start, it.start + it.count);
+    const { rows, seconds } = eachSecond(times), frames = new Float32Array(rows.length * d);
+    rows.forEach((r, i) => frames.set(lib.emb.subarray((it.start + r) * d, (it.start + r + 1) * d), i * d));
+    const placed = await place(head.ort, head.session, frames, seconds, clauseEmb, d);
+    out.push({ ...hitIn(lib, f, cos, ranking, placed.start, placed.end, best[f]), ordered: true });
+  }
+  return out.filter((h) => h.confidence >= HIDDEN_BELOW).sort((a, b) => b.score - a.score).slice(0, k);
+}
+
+export { clauses };
