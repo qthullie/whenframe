@@ -8,6 +8,23 @@ All notable changes to whenframe.
 
 - **On Hugging Face**: the model's files and its card, with the test
   results, at [huggingface.co/qthullie/whenframe](https://huggingface.co/qthullie/whenframe).
+- **Type information.** The package is checked with mypy in strict mode and
+  ships a `py.typed` marker: code that uses it is type-checked against its
+  annotations.
+
+### Changed
+
+- **Warnings go through `logging`.** A media server out of reach, a request
+  or a watch pass that failed (with its traceback) are logged by the package;
+  `whenframe` shows them on stderr as before. Code that runs the server itself
+  calls `whenframe.server.make_server`, which returns the server, in place of
+  `serve`.
+- `Encoder.probability` reads one cosine and returns a float.
+
+### Removed
+
+- The `fast` extra, empty since OpenVINO became a dependency in 0.2.0:
+  `pip install whenframe` installs everything the search needs.
 
 ## 0.3.0
 

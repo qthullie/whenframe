@@ -27,6 +27,7 @@ WHISPER = {"base": "Systran/faster-whisper-base", "small": "Systran/faster-whisp
 WHISPER_FILES = ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt")
 CHUNK = 600.0  # seconds of audio transcribed at a time
 RATE = 16000
+Segment = tuple[int, float, float, float, str]  # video id, start, end, score, text
 
 SCHEMA = """
 create table if not exists speech (
@@ -96,7 +97,7 @@ def match_expression(query: str) -> str | None:
     return " OR ".join(f'"{w}"' for w in words) or None
 
 
-def segment_scores(db: sqlite3.Connection, query: str) -> list[tuple[int, float, float, float, str]]:
+def segment_scores(db: sqlite3.Connection, query: str) -> list[Segment]:
     """(video_id, start, end, score, text) of the segments matching the query; higher scores match better."""
     expr = match_expression(query)
     if expr is None:
@@ -109,7 +110,9 @@ def segment_scores(db: sqlite3.Connection, query: str) -> list[tuple[int, float,
     return [(int(v), float(a), float(b), float(score), text) for v, a, b, score, text in rows]
 
 
-def frame_scores(times: np.ndarray, ranges: dict[int, tuple[int, int]], hits, config: SpeechConfig) -> np.ndarray:
+def frame_scores(
+    times: np.ndarray, ranges: dict[int, tuple[int, int]], hits: list[Segment], config: SpeechConfig
+) -> np.ndarray:
     """For every row (frame), the best score of the segments of its video said around it.
 
     A kept frame stands for the time until the next one kept (frames in between were

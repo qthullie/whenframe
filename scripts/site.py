@@ -27,23 +27,38 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from whenframe import Library, Searcher  # noqa: E402
 from whenframe.encoder import MODEL, MODELS  # noqa: E402
+from whenframe.video import QUIET, RAW_RGB  # noqa: E402
 
 TILE = (160, 120)
 COLS, ROWS = 10, 10
-# chosen among others for what they find (scripts/site.py prints the tool's first answers to each)
+# chosen among others for what they find (main() prints the tool's first answers to each)
 SUGGESTIONS = [
-    "a geyser shooting steam into the sky", "a pipe band marching down the street", "snow falling at night",
-    "two cats cuddling", "a dog running in a field", "a boat in the fog", "cooking with big flames",
-    "a bee on an orchid", "a clownfish", "an elevated subway train", "people dancing in a bar",
-    "a vintage car in a parade", "the pyramids", "a striped lighthouse", "a leopard",
-    "hot chocolate with marshmallows", "fireworks", "a castle on a hill by the sea",
-]  # fmt: skip
+    "a geyser shooting steam into the sky",
+    "a pipe band marching down the street",
+    "snow falling at night",
+    "two cats cuddling",
+    "a dog running in a field",
+    "a boat in the fog",
+    "cooking with big flames",
+    "a bee on an orchid",
+    "a clownfish",
+    "an elevated subway train",
+    "people dancing in a bar",
+    "a vintage car in a parade",
+    "the pyramids",
+    "a striped lighthouse",
+    "a leopard",
+    "hot chocolate with marshmallows",
+    "fireworks",
+    "a castle on a hill by the sea",
+]
 
 
 # the model's text tower as a browser runs it, from whenframe's release models-4, put beside the page when the site is
@@ -54,15 +69,12 @@ TEXT_TOWER = {"onnx": "models/pe-core-s16-240-text-web.onnx", "merges": "models/
 def frames_at_one_fps(path: Path) -> np.ndarray:
     w, h = TILE
     vf = f"fps=1,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt",
-           "rgb24", "-"]  # fmt: skip
+    cmd = ["ffmpeg", *QUIET, "-i", str(path), "-an", "-vf", vf, *RAW_RGB]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.uint8).reshape(-1, h, w, 3)
 
 
 def photo_tile(path: Path) -> np.ndarray:
-    from PIL import Image, ImageOps
-
     im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
     im.thumbnail(TILE, Image.LANCZOS)
     tile = Image.new("RGB", TILE)
@@ -124,15 +136,11 @@ their sound and the photos at 500 pixels, and embeds them with whenframe; nothin
 
 
 def main() -> None:
-    from PIL import Image
-
     ap = argparse.ArgumentParser()
-    ap.add_argument("--media", help="the folder of site/library.json's files (scripts/site_media.sh)")
+    ap.add_argument("--media", required=True, help="the folder of site/library.json's files (scripts/site_media.py)")
     ap.add_argument("--library", help="where the library is indexed (~/.cache/whenframe/site-library)")
     ap.add_argument("--out", default=str(ROOT / "site" / "data"))
     a = ap.parse_args()
-    if not a.media:
-        ap.error("--media is required to build the data")
     out, media = Path(a.out), Path(a.media)
     (out / "sheets").mkdir(parents=True, exist_ok=True)
     items = json.loads((ROOT / "site" / "library.json").read_text(encoding="utf-8"))
@@ -156,7 +164,7 @@ def main() -> None:
             thumbs.append(photo_tile(media / it["file"]))
         else:
             frames = frames_at_one_fps(media / it["file"])
-            thumbs += [frames[min(int(round(float(t))), len(frames) - 1)] for t in times[v.start : v.start + v.count]]
+            thumbs += [frames[min(round(float(t)), len(frames) - 1)] for t in times[v.start : v.start + v.count]]
         item_of += [i] * v.count
     per_sheet = COLS * ROWS
     for s in range(0, len(thumbs), per_sheet):
@@ -176,32 +184,58 @@ def main() -> None:
         spec.append({"name": name, "dim": int(embs[name].shape[1]), "weight": 1.0})
     first = MODELS[models[0]]
     meta = {
-        "models": spec, "library": MODEL, "count": int(len(rows)),
+        "models": spec,
+        "library": MODEL,
+        "count": len(rows),
         "text_tower": TEXT_TOWER,  # the files the page embeds a description with
-        "scale": first.logit_scale, "bias": first.logit_bias,  # the first model's, for how sure a match is
-        "window": searcher.config.window, "per_video": searcher.config.per_video, "moments": searcher.moments,
-        "tile": list(TILE), "cols": COLS, "per_sheet": per_sheet,
-        "times": [round(float(t), 2) for t in times[rows]], "item": item_of,
-        "items": [{"file": it["file"], "kind": it["kind"], "duration": round(v.duration, 2), "taken": it["taken"],
-                   "title": it["title"], "author": it["author"], "page": it["page"]}
-                  for it, v in zip(items, order, strict=True)],
-    }  # fmt: skip
+        "scale": first.logit_scale,
+        "bias": first.logit_bias,  # the first model's, for how sure a match is
+        "window": searcher.config.window,
+        "per_video": searcher.config.per_video,
+        "moments": searcher.moments,
+        "tile": list(TILE),
+        "cols": COLS,
+        "per_sheet": per_sheet,
+        "times": [round(float(t), 2) for t in times[rows]],
+        "item": item_of,
+        "items": [
+            {
+                "file": it["file"],
+                "kind": it["kind"],
+                "duration": round(v.duration, 2),
+                "taken": it["taken"],
+                "title": it["title"],
+                "author": it["author"],
+                "page": it["page"],
+            }
+            for it, v in zip(items, order, strict=True)
+        ],
+    }
     (out / "frames.json").write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     (out / "queries.json").write_text(json.dumps(SUGGESTIONS, indent=1), encoding="utf-8")
-    # what the tool finds, for the check that the page searches as it does (scripts/site_check.mjs)
+    # what the tool finds for each suggestion, for checking that the page finds the same
     expected = {}
     for q in SUGGESTIONS:
         hits = searcher.search(q, k=10)
-        expected[q] = [{"file": Path(h.path).name, "start": round(h.start, 2), "end": round(h.end, 2),
-                        "confidence": round(h.confidence, 4)} for h in hits]  # fmt: skip
+        expected[q] = [
+            {
+                "file": Path(h.path).name,
+                "start": round(h.start, 2),
+                "end": round(h.end, 2),
+                "confidence": round(h.confidence, 4),
+            }
+            for h in hits
+        ]
     (out / "expected.json").write_text(json.dumps(expected, indent=1, ensure_ascii=False), encoding="utf-8")
     for old in out.glob("*.bin"):  # the files of models the page no longer searches with
         if not old.name.endswith(f".{MODEL}.bin"):
             old.unlink()
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e6
     n_video = sum(it["kind"] == "video" for it in items)
-    print(f"{len(rows)} frames from {n_video} videos and {len(items) - n_video} photos, "
-          f"{len(thumbs) // per_sheet + 1} sheets, {size:.1f} MB")  # fmt: skip
+    print(
+        f"{len(rows)} frames from {n_video} videos and {len(items) - n_video} photos, "
+        f"{len(thumbs) // per_sheet + 1} sheets, {size:.1f} MB"
+    )
     for q, hits in expected.items():
         print(f"  {q}: " + ", ".join(f"{h['file']} {h['start']:.0f}s {h['confidence']:.2f}" for h in hits[:3]))
 

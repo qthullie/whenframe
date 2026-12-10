@@ -6,16 +6,21 @@ import argparse
 import contextlib
 import ipaddress
 import json
+import logging
 import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
-from .library import EarlierLibrary, Library, Settings
-from .links import path_pair
+from .immich import Immich
+from .jellyfin import Jellyfin
+from .library import EarlierLibrary, Library, Settings, Video
+from .links import MediaServer, path_pair
 from .search import HEARD, SearchConfig, Searcher, worth_showing
+from .server import make_server
 from .video import find_media, is_photo
 from .watch import EVERY, SETTLE, Watcher
 
@@ -27,13 +32,12 @@ def default_library() -> Path:
 
 
 def clock(t: float) -> str:
-    t = int(round(t))
-    h, rem = divmod(t, 3600)
+    h, rem = divmod(round(t), 3600)
     m, s = divmod(rem, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
-def open_library(args) -> Library:
+def open_library(args: argparse.Namespace) -> Library:
     """The library, created with the indexing options the first time; an existing one keeps its own."""
     overrides = {k: v for k, v in (("fps", args.fps), ("dedup", args.dedup)) if v is not None}
     if args.no_photos:
@@ -43,8 +47,10 @@ def open_library(args) -> Library:
         stored = {**vars(Settings()), **json.loads(config.read_text(encoding="utf-8"))}
         changed = [FIXED[k] for k, v in overrides.items() if stored[k] != v]
         if changed:
-            raise SystemExit(f"{args.library} was indexed with other settings: {' and '.join(changed)} need a library "
-                             "of its own (whenframe --library FOLDER ...)")  # fmt: skip
+            raise SystemExit(
+                f"{args.library} was indexed with other settings: {' and '.join(changed)} need a library "
+                "of its own (whenframe --library FOLDER ...)"
+            )
         overrides = {}
     try:
         lib = Library(args.library, Settings(**overrides) if overrides else None)
@@ -57,7 +63,7 @@ def open_library(args) -> Library:
     return lib
 
 
-def cmd_index(args) -> int:
+def cmd_index(args: argparse.Namespace) -> int:
     lib = open_library(args)
     paths = find_media(args.paths, photos=lib.settings.photos)
     todo = []
@@ -72,7 +78,7 @@ def cmd_index(args) -> int:
     t0 = time.time()
     failed = 0
 
-    def report(path, video, err):
+    def report(path: Path, video: Video | None, err: Exception | None) -> None:
         nonlocal failed
         if err:
             failed += 1
@@ -86,7 +92,7 @@ def cmd_index(args) -> int:
     return 1 if failed and failed == len(todo) else 0
 
 
-def existing_library(args) -> Library | None:
+def existing_library(args: argparse.Namespace) -> Library | None:
     """The library, for the commands that only read it; None, and a message, when there is none yet."""
     if not (Path(args.library) / "config.json").exists():
         print(f"no library in {args.library} yet: run `whenframe index <folder>` first", file=sys.stderr)
@@ -98,7 +104,7 @@ def existing_library(args) -> Library | None:
         return None
 
 
-def cmd_search(args) -> int:
+def cmd_search(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1
@@ -126,14 +132,16 @@ def cmd_search(args) -> int:
     return 0
 
 
-def cmd_stats(args) -> int:
+def cmd_stats(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1
     s = lib.stats()
     size = s["index_bytes"] / 1e6
-    print(f"{s['videos']} videos ({s['hours']:.1f} h) and {s['photos']} photos, {s['embeddings']} frames indexed, "
-          f"{size:.1f} MB on disk")  # fmt: skip
+    print(
+        f"{s['videos']} videos ({s['hours']:.1f} h) and {s['photos']} photos, {s['embeddings']} frames indexed, "
+        f"{size:.1f} MB on disk"
+    )
     print(f"settings: {s['settings']}")
     return 0
 
@@ -142,11 +150,11 @@ def print_event(event: str, path: Path, detail: str) -> None:
     print(f"{time.strftime('%H:%M:%S')}  {event:<11} {path}" + (f"  ({detail})" if detail else ""), flush=True)
 
 
-def search_config(args) -> SearchConfig:
+def search_config(args: argparse.Namespace) -> SearchConfig:
     return SearchConfig(moments=args.moments, translate=not args.as_typed)
 
 
-def cmd_watch(args) -> int:
+def cmd_watch(args: argparse.Namespace) -> int:
     watcher = Watcher(open_library(args), args.folders, settle=args.settle, report=print_event)
     if args.once:
         watcher.sync()
@@ -171,36 +179,36 @@ def is_loopback(host: str) -> bool:
         return host == "localhost"
 
 
-def cmd_serve(args) -> int:
-    from .server import serve
-
-    links = []
+def cmd_serve(args: argparse.Namespace) -> int:
+    links: list[MediaServer] = []
     if args.jellyfin:
-        from .jellyfin import Jellyfin
-
         key = api_key("jellyfin", "JELLYFIN_API_KEY", "Jellyfin: Dashboard, API Keys")
         if not key:
             return 2
         links.append(Jellyfin(args.jellyfin, key, args.jellyfin_path))
     if args.immich:
-        from .immich import Immich
-
         key = api_key("immich", "IMMICH_API_KEY", "Immich: Account Settings, API Keys")
         if not key:
             return 2
         links.append(Immich(args.immich, key, args.immich_path))
     if not is_loopback(args.host):
-        print(f"whenframe: anyone who can reach {args.host}:{args.port} can search the library and play its videos",
-              file=sys.stderr)  # fmt: skip
+        print(
+            f"whenframe: anyone who can reach {args.host}:{args.port} can search the library and play its videos",
+            file=sys.stderr,
+        )
     lib = open_library(args)  # a new library is built as `whenframe index` builds one
     if args.watch:
         watcher = Watcher(lib, args.watch, settle=args.settle, report=print_event)
         threading.Thread(target=watcher.run, args=(args.every,), daemon=True).start()
-    serve(lib, args.host, args.port, search_config(args), links=links)
+    with make_server(lib, args.host, args.port, search_config(args), links=links) as httpd:
+        url = f"http://{args.host}:{args.port}"
+        print(f"whenframe: searching {len(lib.videos())} videos at {url} (Ctrl-C to stop)", flush=True)
+        with contextlib.suppress(KeyboardInterrupt):
+            httpd.serve_forever()
     return 0
 
 
-def cmd_compact(args) -> int:
+def cmd_compact(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1
@@ -209,6 +217,7 @@ def cmd_compact(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(format="whenframe: %(message)s")  # what the package warns about, on stderr
     ap = argparse.ArgumentParser(prog="whenframe", description="Find the moment you are looking for in your videos.")
     ap.add_argument("--version", action="version", version=f"whenframe {__version__}")
     ap.add_argument("--library", type=Path, default=default_library(), help="where the index lives")
@@ -217,19 +226,33 @@ def main(argv: list[str] | None = None) -> int:
     def indexing_options(p: argparse.ArgumentParser) -> None:
         p.add_argument("--fps", type=float, default=None, help="frames looked at per second (default 1)")
         p.add_argument("--dedup", type=float, default=None, help="skip frames that barely changed (default 4, 0 = off)")
-        p.add_argument("--no-photos", action="store_true", help="index videos only, not the photos next to them "
-                       "(fixed for a library)")  # fmt: skip
-        p.add_argument("--speech", choices=["base", "small"], default=None,
-                       help="also transcribe what is said, with this Whisper model (pip install whenframe[speech]); "
-                            "kept for the library from then on")  # fmt: skip
-        p.add_argument("--sounds", action="store_true",
-                       help="also embed the sound tracks with CLAP, to find laughter, applause, a dog barking, "
-                            "music; kept for the library from then on")  # fmt: skip
+        p.add_argument(
+            "--no-photos",
+            action="store_true",
+            help="index videos only, not the photos next to them (fixed for a library)",
+        )
+        p.add_argument(
+            "--speech",
+            choices=["base", "small"],
+            default=None,
+            help="also transcribe what is said, with this Whisper model (pip install whenframe[speech]); "
+            "kept for the library from then on",
+        )
+        p.add_argument(
+            "--sounds",
+            action="store_true",
+            help="also embed the sound tracks with CLAP, to find laughter, applause, a dog barking, "
+            "music; kept for the library from then on",
+        )
 
     def moment_options(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--moments", choices=["auto", "windows", "spans"], default="auto",
-                       help="windows: 10 seconds around the best frames; spans: as long as the frames match; auto "
-                            "(default): spans when most videos last over a minute")  # fmt: skip
+        p.add_argument(
+            "--moments",
+            choices=["auto", "windows", "spans"],
+            default="auto",
+            help="windows: 10 seconds around the best frames; spans: as long as the frames match; auto "
+            "(default): spans when most videos last over a minute",
+        )
         p.add_argument("--as-typed", action="store_true", help="search a French description without translating it")
 
     def watching_options(p: argparse.ArgumentParser) -> None:
@@ -264,14 +287,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--watch", nargs="+", metavar="FOLDER", help="also keep the library in step with these folders")
     watching_options(p)
     indexing_options(p)  # for a library served for the first time, and what --watch indexes
-    p.add_argument("--jellyfin", metavar="URL", help="link each moment to its video in this Jellyfin server "
-                   "(API key in $JELLYFIN_API_KEY)")  # fmt: skip
-    p.add_argument("--jellyfin-path", action="append", type=path_pair, metavar="HERE=THERE",
-                   help="a folder as whenframe sees it, and as Jellyfin does (repeatable)")  # fmt: skip
-    p.add_argument("--immich", metavar="URL", help="link each moment to its video or photo in this Immich server "
-                   "(API key in $IMMICH_API_KEY)")  # fmt: skip
-    p.add_argument("--immich-path", action="append", type=path_pair, metavar="HERE=THERE",
-                   help="a folder as whenframe sees it, and as Immich does (repeatable)")  # fmt: skip
+    p.add_argument(
+        "--jellyfin",
+        metavar="URL",
+        help="link each moment to its video in this Jellyfin server (API key in $JELLYFIN_API_KEY)",
+    )
+    p.add_argument(
+        "--jellyfin-path",
+        action="append",
+        type=path_pair,
+        metavar="HERE=THERE",
+        help="a folder as whenframe sees it, and as Jellyfin does (repeatable)",
+    )
+    p.add_argument(
+        "--immich",
+        metavar="URL",
+        help="link each moment to its video or photo in this Immich server (API key in $IMMICH_API_KEY)",
+    )
+    p.add_argument(
+        "--immich-path",
+        action="append",
+        type=path_pair,
+        metavar="HERE=THERE",
+        help="a folder as whenframe sees it, and as Immich does (repeatable)",
+    )
     p.set_defaults(fn=cmd_serve)
     sub.add_parser("stats", help="what the library contains").set_defaults(fn=cmd_stats)
     sub.add_parser("compact", help="reclaim space left by re-indexed or removed videos").set_defaults(fn=cmd_compact)
@@ -279,7 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     for server in ("jellyfin", "immich"):
         if getattr(args, f"{server}_path", None) and not getattr(args, server):
             ap.error(f"--{server}-path needs --{server}")
-    return args.fn(args)
+    command: Callable[[argparse.Namespace], int] = args.fn
+    return command(args)
 
 
 if __name__ == "__main__":

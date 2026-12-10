@@ -20,8 +20,8 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ff
 
 def make_photo(path, colour, size="64x48"):
     r, g, b = COLORS[colour]
-    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x{r:02x}{g:02x}{b:02x}:s={size}",
-           "-frames:v", "1", str(path)]  # fmt: skip
+    plain = f"color=c=0x{r:02x}{g:02x}{b:02x}:s={size}"
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", plain, "-frames:v", "1", str(path)]
     subprocess.run(cmd, check=True)
 
 

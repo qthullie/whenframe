@@ -8,20 +8,27 @@ GitHub releases (models-4: the text tower, models-5: the image tower) and checke
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import importlib.util
+import math
 import os
 import sys
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING
 
 # ONNX Runtime 1.29 sends usage telemetry to Microsoft unless told not to; nothing should leave the machine
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
-import numpy as np  # noqa: E402
-import onnxruntime as ort  # noqa: E402
-from tokenizers import Tokenizer  # noqa: E402
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
+if TYPE_CHECKING:
+    import openvino as ov
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,8 @@ class ModelSpec:
     context: float = 0.0
 
 
+# the tokenizer, from PE core's own repository
+PE_CORE = "https://huggingface.co/timm/PE-Core-S-16-384/resolve/3249a38eb1c432ec19231c6fe1774acb6a4e4efe"
 RELEASE4 = "https://github.com/qthullie/whenframe/releases/download/models-4"  # the text tower
 RELEASE5 = "https://github.com/qthullie/whenframe/releases/download/models-5"  # the image tower and the order head
 MODEL = "pe-core-s16-240-open"
@@ -62,26 +71,53 @@ MODELS = {
     # bias only set how sure a result is shown, not the ranking: on DiDeMo training videos the image tower never learnt
     # from, each description's first fifty frames get the spread of the logits earlier versions showed.
     MODEL: ModelSpec(
-        "whenframe/pe-core-s16-240-open", 240, 157.7752, -31.9426, vision_file="onnx/vision_model_int8.xml",
-        text_file="onnx/text_model_int8.xml", image_output="image_embeds", text_output="text_embeds",
-        text_length=32, pad_token=None, text_openvino=True, bank_beta=20.0, bank_lambda=0.5, spans_lambda=0.5,
-        speech_pad=5.0, sound_weight=1.5,  # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
+        repo="whenframe/pe-core-s16-240-open",
+        image_size=240,
+        logit_scale=157.7752,
+        logit_bias=-31.9426,
+        vision_file="onnx/vision_model_int8.xml",
+        text_file="onnx/text_model_int8.xml",
+        image_output="image_embeds",
+        text_output="text_embeds",
+        text_length=32,
+        pad_token=None,
+        text_openvino=True,
+        bank_beta=20.0,
+        bank_lambda=0.5,
+        spans_lambda=0.5,
+        # as chosen with PE core S/16 on YouCook2's and UnAV-100's tuning sets
+        speech_pad=5.0,
+        sound_weight=1.5,
         context=0.5,
         sources=(
-            ("tokenizer.json", "https://huggingface.co/timm/PE-Core-S-16-384/resolve/"
-             "3249a38eb1c432ec19231c6fe1774acb6a4e4efe/tokenizer.json",
-             "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c"),
-            ("onnx/text_model_int8.xml", f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
-             "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97"),
-            ("onnx/text_model_int8.bin", f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
-             "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a"),
-            ("onnx/vision_model_int8.xml", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.xml",
-             "aa721b9bace3b1073d5ca8eb40d691958a2c05721b36b2c4a4477211822a0fc8"),
-            ("onnx/vision_model_int8.bin", f"{RELEASE5}/pe-core-s16-240-open-vision-int8.bin",
-             "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61"),
+            (
+                "tokenizer.json",
+                f"{PE_CORE}/tokenizer.json",
+                "43d4281659ce30b6aca2c7485944b3d73925bb7f87c7234daf3b6b094a6d618c",
+            ),
+            (
+                "onnx/text_model_int8.xml",
+                f"{RELEASE4}/pe-core-s16-240-text-int8.xml",
+                "38e230d65c782b6595a1d199504379ac8f8abc97cc35a3bc570a9382e66daf97",
+            ),
+            (
+                "onnx/text_model_int8.bin",
+                f"{RELEASE4}/pe-core-s16-240-text-int8.bin",
+                "898dde4ea0fc755b7d7c50ba78a44edce2607d6d7904e9f3ba47f339e72a6b1a",
+            ),
+            (
+                "onnx/vision_model_int8.xml",
+                f"{RELEASE5}/pe-core-s16-240-open-vision-int8.xml",
+                "aa721b9bace3b1073d5ca8eb40d691958a2c05721b36b2c4a4477211822a0fc8",
+            ),
+            (
+                "onnx/vision_model_int8.bin",
+                f"{RELEASE5}/pe-core-s16-240-open-vision-int8.bin",
+                "438734276cac41ffc7a570afce6f779a23a6ba456f678fe498741388129dee61",
+            ),
         ),
     ),
-}  # fmt: skip
+}
 
 
 def cache_dir() -> Path:
@@ -111,7 +147,7 @@ def download(url: str, dest: Path, sha256: str = "") -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:  # noqa: S310 (fixed hosts)
+    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
         while chunk := r.read(1 << 20):
             f.write(chunk)
             h.update(chunk)
@@ -154,17 +190,15 @@ def backend_name(name: str | None = None) -> str:
     return "openvino" if importlib.util.find_spec("openvino") else "onnxruntime"
 
 
-def _import_openvino():
+def _import_openvino() -> ModuleType:
     """OpenVINO, without the usage report its model converter sends to Google Analytics on import.
 
     `import openvino` loads openvino.tools.ovc, which sends an "import" event through
     the openvino_telemetry package; when that package cannot be imported, OpenVINO
     uses a silent stub of its own instead.
     """
-    sys.modules.setdefault("openvino_telemetry", None)  # a None entry makes the import fail
-    import openvino
-
-    return openvino
+    sys.modules.setdefault("openvino_telemetry", None)  # type: ignore[arg-type]  # a None entry makes the import fail
+    return importlib.import_module("openvino")
 
 
 class OnnxRuntimeTower:
@@ -175,14 +209,17 @@ class OnnxRuntimeTower:
     def __init__(self, path: Path, input: str, output: str, threads: int | None):
         self._session = ort_session(path, threads)
         self._input, self._output = input, output
-        self.one_at_a_time = next(i for i in self._session.get_inputs() if i.name == input).shape[0] == 1
-        self.dim = next(o for o in self._session.get_outputs() if o.name == output).shape[-1]
+        self.one_at_a_time: bool = next(i for i in self._session.get_inputs() if i.name == input).shape[0] == 1
+        self.dim: int = next(o for o in self._session.get_outputs() if o.name == output).shape[-1]
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         if self.one_at_a_time:
-            return np.concatenate([self._session.run([self._output], {self._input: x[i : i + 1]})[0]
-                                   for i in range(len(x))])  # fmt: skip
-        return self._session.run([self._output], {self._input: x})[0]
+            return np.concatenate([self._run(x[i : i + 1]) for i in range(len(x))])
+        return self._run(x)
+
+    def _run(self, x: np.ndarray) -> np.ndarray:
+        out: np.ndarray = self._session.run([self._output], {self._input: x})[0]
+        return out
 
 
 class OpenVinoTower:
@@ -198,26 +235,27 @@ class OpenVinoTower:
         core = ov.Core()
         model = core.read_model(str(path))
         batch = model.input(input).get_partial_shape()[0]
-        self.one_at_a_time = batch.is_static and batch.get_length() == 1
-        config = {"INFERENCE_NUM_THREADS": threads} if threads else {}
+        self.one_at_a_time: bool = batch.is_static and batch.get_length() == 1
+        config: dict[str, int | str] = {"INFERENCE_NUM_THREADS": threads} if threads else {}
         if self.one_at_a_time:
             config["PERFORMANCE_HINT"] = "THROUGHPUT"
         self._compiled = core.compile_model(model, "CPU", config)
         self._output = self._compiled.output(output)
-        self.dim = self._output.get_partial_shape()[-1].get_length()
-        self.precision = self._compiled.get_property("INFERENCE_PRECISION_HINT").get_type_name()  # bf16, f32
+        self.dim: int = self._output.get_partial_shape()[-1].get_length()
+        self.precision: str = self._compiled.get_property("INFERENCE_PRECISION_HINT").get_type_name()  # bf16, f32
         if self.one_at_a_time:
             requests = self._compiled.get_property("OPTIMAL_NUMBER_OF_INFER_REQUESTS")
             self._queue = ov.AsyncInferQueue(self._compiled, requests)
             self._queue.set_callback(self._done)
             self._out: dict[int, np.ndarray] = {}
 
-    def _done(self, request, i: int) -> None:
+    def _done(self, request: ov.InferRequest, i: int) -> None:
         self._out[i] = request.get_tensor(self._output).data.copy()
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         if not self.one_at_a_time:
-            return self._compiled(x)[self._output]
+            out: np.ndarray = self._compiled(x)[self._output]
+            return out
         self._out.clear()
         for i in range(len(x)):
             self._queue.start_async({0: x[i : i + 1]}, i)
@@ -225,21 +263,28 @@ class OpenVinoTower:
         return np.concatenate([self._out[i] for i in range(len(x))])
 
 
+Tower = OnnxRuntimeTower | OpenVinoTower
+
+
 def normalize(x: np.ndarray) -> np.ndarray:
     """Each row scaled to unit length."""
-    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+    unit: np.ndarray = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+    return unit
 
 
 class Encoder:
-    def __init__(self, model: str = MODEL, folder: str | Path | None = None, threads: int | None = None,
-                 backend: str | None = None):  # fmt: skip
+    def __init__(
+        self,
+        model: str = MODEL,
+        folder: str | Path | None = None,
+        threads: int | None = None,
+        backend: str | None = None,
+    ):
         self.name = model
         self.spec = MODELS[model]
         self.backend = backend_name(backend)
         folder = Path(folder) if folder else fetch(self.spec)
         self._vision_path = folder / self.spec.vision_file
-        self._vision = None
-        self._text = None
         self._text_path = folder / self.spec.text_file
         self._threads = threads
         self._tokenizer = Tokenizer.from_file(str(folder / self.spec.tokenizer_file))
@@ -253,15 +298,19 @@ class Encoder:
     def size(self) -> int:
         return self.spec.image_size
 
-    @property
-    def images(self) -> OnnxRuntimeTower | OpenVinoTower:
+    @functools.cached_property
+    def images(self) -> Tower:
         """The image tower, loaded on first use: searching only needs the text tower."""
-        if self._vision is None:
-            self._vision = self._tower(self._vision_path, self.spec.image_input, self.spec.image_output,
-                                       self.backend == "openvino")  # fmt: skip
-        return self._vision
+        openvino = self.backend == "openvino"
+        return self._tower(self._vision_path, self.spec.image_input, self.spec.image_output, openvino)
 
-    def _tower(self, path: Path, input: str, output: str, openvino: bool) -> OnnxRuntimeTower | OpenVinoTower:
+    @functools.cached_property
+    def _text_tower(self) -> Tower:
+        """The text tower, loaded on first use: only a search needs it."""
+        openvino = self.backend == "openvino" and self.spec.text_openvino
+        return self._tower(self._text_path, self.spec.text_input, self.spec.text_output, openvino)
+
+    def _tower(self, path: Path, input: str, output: str, openvino: bool) -> Tower:
         # a tower exported for OpenVINO (.xml) runs with it whatever the backend
         runtime = OpenVinoTower if openvino or path.suffix == ".xml" else OnnxRuntimeTower
         return runtime(path, input, output, self._threads)
@@ -281,16 +330,13 @@ class Encoder:
         return np.array([e.ids for e in self._tokenizer.encode_batch(texts)], dtype=self.spec.text_dtype)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
-        if self._text is None:  # only needed at query time
-            self._text = self._tower(self._text_path, self.spec.text_input, self.spec.text_output,
-                                     self.backend == "openvino" and self.spec.text_openvino)  # fmt: skip
-        return normalize(self._text(self.tokenize(texts)))
+        return normalize(self._text_tower(self.tokenize(texts)))
 
     @property
     def dim(self) -> int:
         return self.images.dim
 
-    def probability(self, cos: np.ndarray) -> np.ndarray:
-        """The model's estimate that a frame matches the text."""
+    def probability(self, cos: float) -> float:
+        """The model's estimate that a frame matches the text, from their cosine."""
         z = self.spec.logit_scale * cos + self.spec.logit_bias
-        return 1.0 / (1.0 + np.exp(-z))
+        return 1.0 / (1.0 + math.exp(-z))

@@ -71,6 +71,8 @@ def test_auto_places_spans_in_libraries_of_long_videos():
     from whenframe.library import Video
 
     class Shelf:  # only what the choice reads
+        generation = 0
+
         def __init__(self, durations):
             self.videos = [Video(i, f"v{i}", d, 0, 1) for i, d in enumerate(durations)]
 
@@ -79,7 +81,7 @@ def test_auto_places_spans_in_libraries_of_long_videos():
 
     class Bare(Searcher):
         def __init__(self, library):
-            self.config, self.library = SearchConfig(), library
+            self.config, self.library, self._moments = SearchConfig(), library, None
 
     assert Bare(Shelf([20.0, 30.0, 300.0])).moments == "windows"  # mostly short clips: DiDeMo's kind
     assert Bare(Shelf([45.0, 289.0, 600.0])).moments == "spans"  # mostly long videos: YouCook2's kind

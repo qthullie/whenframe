@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 WIDTH = 4  # seconds
 BLOCK = 1 << 14  # rows of embeddings read at once
@@ -59,16 +60,16 @@ class Clips:
         n = len(self.a_clip)
         if not n:
             return np.zeros(self.count, np.float32)
-        clip, row, gap, weight = [], [], [], []
+        clips, rows, gaps, weights = [], [], [], []
         for o in range(int(np.bincount(self.a_clip).max())):  # the pairs of a clip's seconds o apart
             i = np.flatnonzero(self.a_clip[: n - o] == self.a_clip[o:])
-            clip.append(self.a_clip[i])
-            row.append(self.a_row[i])
-            gap.append(self.a_row[i + o] - self.a_row[i])
-            weight.append((1 if o == 0 else 2) * self.a_weight[i] * self.a_weight[i + o])
-        row, gap = np.concatenate(row), np.concatenate(gap)
+            clips.append(self.a_clip[i])
+            rows.append(self.a_row[i])
+            gaps.append(self.a_row[i + o] - self.a_row[i])
+            weights.append((1 if o == 0 else 2) * self.a_weight[i] * self.a_weight[i + o])
+        row, gap = np.concatenate(rows), np.concatenate(gaps)
         dots = near_dots(emb, int(gap.max()) + 1, block)
-        square = np.bincount(np.concatenate(clip), np.concatenate(weight) * dots[gap, row], minlength=self.count)
+        square = np.bincount(np.concatenate(clips), np.concatenate(weights) * dots[gap, row], minlength=self.count)
         return np.sqrt(np.maximum(square, 0)).astype(np.float32)
 
 
@@ -87,8 +88,14 @@ def near_dots(emb: np.ndarray, gaps: int, block: int = BLOCK) -> np.ndarray:
     return out
 
 
-def fuse(clips: Clips, cos: np.ndarray, ranking: np.ndarray, lengths: np.ndarray, alpha: float,
-         shift: np.ndarray | None = None) -> np.ndarray:  # fmt: skip
+def fuse(
+    clips: Clips,
+    cos: np.ndarray,
+    ranking: np.ndarray,
+    lengths: np.ndarray,
+    alpha: float,
+    shift: np.ndarray | None = None,
+) -> np.ndarray:
     """(1 - alpha) * each frame's ranking score + alpha * the scores of the clips around it, (rows,) -> (rows,).
 
     A clip's score: the cosine of its mean picture (`cos` averaged, over `lengths`), less the mean of its frames'
@@ -109,7 +116,7 @@ def clips_shift(clips: Clips, corrections: np.ndarray) -> np.ndarray:
     return clips.spread(clips.mean(corrections), len(corrections))
 
 
-def layout(times: np.ndarray, starts, counts, width: int = WIDTH) -> Clips:
+def layout(times: np.ndarray, starts: npt.ArrayLike, counts: npt.ArrayLike, width: int = WIDTH) -> Clips:
     """The clips of the videos whose frames are rows starts[i] .. starts[i] + counts[i] of `times` (seconds,
     increasing within a video), in one pass over the library (no loop over the videos)."""
     starts, counts = np.asarray(starts, np.int64), np.asarray(counts, np.int64)

@@ -25,8 +25,13 @@ def test_windows_cover_every_span():
     assert w.tolist() == [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
 
+def every_window(head: order.Head, frames: np.ndarray, texts: np.ndarray) -> np.ndarray:
+    """The head's score of every window of one video (order.windows(t))."""
+    return order.window_scores(*head.outputs([frames], texts)[0])
+
+
 def reference(weights: dict[str, np.ndarray], frames: np.ndarray, texts: np.ndarray) -> np.ndarray:
-    """The head as lab/compose.py trains it (PyTorch), for one video."""
+    """The head as PyTorch runs it in training, for one video."""
     torch = pytest.importorskip("torch")
     from torch import nn
 
@@ -67,53 +72,74 @@ def test_head_matches_its_training():
     width, k = 32, 2
     layer = nn.TransformerEncoderLayer(width, 4, 4 * width, 0.1, batch_first=True, norm_first=True)
     parts = {
-        "frame": nn.Linear(512, width), "mix": nn.Linear(512, width), "text": nn.Linear(512, width),
-        "sims": nn.Linear(k, width), "encoder": nn.TransformerEncoder(layer, 2, enable_nested_tensor=False),
+        "frame": nn.Linear(512, width),
+        "mix": nn.Linear(512, width),
+        "text": nn.Linear(512, width),
+        "sims": nn.Linear(k, width),
+        "encoder": nn.TransformerEncoder(layer, 2, enable_nested_tensor=False),
         "head": nn.Linear(width, 2 + k),
         "length": nn.Sequential(nn.Linear(2, 32), nn.GELU(), nn.Linear(32, 1)),
-    }  # fmt: skip
+    }
     weights = {f"{p}.{n}": v.detach().numpy() for p, mod in parts.items() for n, v in mod.state_dict().items()}
     weights["slot"] = np.random.default_rng(1).normal(size=(k, width)).astype(np.float32)
     rng = np.random.default_rng(0)
     frames = rng.normal(size=(7, 512)).astype(np.float32)
     texts = rng.normal(size=(k, 512)).astype(np.float32)
     head = order.Head(weights)
-    np.testing.assert_allclose(head.scores(frames, texts), reference(weights, frames, texts), rtol=1e-4, atol=1e-4)
+    np.testing.assert_allclose(
+        every_window(head, frames, texts), reference(weights, frames, texts), rtol=1e-4, atol=1e-4
+    )
 
 
 def small_head(rng: np.random.Generator, width: int = 8, k: int = 2) -> order.Head:
     """A head with random weights whose attention mixes the frames (its feed-forward is off)."""
-    weights = {f"{p}.{n}": rng.normal(size=s).astype(np.float32) * 0.1 for p, n, s in [
-        ("frame", "weight", (width, 512)), ("frame", "bias", (width,)), ("mix", "weight", (width, 512)),
-        ("mix", "bias", (width,)), ("text", "weight", (width, 512)), ("text", "bias", (width,)),
-        ("sims", "weight", (width, k)), ("sims", "bias", (width,)), ("head", "weight", (2 + k, width)),
-        ("head", "bias", (2 + k,)), ("length.0", "weight", (32, 2)), ("length.0", "bias", (32,)),
-        ("length.2", "weight", (1, 32)), ("length.2", "bias", (1,))]}  # fmt: skip
+    weights = {
+        f"{p}.{n}": rng.normal(size=s).astype(np.float32) * 0.1
+        for p, n, s in [
+            ("frame", "weight", (width, 512)),
+            ("frame", "bias", (width,)),
+            ("mix", "weight", (width, 512)),
+            ("mix", "bias", (width,)),
+            ("text", "weight", (width, 512)),
+            ("text", "bias", (width,)),
+            ("sims", "weight", (width, k)),
+            ("sims", "bias", (width,)),
+            ("head", "weight", (2 + k, width)),
+            ("head", "bias", (2 + k,)),
+            ("length.0", "weight", (32, 2)),
+            ("length.0", "bias", (32,)),
+            ("length.2", "weight", (1, 32)),
+            ("length.2", "bias", (1,)),
+        ]
+    }
     for i in range(2):
         p = f"encoder.layers.{i}."
-        weights |= {p + "self_attn.in_proj_weight": rng.normal(size=(3 * width, width)).astype(np.float32) * 0.1,
-                    p + "self_attn.in_proj_bias": np.zeros(3 * width, np.float32),
-                    p + "self_attn.out_proj.weight": np.eye(width, dtype=np.float32),
-                    p + "self_attn.out_proj.bias": np.zeros(width, np.float32),
-                    p + "linear1.weight": np.zeros((4 * width, width), np.float32),
-                    p + "linear1.bias": np.zeros(4 * width, np.float32),
-                    p + "linear2.weight": np.zeros((width, 4 * width), np.float32),
-                    p + "linear2.bias": np.zeros(width, np.float32),
-                    p + "norm1.weight": np.ones(width, np.float32), p + "norm1.bias": np.zeros(width, np.float32),
-                    p + "norm2.weight": np.ones(width, np.float32),
-                    p + "norm2.bias": np.zeros(width, np.float32)}  # fmt: skip
+        weights |= {
+            p + "self_attn.in_proj_weight": rng.normal(size=(3 * width, width)).astype(np.float32) * 0.1,
+            p + "self_attn.in_proj_bias": np.zeros(3 * width, np.float32),
+            p + "self_attn.out_proj.weight": np.eye(width, dtype=np.float32),
+            p + "self_attn.out_proj.bias": np.zeros(width, np.float32),
+            p + "linear1.weight": np.zeros((4 * width, width), np.float32),
+            p + "linear1.bias": np.zeros(4 * width, np.float32),
+            p + "linear2.weight": np.zeros((width, 4 * width), np.float32),
+            p + "linear2.bias": np.zeros(width, np.float32),
+            p + "norm1.weight": np.ones(width, np.float32),
+            p + "norm1.bias": np.zeros(width, np.float32),
+            p + "norm2.weight": np.ones(width, np.float32),
+            p + "norm2.bias": np.zeros(width, np.float32),
+        }
     weights["slot"] = np.zeros((k, width), np.float32)
     return order.Head(weights)
 
 
-def test_place_returns_the_best_window_in_seconds():
+def test_the_best_window_is_placed_in_seconds():
     rng = np.random.default_rng(0)
     head = small_head(rng)
     frames, texts = rng.normal(size=(12, 512)).astype(np.float32), rng.normal(size=(2, 512)).astype(np.float32)
-    start, end, score = head.place(frames, texts, np.arange(12, dtype=np.float64))
-    w = order.windows(12)[int(np.argmax(head.scores(frames, texts)))]
+    start, end, score = head.place_many([(frames, np.arange(12, dtype=np.float64))], texts)[0]
+    w = order.windows(12)[int(np.argmax(every_window(head, frames, texts)))]
     assert (start, end) == (float(w[0]), float(w[1]))
-    assert score == pytest.approx(float(head.scores(frames, texts).max()))
+    assert score == pytest.approx(float(every_window(head, frames, texts).max()))
 
 
 def test_window_scores_of_chosen_windows_are_those_of_all_windows():
@@ -160,10 +186,11 @@ def test_place_many_is_each_video_placed_alone():
     rng = np.random.default_rng(2)
     head = small_head(rng)
     texts = rng.normal(size=(2, 512)).astype(np.float32)
-    videos = [(rng.normal(size=(n, 512)).astype(np.float32), np.arange(n, dtype=np.float64) + 0.5 * n)
-              for n in (12, 5, 30)]  # fmt: skip
+    videos = [
+        (rng.normal(size=(n, 512)).astype(np.float32), np.arange(n, dtype=np.float64) + 0.5 * n) for n in (12, 5, 30)
+    ]
     together = head.place_many(videos, texts)
-    alone = [head.place(f, texts, t) for f, t in videos]
+    alone = [head.place_many([(f, t)], texts)[0] for f, t in videos]
     for a, b in zip(together, alone, strict=True):
         assert a[:2] == b[:2] and a[2] == pytest.approx(b[2], rel=1e-4, abs=1e-4)
 

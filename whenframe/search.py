@@ -30,10 +30,10 @@ from . import bank as qbank
 from . import context, order, sounds, translate
 from .encoder import MODELS
 from .half import BLOCK, to_float32
-from .library import Library, Video
+from .library import Library, Snapshot, Video
 from .moments import Span, on_grid, smooth, spans, windows
 from .sounds import SoundConfig
-from .speech import SpeechConfig
+from .speech import Segment, SpeechConfig
 from .speech import frame_scores as frame_speech
 
 
@@ -101,7 +101,8 @@ def worth_showing(hit: Hit) -> bool:
 def scores(emb: np.ndarray, q: np.ndarray, block: int = BLOCK) -> np.ndarray:
     """emb @ q; float16 embeddings are converted a block of rows at a time, never all at once."""
     if emb.dtype == np.float32:
-        return emb @ q
+        out: np.ndarray = emb @ q
+        return out
     out = np.empty(len(emb), dtype=np.float32)
     for i in range(0, len(emb), block):
         out[i : i + block] = to_float32(emb[i : i + block]) @ q
@@ -130,13 +131,14 @@ def _rows_of(videos: list[Video]) -> dict[int, tuple[int, int]]:
 
 
 class Searcher:
-    def __init__(self, library: Library, config: SearchConfig | None = None,
-                 banks: dict[str, np.ndarray] | None = None):  # fmt: skip
+    def __init__(
+        self, library: Library, config: SearchConfig | None = None, banks: dict[str, np.ndarray] | None = None
+    ):
         self.library = library
-        config = config or SearchConfig()
+        self.config = config or SearchConfig()
         speech, sound = chosen(library)
-        self.config = replace(config, speech=speech if config.speech is None else config.speech,
-                              sound=sound if config.sound is None else config.sound)  # fmt: skip
+        self.speech = self.config.speech or speech
+        self.sound = self.config.sound or sound
         self.models = library.settings.models
         banks = banks or {}
         self.banks = {m: banks[m] if m in banks else qbank.load(m) for m in self.models}
@@ -144,6 +146,7 @@ class Searcher:
         # the clips of a state of the library: (its times, clips, their lengths, {strength: shift})
         self._clips: tuple[np.ndarray, context.Clips, np.ndarray, dict[float, np.ndarray]] | None = None
         self._english: dict[str, str] = {}
+        self._moments: tuple[tuple[int, int], str] | None = None  # (state of the library, kind of moments)
 
     def searched_as(self, query: str) -> str:
         """The description as it is searched: translated into English if it is taken for French (and the search
@@ -161,14 +164,12 @@ class Searcher:
             return self.config.moments
         videos, _, _ = self.library.snapshot()
         # read for every moment placed: worked out once for each state of the library
-        key = (getattr(self.library, "generation", None), len(videos))
-        cached = getattr(self, "_moments", None)
-        if key[0] is not None and cached is not None and cached[0] == key:
-            return cached[1]
-        lengths = [v.duration for v in videos if v.duration > 0]  # photos have none
-        kind = "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
-        self._moments = (key, kind)
-        return kind
+        key = (self.library.generation, len(videos))
+        if self._moments is None or self._moments[0] != key:
+            lengths = [v.duration for v in videos if v.duration > 0]  # photos have none
+            kind = "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
+            self._moments = (key, kind)
+        return self._moments[1]
 
     def _tuned(self, model: str) -> tuple[float, float]:
         """The query bank's beta and strength for this model, as tuned for the kind of moments placed."""
@@ -181,11 +182,12 @@ class Searcher:
         return beta, spec.bank_lambda
 
     def offsets(self, model: str) -> np.ndarray | None:
-        if self.config.bank <= 0 or self.banks.get(model) is None:
+        bank = self.banks.get(model)
+        if self.config.bank <= 0 or bank is None:
             return None
         generation = self.library.generation
         if self._offsets.get(model, (None,))[0] != generation:
-            self._offsets[model] = (generation, self.library.offsets(model, self.banks[model], self._tuned(model)[0]))
+            self._offsets[model] = (generation, self.library.offsets(model, bank, self._tuned(model)[0]))
         return self._offsets[model][1]
 
     def frame_scores(self, query: str) -> dict[str, np.ndarray]:
@@ -211,7 +213,7 @@ class Searcher:
         spec = MODELS.get(self.models[0])
         return spec.context if spec is not None else 0.0
 
-    def in_context(self, ranking: np.ndarray, raw: dict[str, np.ndarray], snapshot) -> np.ndarray:
+    def in_context(self, ranking: np.ndarray, raw: dict[str, np.ndarray], snapshot: Snapshot) -> np.ndarray:
         """The ranking scores mixed with those of the clips around each frame (context.py). The clips of a state of
         the library are laid out once, when it is first searched."""
         alpha = self.context_weight()
@@ -248,16 +250,19 @@ class Searcher:
             return span.peak
         return span.peak + self.config.contrast * (span.peak - span.floor)
 
-    def speech_scores(self, query: str, ranking: np.ndarray, videos, times) -> tuple[np.ndarray, list]:
+    def speech_scores(
+        self, query: str, ranking: np.ndarray, videos: list[Video], times: np.ndarray
+    ) -> tuple[np.ndarray, list[Segment]]:
         """What speech adds to each frame's ranking score, and the matching segments."""
         if not self.library.has_speech():
             return np.zeros_like(ranking), []
         hits = self.library.speech_hits(query)
-        cfg = self.config.speech
-        said = frame_speech(times, _rows_of(videos), hits, cfg)
-        return cfg.weight * said, hits
+        said = frame_speech(times, _rows_of(videos), hits, self.speech)
+        return self.speech.weight * said, hits
 
-    def sound_scores(self, query: str, videos, times, heard: np.ndarray | None = None) -> np.ndarray:
+    def sound_scores(
+        self, query: str, videos: list[Video], times: np.ndarray, heard: np.ndarray | None = None
+    ) -> np.ndarray:
         """For each frame, CLAP's score of the window around it, standardised over the library (0 without sound).
         `heard` gives CLAP's cosine of every window instead of embedding the query (tests)."""
         if not self.library.has_sounds():
@@ -265,12 +270,13 @@ class Searcher:
         ids, starts, emb = self.library.sound_windows()
         if heard is None:
             heard = emb @ self.library.listener.clap.encode_texts([query])[0]
-        length = self.config.sound.length
+        length = self.sound.length
         cos = sounds.frame_scores(times, _rows_of(videos), ids, starts, heard, length)
         return sounds.standardised(cos)
 
-    def search(self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None,
-               heard: np.ndarray | None = None) -> list[Hit]:  # fmt: skip
+    def search(
+        self, query: str, k: int = 10, scores: dict[str, np.ndarray] | None = None, heard: np.ndarray | None = None
+    ) -> list[Hit]:
         snapshot = self.library.snapshot()
         videos, embs, times = snapshot
         if not videos:
@@ -278,13 +284,13 @@ class Searcher:
         query = self.searched_as(query)
         parts = order.clauses(query)
         head = order.head_for(self.models[0]) if parts else None
-        clause_emb = self.library.encoder_for(self.models[0]).encode_texts(parts) if head else None
+        clause_emb = self.library.encoder_for(self.models[0]).encode_texts(parts) if parts and head else None
         raw = self.frame_scores(query) if scores is None else scores
         ranking = self.in_context(self.ranking_scores(raw), raw, snapshot)
         extra, segments = self.speech_scores(query, ranking, videos, times)
         # what is heard and what is seen are added as standardised scores, with the tuned weight
         loud = self.sound_scores(query, videos, times, heard)
-        ranking = ranking + extra + self.config.sound.weight * float(ranking.std()) * loud
+        ranking = ranking + extra + self.sound.weight * float(ranking.std()) * loud
         first = raw[self.models[0]]
         prob = self.library.encoder.probability
         best_of = video_best(ranking, videos)
@@ -292,14 +298,14 @@ class Searcher:
         # two events in order: the head places them, one moment per video. Each such video's hit scores its
         # best score, so only the first k videos can be returned: the head reads those, all at once.
         placed = {}
-        if head is not None:
-            chosen = [i for i in shortlist if videos[i].duration > 0][:k]
+        if head is not None and clause_emb is not None:
+            to_place = [i for i in shortlist if videos[i].duration > 0][:k]
             reads = []
-            for i in chosen:
+            for i in to_place:
                 v = videos[i]
                 rows, seconds = order.each_second(times[v.start : v.start + v.count])
                 reads.append((to_float32(embs[self.models[0]][v.start : v.start + v.count])[rows], seconds))
-            placed = dict(zip(chosen, head.place_many(reads, clause_emb), strict=True)) if chosen else {}
+            placed = dict(zip(to_place, head.place_many(reads, clause_emb), strict=True)) if to_place else {}
         hits = []
         for i in shortlist:
             v = videos[i]
@@ -312,22 +318,41 @@ class Searcher:
                 inside = np.flatnonzero((t >= start) & (t < end))
                 inside = inside if len(inside) else np.arange(len(t))
                 frame = inside[np.argmax(g[inside])]
-                hits.append(Hit(v.path, start, end, float(best_of[i]), float(prob(np.float64(r[inside].max()))),
-                                v.id, float(t[frame]), heard=float(loud[v.start + frame])))  # fmt: skip
+                hits.append(
+                    Hit(
+                        v.path,
+                        start,
+                        end,
+                        score=float(best_of[i]),
+                        confidence=prob(float(r[inside].max())),
+                        video_id=v.id,
+                        at=float(t[frame]),
+                        heard=float(loud[v.start + frame]),
+                    )
+                )
                 continue
             for s in self.video_moments(v, ranking, times):
                 inside = np.flatnonzero((t >= s.start) & (t < s.end))
                 inside = inside if len(inside) else np.arange(len(t))
                 top = r[inside].max()
                 frame = inside[np.argmax(g[inside])]
-                hit = Hit(v.path, s.start, s.end, self.rank_score(s), float(prob(np.float64(top))), v.id,
-                          float(t[frame]), photo=v.duration == 0, heard=float(loud[v.start + frame]))  # fmt: skip
+                hit = Hit(
+                    v.path,
+                    s.start,
+                    s.end,
+                    score=self.rank_score(s),
+                    confidence=prob(float(top)),
+                    video_id=v.id,
+                    at=float(t[frame]),
+                    photo=v.duration == 0,
+                    heard=float(loud[v.start + frame]),
+                )
                 hits.append(hit)
         hits.sort(key=lambda h: -h.score)
         return [self._with_quote(h, segments) for h in hits[:k]]
 
-    def _with_quote(self, hit: Hit, segments) -> Hit:
+    def _with_quote(self, hit: Hit, segments: list[Segment]) -> Hit:
         """The best matching segment said during the moment, if any."""
-        pad = self.config.speech.pad
+        pad = self.speech.pad
         near = [s for s in segments if s[0] == hit.video_id and s[1] <= hit.end + pad and s[2] >= hit.start - pad]
         return replace(hit, said=max(near, key=lambda s: s[3])[4]) if near else hit

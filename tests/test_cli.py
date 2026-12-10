@@ -1,5 +1,6 @@
 """`whenframe index`: a new library is built with whenframe's model; one built by an earlier version is refused."""
 
+import contextlib
 import json
 import types
 
@@ -36,9 +37,12 @@ def test_reading_a_library_never_built_does_not_build_it(tmp_path, capsys):
 
 
 def test_serve_builds_a_new_library_as_index_does(tmp_path, monkeypatch):
-    from whenframe import server
-
     served = []
-    monkeypatch.setattr(server, "serve", lambda lib, *args, **kwargs: served.append(lib.settings))
+
+    def make_server(lib, *args, **kwargs):  # a server that stops at once: only its library matters
+        served.append(lib.settings)
+        return contextlib.nullcontext(types.SimpleNamespace(serve_forever=lambda: None))
+
+    monkeypatch.setattr(cli, "make_server", make_server)
     assert cli.main(["--library", str(tmp_path / "lib"), "serve"]) == 0
     assert served[-1].model == MODEL

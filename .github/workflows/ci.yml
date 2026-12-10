@@ -14,11 +14,13 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
-      - run: python -m pip install -e ".[dev,fast]"
+      - run: python -m pip install -e ".[dev]"
       - name: Lint
         run: |
           python -m ruff check .
           python -m ruff format --check .
+      - name: Types
+        run: python -m mypy
       # The tests use generated videos and a toy encoder: no model download, no network.
       - name: Tests
         run: python -m pytest -q

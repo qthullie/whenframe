@@ -22,6 +22,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -30,6 +31,9 @@ from . import sounds, speech
 from .encoder import MODEL, Encoder
 from .half import float32_copy, memory_budget
 from .video import RepeatFilter, VideoError, is_photo, iter_frames, probe, read_photo, thumbnails
+
+# what transcribes a video, given its path and duration: (start, end, text) of each stretch of speech
+Transcribe = Callable[[str, float], list[tuple[float, float, str]]]
 
 
 @dataclass
@@ -60,9 +64,19 @@ class Video:
     count: int
 
 
+Snapshot = tuple[list[Video], dict[str, np.ndarray], np.ndarray]  # videos, {model: embeddings}, times
+
+
 # the models of whenframe before 0.2; a library indexed with them must be indexed again
-RETIRED = ("siglip2-base", "siglip2-b32", "siglip2-so400m", "mobileclip-s2", "pe-core-b16", "pe-core-l14-224",
-           "pe-core-s16-240")  # fmt: skip
+RETIRED = (
+    "siglip2-base",
+    "siglip2-b32",
+    "siglip2-so400m",
+    "mobileclip-s2",
+    "pe-core-b16",
+    "pe-core-l14-224",
+    "pe-core-s16-240",
+)
 COMPACT_ABOVE = 0.25  # share of dead rows in the frame files that is worth a compaction
 MTIME_TOLERANCE = 1e-6  # seconds: a file whose time moved more than this has changed
 
@@ -81,18 +95,26 @@ create table if not exists videos (
 
 
 class Library:
-    def __init__(self, folder: str | Path, settings: Settings | None = None, encoder: Encoder | None = None,
-                 encoders: dict[str, Encoder] | None = None,
-                 transcriber=None, listener=None):  # fmt: skip
+    def __init__(
+        self,
+        folder: str | Path,
+        settings: Settings | None = None,
+        encoder: Encoder | None = None,
+        encoders: dict[str, Encoder] | None = None,
+        transcriber: Transcribe | None = None,
+        listener: sounds.Listener | None = None,
+    ):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         cfg = self.folder / "config.json"
         if cfg.exists():
             found = json.loads(cfg.read_text(encoding="utf-8"))
             if "+" in found.get("model", "") or found.get("temporal") or found.get("model") in RETIRED:
-                raise EarlierLibrary(f"{self.folder} was indexed by an earlier whenframe, with {found['model']}; "
-                                     "whenframe now has one model, free to use: index the videos again into a new "
-                                     "library (whenframe --library NEW_FOLDER index ...)")  # fmt: skip
+                raise EarlierLibrary(
+                    f"{self.folder} was indexed by an earlier whenframe, with {found['model']}; "
+                    "whenframe now has one model, free to use: index the videos again into a new "
+                    "library (whenframe --library NEW_FOLDER index ...)"
+                )
             stored = Settings(**found)
             if settings and settings != stored:
                 raise ValueError(f"{self.folder} was built with {stored}; use a new folder for other settings")
@@ -104,12 +126,13 @@ class Library:
         self.db.executescript(SCHEMA + speech.SCHEMA + sounds.SCHEMA)
         self._transcriber = transcriber  # speech.Transcriber, made when first needed
         self._listener = listener  # sounds.Listener, made when first needed
-        self._heard = None  # (video ids, window starts, embeddings) of every window, loaded at the first search
+        # (video ids, window starts, embeddings) of every window heard, loaded at the first search
+        self._heard: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
         self._lock = threading.RLock()
         self._encoders = dict(encoders or {})
         if encoder is not None:
             self._encoders[self.settings.models[0]] = encoder
-        self._cache = None
+        self._cache: Snapshot | None = None
         self.generation = 0  # counts the changes to the frame files: a search's cached corrections follow it
 
     def enable_speech(self, size: str) -> None:
@@ -129,13 +152,13 @@ class Library:
         (self.folder / "config.json").write_text(json.dumps(asdict(settings), indent=1), encoding="utf-8")
 
     @property
-    def listener(self):
+    def listener(self) -> sounds.Listener:
         if self._listener is None:
             self._listener = sounds.Listener()
         return self._listener
 
     @property
-    def transcriber(self):
+    def transcriber(self) -> Transcribe:
         if self._transcriber is None:
             self._transcriber = speech.Transcriber(self.settings.speech)
         return self._transcriber
@@ -151,7 +174,6 @@ class Library:
         """The first model's encoder."""
         return self.encoder_for(self.settings.models[0])
 
-    # ------------------------------------------------------------------ writing
     def _rows(self) -> int:
         f = self.folder / "times.f32"
         return f.stat().st_size // 4 if f.exists() else 0
@@ -170,8 +192,10 @@ class Library:
         if not self.settings.speech or is_photo(path):
             return False
         with self._lock:
-            row = self.db.execute("select t.model from videos v left join transcribed t on t.video_id = v.id"
-                                  " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
+            row = self.db.execute(
+                "select t.model from videos v left join transcribed t on t.video_id = v.id where v.path = ?",
+                (str(path),),
+            ).fetchone()
         return row is None or row[0] != self.settings.speech
 
     @property
@@ -182,8 +206,9 @@ class Library:
         if not self.settings.sounds or is_photo(path):
             return False
         with self._lock:
-            row = self.db.execute("select h.length from videos v left join heard h on h.video_id = v.id"
-                                  " where v.path = ?", (str(path),)).fetchone()  # fmt: skip
+            row = self.db.execute(
+                "select h.length from videos v left join heard h on h.video_id = v.id where v.path = ?", (str(path),)
+            ).fetchone()
         return row is None or row[0] != self.sound_config.length
 
     def add(self, path: str | Path) -> Video | None:
@@ -199,17 +224,21 @@ class Library:
             if before:  # a changed file: what was heard and said in the old one goes
                 with self._lock:
                     for table in ("heard", "transcribed"):
-                        self.db.execute(f"delete from {table} where video_id = ?", before)  # noqa: S608
+                        self.db.execute(f"delete from {table} where video_id = ?", before)
                     self.db.commit()
         if self.needs_sounds(path):
             video = video or self._video(path)
             heard = self.listener(str(path), video.duration)
             with self._lock:
                 self.db.execute("delete from sound where video_id = ?", (video.id,))
-                self.db.executemany("insert into sound (video_id, start, emb) values (?, ?, ?)",
-                                    [(video.id, s, e.astype(np.float16).tobytes()) for s, e in heard])  # fmt: skip
-                self.db.execute("insert or replace into heard (video_id, length, at) values (?, ?, ?)",
-                                (video.id, self.sound_config.length, time.time()))  # fmt: skip
+                self.db.executemany(
+                    "insert into sound (video_id, start, emb) values (?, ?, ?)",
+                    [(video.id, s, e.astype(np.float16).tobytes()) for s, e in heard],
+                )
+                self.db.execute(
+                    "insert or replace into heard (video_id, length, at) values (?, ?, ?)",
+                    (video.id, self.sound_config.length, time.time()),
+                )
                 self.db.commit()
                 self._heard = None
         if self.needs_transcript(path):
@@ -217,20 +246,25 @@ class Library:
             said = self.transcriber(str(path), video.duration)
             with self._lock:
                 self.db.execute("delete from speech where video_id = ?", (video.id,))
-                self.db.executemany("insert into speech (video_id, start, end, text) values (?, ?, ?, ?)",
-                                    [(video.id, a, b, text) for a, b, text in said])  # fmt: skip
-                self.db.execute("insert or replace into transcribed (video_id, model, at) values (?, ?, ?)",
-                                (video.id, self.settings.speech, time.time()))  # fmt: skip
+                self.db.executemany(
+                    "insert into speech (video_id, start, end, text) values (?, ?, ?, ?)",
+                    [(video.id, a, b, text) for a, b, text in said],
+                )
+                self.db.execute(
+                    "insert or replace into transcribed (video_id, model, at) values (?, ?, ?)",
+                    (video.id, self.settings.speech, time.time()),
+                )
                 self.db.commit()
         return video
 
     def _video(self, path: Path) -> Video:
         with self._lock:
-            row = self.db.execute("select id, path, duration, start, count from videos where path = ?",
-                                  (str(path),)).fetchone()  # fmt: skip
+            row = self.db.execute(
+                "select id, path, duration, start, count from videos where path = ?", (str(path),)
+            ).fetchone()
         return Video(*row)
 
-    def speech_hits(self, query: str) -> list[tuple[int, float, float, float, str]]:
+    def speech_hits(self, query: str) -> list[speech.Segment]:
         """Segments of speech matching the query (speech.segment_scores)."""
         with self._lock:
             return speech.segment_scores(self.db, query)
@@ -245,8 +279,11 @@ class Library:
             if self._heard is None:
                 rows = self.db.execute("select video_id, start, emb from sound order by id").fetchall()
                 emb = np.frombuffer(b"".join(r[2] for r in rows), dtype=np.float16).reshape(len(rows), -1)
-                self._heard = (np.array([r[0] for r in rows], dtype=np.int64),
-                               np.array([r[1] for r in rows], dtype=np.float64), emb.astype(np.float32))  # fmt: skip
+                self._heard = (
+                    np.array([r[0] for r in rows], dtype=np.int64),
+                    np.array([r[1] for r in rows], dtype=np.float64),
+                    emb.astype(np.float32),
+                )
             return self._heard
 
     def has_sounds(self) -> bool:
@@ -262,7 +299,9 @@ class Library:
         sizes = list(dict.fromkeys(e.size for e in encoders))  # one decode per input size
         streams = [iter_frames(path, s.fps, size) for size in sizes]
         repeats = RepeatFilter(s.dedup, s.max_gap) if s.dedup > 0 else None
-        embs, kept_times, seen = {m: [] for m in s.models}, [], 0
+        kept_embs: dict[str, list[np.ndarray]] = {m: [] for m in s.models}
+        kept_times: list[np.ndarray] = []
+        seen = 0
         try:
             for chunks in zip(*streams, strict=False):
                 n = min(len(frames) for _, frames in chunks)
@@ -273,14 +312,14 @@ class Library:
                 keep = repeats(thumbnails(by_size[encoders[0].size])) if repeats else np.arange(n)
                 if len(keep):
                     for model, enc in zip(s.models, encoders, strict=True):
-                        embs[model].append(enc.encode_images(by_size[enc.size][keep]).astype(np.float16))
+                        kept_embs[model].append(enc.encode_images(by_size[enc.size][keep]).astype(np.float16))
                     kept_times.append(times[keep].astype(np.float32))
         finally:
             for stream in streams:
                 stream.close()
         if not seen:
             raise VideoError(f"{path}: no frame decoded")
-        embs = {m: np.concatenate(e) for m, e in embs.items()}
+        embs = {m: np.concatenate(e) for m, e in kept_embs.items()}
         times = np.concatenate(kept_times)
         return self._store(path, st, embs, times, info.duration or float(seen / s.fps))
 
@@ -292,8 +331,9 @@ class Library:
             embs[model] = enc.encode_images(read_photo(path, enc.size)).astype(np.float16)
         return self._store(path, st, embs, np.zeros(1, dtype=np.float32), 0.0)
 
-    def _store(self, path: Path, st: os.stat_result, embs: dict[str, np.ndarray], times: np.ndarray,
-               duration: float) -> Video:  # fmt: skip
+    def _store(
+        self, path: Path, st: os.stat_result, embs: dict[str, np.ndarray], times: np.ndarray, duration: float
+    ) -> Video:
         s = self.settings
         with self._lock:  # readers see the video with all its rows, or not at all
             start = self._rows()
@@ -320,8 +360,9 @@ class Library:
                     self._offsets(model, bank, qbank.beta(model))
         return Video(vid, str(path), duration, start, len(times))
 
-    def add_many(self, paths: Iterable[str | Path], on_done: Callable[[Path, Video | None, Exception | None], None]
-                 | None = None) -> None:  # fmt: skip
+    def add_many(
+        self, paths: Iterable[str | Path], on_done: Callable[[Path, Video | None, Exception | None], None] | None = None
+    ) -> None:
         for p in paths:
             try:
                 v = self.add(p)
@@ -336,7 +377,7 @@ class Library:
             row = self.db.execute("select id from videos where path = ?", (str(Path(path).resolve()),)).fetchone()
             if row:
                 for table in ("speech", "transcribed", "sound", "heard"):
-                    self.db.execute(f"delete from {table} where video_id = ?", row)  # noqa: S608 (fixed names)
+                    self.db.execute(f"delete from {table} where video_id = ?", row)
                 self.db.execute("delete from videos where id = ?", row)
             self.db.commit()
             self._cache = None
@@ -368,7 +409,7 @@ class Library:
         rows = [np.arange(v.start, v.start + v.count) for v in videos]
         keep = np.concatenate(rows) if rows else np.zeros(0, dtype=np.int64)
         times = np.fromfile(self.folder / "times.f32", dtype=np.float32)
-        new = {}
+        new: dict[str, np.ndarray | None] = {}  # by file: the rows it keeps, or None to delete it
         for model in self.settings.models:
             emb, _ = self._arrays(model)
             new[f"frames.{model}.f16"] = np.ascontiguousarray(emb[keep])
@@ -387,14 +428,14 @@ class Library:
                 (self.folder / name).unlink()
             else:
                 (self.folder / f"{name}.tmp").replace(self.folder / name)
-        starts = np.concatenate([[0], np.cumsum([v.count for v in videos])[:-1]]) if videos else []
-        self.db.executemany("update videos set start = ? where id = ?",
-                            [(int(s), v.id) for s, v in zip(starts, videos, strict=True)])  # fmt: skip
+        starts = np.cumsum([0, *(v.count for v in videos)])[:-1]  # each video's first row in the new files
+        self.db.executemany(
+            "update videos set start = ? where id = ?", [(int(s), v.id) for s, v in zip(starts, videos, strict=True)]
+        )
         self.db.commit()
         self._cache = None
         self.generation += 1
 
-    # ------------------------------------------------------------------ reading
     def videos(self) -> list[Video]:
         with self._lock:
             rows = self.db.execute("select id, path, duration, start, count from videos order by start").fetchall()
@@ -410,7 +451,7 @@ class Library:
         times = np.fromfile(self.folder / "times.f32", dtype=np.float32)
         return emb, times
 
-    def snapshot(self):
+    def snapshot(self) -> Snapshot:
         """(videos, {model: embeddings}, times), loaded once and reused until the library changes.
 
         The embeddings are copied into memory as float32 when they fit in half.memory_budget(),
@@ -452,7 +493,8 @@ class Library:
             done = np.concatenate([done, new])
         return done
 
-    def stats(self) -> dict:
+    def stats(self) -> dict[str, Any]:
+        """What the library holds, as `whenframe stats` and the page's /api/stats report it (JSON values)."""
         videos = self.videos()
         files = [*self.folder.glob("frames.*.f16"), self.folder / "times.f32"]
         return {

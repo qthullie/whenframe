@@ -18,14 +18,18 @@ def save_tower(path, batch, image="pixel_values", output="pooler_output"):
     from onnx import TensorProto, helper, numpy_helper
 
     graph = helper.make_graph(
-        [helper.make_node("ReduceMean", [image, "axes"], ["mean"], keepdims=0),
-         helper.make_node("MatMul", ["mean", "weights"], [output])],
+        [
+            helper.make_node("ReduceMean", [image, "axes"], ["mean"], keepdims=0),
+            helper.make_node("MatMul", ["mean", "weights"], [output]),
+        ],
         "tiny",
         [helper.make_tensor_value_info(image, TensorProto.FLOAT, [batch, 3, 8, 8])],
         [helper.make_tensor_value_info(output, TensorProto.FLOAT, [batch, 4])],
-        [numpy_helper.from_array(np.array([2, 3], dtype=np.int64), "axes"),
-         numpy_helper.from_array(WEIGHTS, "weights")],
-    )  # fmt: skip
+        [
+            numpy_helper.from_array(np.array([2, 3], dtype=np.int64), "axes"),
+            numpy_helper.from_array(WEIGHTS, "weights"),
+        ],
+    )
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)])
     model.ir_version = 8
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -43,8 +47,9 @@ def tiny(tmp_path, monkeypatch):
     monkeypatch.setitem(enc.MODELS, "tiny", enc.ModelSpec("test/tiny", 8, 10.0, 0.0))
     # the same tower in an export that takes one image at a time, under other names (as So400m's)
     save_tower(tmp_path / "visual" / "model.onnx", 1, image="image", output="embedding")
-    one = enc.ModelSpec("test/tiny", 8, 10.0, 0.0, vision_file="visual/model.onnx", image_input="image",
-                        image_output="embedding")  # fmt: skip
+    one = enc.ModelSpec(
+        "test/tiny", 8, 10.0, 0.0, vision_file="visual/model.onnx", image_input="image", image_output="embedding"
+    )
     monkeypatch.setitem(enc.MODELS, "tiny-one", one)
     return tmp_path
 

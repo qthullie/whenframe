@@ -3,19 +3,20 @@
 A text tower reads "A, then B" and "B, then A" alike (their cosine is about 0.99), so a search that matches one vector
 per description cannot tell them apart. The order head reads the video's frames with each clause embedded alone: the
 frames of a moment's first part must match A, those of its second part B. It was trained on DiDeMo's videos under CC
-BY or CC BY-SA and on clips the data engine described (Qwen3-VL-2B, Apache 2.0), so it is free to use; it runs here
-with numpy, on frames at one a second.
+BY or CC BY-SA and on clips described by Qwen3-VL-2B (Apache 2.0), so it is free to use; it runs here with numpy, on
+frames at one a second.
 """
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from pathlib import Path
 
 import numpy as np
 
-from .encoder import MODELS, RELEASE5, download, model_folder
+from .encoder import MODELS, RELEASE5, download, model_folder, normalize
 
 HEADS = 4  # attention heads of the head's transformer
 LAYERS = 2
@@ -25,7 +26,7 @@ RATIOS = np.linspace(0.15, 0.85, 8, dtype=np.float32)  # where the first clause 
 SPAN = 96
 GRID = 48  # a longer video's windows are first tried on a grid of this many points, then refined
 # "A, then B", "A and then B", "A. Then B", "A; after that B", ...
-SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.I)
+SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.IGNORECASE)
 
 
 def clauses(query: str) -> list[str] | None:
@@ -60,7 +61,8 @@ def window_scores(o: np.ndarray, prior: np.ndarray, w: np.ndarray | None = None)
 
     def at(x: np.ndarray, j: int) -> np.ndarray:
         i = np.minimum(np.floor(x).astype(np.int64), t - 1)
-        return cum[i, j] + (x - i) * phase[i, j]
+        total: np.ndarray = cum[i, j] + (x - i) * phase[i, j]
+        return total
 
     if k == 1:
         inside = (at(e, 0) - at(s, 0)) / (e - s)
@@ -71,7 +73,8 @@ def window_scores(o: np.ndarray, prior: np.ndarray, w: np.ndarray | None = None)
             one = (at(m, 0) - at(s, 0)) / (m - s)
             two = (at(e, 1) - at(m, 1)) / (e - m)
             inside = np.maximum(inside, (one + two) / 2)
-    return start[w[:, 0]] + end[w[:, 1] - 1] + inside + prior[w[:, 1] - w[:, 0] - 1]
+    scores: np.ndarray = start[w[:, 0]] + end[w[:, 1] - 1] + inside + prior[w[:, 1] - w[:, 0] - 1]
+    return scores
 
 
 def best_window(o: np.ndarray, prior: np.ndarray, grid: int = GRID) -> tuple[int, int, float]:
@@ -84,8 +87,8 @@ def best_window(o: np.ndarray, prior: np.ndarray, grid: int = GRID) -> tuple[int
     else:
         step = math.ceil(t / grid)
         points = np.unique(np.r_[np.arange(0, t, step), t])
-        s, e = np.triu_indices(len(points), k=1)
-        coarse = np.stack([points[s], points[e]], -1)
+        i, j = np.triu_indices(len(points), k=1)
+        coarse = np.stack([points[i], points[j]], -1)
         s0, e0 = coarse[int(np.argmax(window_scores(o, prior, coarse)))]
         starts = np.arange(max(0, s0 - step), min(t - 1, s0 + step) + 1)
         ends = np.arange(max(1, e0 - step), min(t, e0 + step) + 1)
@@ -103,7 +106,7 @@ def focus(frames: np.ndarray, texts: np.ndarray, span: int = SPAN) -> slice:
     t = len(frames)
     if t <= span:
         return slice(0, t)
-    sims = _normalise(frames.astype(np.float32)) @ _normalise(texts.astype(np.float32)).T
+    sims = normalize(frames.astype(np.float32)) @ normalize(texts.astype(np.float32)).T
     best = np.lib.stride_tricks.sliding_window_view(sims, span, axis=0).max(-1).sum(-1)
     lo = int(np.argmax(best))
     seen = lo + np.argmax(sims[lo : lo + span], axis=0)  # each clause's best frame
@@ -111,22 +114,20 @@ def focus(frames: np.ndarray, texts: np.ndarray, span: int = SPAN) -> slice:
     return slice(lo, lo + span)
 
 
-def _normalise(x: np.ndarray) -> np.ndarray:
-    return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
-
-
 def _layer_norm(x: np.ndarray, g: np.ndarray, b: np.ndarray) -> np.ndarray:
     mu = x.mean(-1, keepdims=True)
     var = ((x - mu) ** 2).mean(-1, keepdims=True)
-    return (x - mu) / np.sqrt(var + 1e-5) * g + b
+    out: np.ndarray = (x - mu) / np.sqrt(var + 1e-5) * g + b
+    return out
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
-    return 0.5 * x * (1.0 + np.vectorize(math.erf, otypes=[np.float32])(x / math.sqrt(2.0)))
+    erf: np.ndarray = np.vectorize(math.erf, otypes=[np.float32])(x / math.sqrt(2.0))
+    return 0.5 * x * (1.0 + erf)
 
 
 class Head:
-    """The order head's weights (as lab/compose.py's state dict names them) and its reading of videos."""
+    """The order head's weights, by their names in PyTorch, and its reading of videos."""
 
     def __init__(self, weights: dict[str, np.ndarray]):
         self.w = {n: np.asarray(v, np.float32) for n, v in weights.items()}
@@ -146,8 +147,9 @@ class Head:
         """x (B, n, width); pad (B, n), True where a video has no frame: no token attends to those."""
         b, n, width = x.shape
         qkv = (x.reshape(b * n, width) @ self.w[p + "in_proj_weight"].T + self.w[p + "in_proj_bias"]).reshape(b, n, -1)
-        q, k, v = (qkv[..., i * width : (i + 1) * width].reshape(b, n, HEADS, -1).transpose(0, 2, 1, 3)
-                   for i in range(3))  # fmt: skip
+        q, k, v = (
+            qkv[..., i * width : (i + 1) * width].reshape(b, n, HEADS, -1).transpose(0, 2, 1, 3) for i in range(3)
+        )
         a = q @ k.transpose(0, 1, 3, 2) / math.sqrt(width // HEADS)
         a = np.where(pad[:, None, None, :], -np.inf, a)
         a = np.exp(a - a.max(-1, keepdims=True))
@@ -167,7 +169,7 @@ class Head:
     def outputs(self, videos: list[np.ndarray], texts: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
         """For each video's frames (t, d) at one a second, read together with the clauses' embeddings (K, d): the
         per-frame outputs (t, 2 + K) and the length prior of each length 1..t."""
-        q = _normalise(texts.astype(np.float32))
+        q = normalize(texts.astype(np.float32))
         n = max(len(f) for f in videos)
         width = self.w["slot"].shape[1]
         tokens = np.zeros((len(videos), self.k + n, width), np.float32)
@@ -175,7 +177,7 @@ class Head:
         tokens[:, : self.k] = self._linear("text", q) + self.w["slot"]
         pad[:, : self.k] = False
         for i, frames in enumerate(videos):
-            f = _normalise(frames.astype(np.float32))
+            f = normalize(frames.astype(np.float32))
             t, d = f.shape
             x = self._linear("frame", f) + self._linear("mix", f * q.mean(0) * d**0.5)
             x = x + self._linear("sims", 10 * (f @ q.T)) + sinusoid(t, width)
@@ -189,11 +191,9 @@ class Head:
             out.append((o[i, :t], self._linear("length.2", _gelu(self._linear("length.0", feats)))[:, 0]))
         return out
 
-    def scores(self, frames: np.ndarray, texts: np.ndarray) -> np.ndarray:
-        """Every window's score (windows(t)), for frames (t, d) at one a second and the clauses' embeddings (K, d)."""
-        return window_scores(*self.outputs([frames], texts)[0])
-
-    def place_many(self, videos: list[tuple[np.ndarray, np.ndarray]], texts: np.ndarray):
+    def place_many(
+        self, videos: list[tuple[np.ndarray, np.ndarray]], texts: np.ndarray
+    ) -> list[tuple[float, float, float]]:
         """For each video's (frames, times), one a second: the best moment in seconds and its score, the videos read
         at once, each in the stretch of it where the clauses are seen (`focus`)."""
         parts = [focus(f, texts) for f, _ in videos]
@@ -203,10 +203,6 @@ class Head:
             s, e, score = best_window(o, prior)
             out.append((float(times[p.start + s]), float(times[p.start + e - 1] + 1.0), score))
         return out
-
-    def place(self, frames: np.ndarray, texts: np.ndarray, times: np.ndarray) -> tuple[float, float, float]:
-        """The best moment, in seconds (frames at `times`, one a second), and its score."""
-        return self.place_many([(frames, times)], texts)[0]
 
 
 def each_second(times: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -221,16 +217,14 @@ def each_second(times: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 HEADS_OF = {
     "pe-core-s16-240-open": ("order.npz", f"{RELEASE5}/pe-core-s16-240-open-order.npz", ORDER_SHA256),
 }
-_loaded: dict[str, Head] = {}
 
 
+@functools.cache
 def head_for(model: str) -> Head | None:
     """The order head trained on this model's frames, downloaded once; None when the model has none."""
     if model not in HEADS_OF:
         return None
-    if model not in _loaded:
-        name, url, sha = HEADS_OF[model]
-        path = model_folder(MODELS[model].repo) / name
-        download(url, path, sha)
-        _loaded[model] = Head.load(path)
-    return _loaded[model]
+    name, url, sha = HEADS_OF[model]
+    path = model_folder(MODELS[model].repo) / name
+    download(url, path, sha)
+    return Head.load(path)

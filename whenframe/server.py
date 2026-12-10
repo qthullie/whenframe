@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import mimetypes
 import subprocess
-import sys
 import threading
 import time
 from collections import OrderedDict
@@ -28,11 +28,15 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .library import Library
+from .links import MediaServer
 from .search import HEARD, SearchConfig, Searcher, worth_showing
-from .video import is_photo
+from .video import QUIET, is_photo
+
+log = logging.getLogger(__name__)
 
 CHUNK = 1 << 20  # bytes of a video sent at a time
 THUMBNAILS = 512  # kept in memory
@@ -46,15 +50,15 @@ CACHING = {"application/json": "no-store", "text/html": "no-cache"}
 def thumbnail(path: str, at: float, width: int = 480) -> bytes:
     # no seeking in a photo: ffmpeg drops the only frame of some JPEGs when asked to seek, even to 0
     seek = [] if is_photo(path) else ["-ss", f"{max(at, 0.0):.2f}"]
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", *seek, "-i", path, "-frames:v", "1",
-           "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]  # fmt: skip
-    return subprocess.run(cmd, capture_output=True, timeout=THUMBNAIL_SECONDS).stdout
+    jpeg = ["-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]
+    cmd = ["ffmpeg", *QUIET, *seek, "-i", path, "-frames:v", "1", *jpeg]
+    return subprocess.run(cmd, capture_output=True, check=False, timeout=THUMBNAIL_SECONDS).stdout
 
 
 class App:
-    def __init__(self, library: Library, config: SearchConfig | None = None, links: list | None = None):
+    def __init__(self, library: Library, config: SearchConfig | None = None, links: list[MediaServer] | None = None):
         self.library = library
-        self.links = links or []  # objects with a name and link(path) -> url | None, e.g. jellyfin.Jellyfin
+        self.links = links or []  # Jellyfin, Immich: where each moment's file can also be opened
         self.searcher = Searcher(library, config)
         self.lock = threading.Lock()
         self.thumbs: OrderedDict[tuple[int, float], bytes] = OrderedDict()
@@ -65,7 +69,7 @@ class App:
         videos, _, _ = self.library.snapshot()
         return {v.id: v.path for v in videos}
 
-    def search(self, query: str, k: int) -> dict:
+    def search(self, query: str, k: int) -> dict[str, Any]:
         t0 = time.perf_counter()
         with self.lock:  # one search at a time: the model and the cached arrays are shared
             hits = self.searcher.search(query, k=k)
@@ -73,12 +77,24 @@ class App:
             "query": query,
             "searched_as": self.searcher.searched_as(query),
             "ms": round(1000 * (time.perf_counter() - t0)),
-            "hits": [{"video": h.video_id, "name": Path(h.path).name, "folder": str(Path(h.path).parent),
-                      "start": h.start, "end": h.end, "at": h.at, "confidence": h.confidence, "said": h.said,
-                      "photo": h.photo, "heard": h.heard >= HEARD, "shown": worth_showing(h),
-                      "links": [{"name": s.name, "url": u} for s in self.links if (u := s.link(h.path))]}
-                     for h in hits],
-        }  # fmt: skip
+            "hits": [
+                {
+                    "video": h.video_id,
+                    "name": Path(h.path).name,
+                    "folder": str(Path(h.path).parent),
+                    "start": h.start,
+                    "end": h.end,
+                    "at": h.at,
+                    "confidence": h.confidence,
+                    "said": h.said,
+                    "photo": h.photo,
+                    "heard": h.heard >= HEARD,
+                    "shown": worth_showing(h),
+                    "links": [{"name": s.name, "url": u} for s in self.links if (u := s.link(h.path))],
+                }
+                for h in hits
+            ],
+        }
 
     def thumb(self, video: int, at: float) -> bytes | None:
         key = (video, round(at, 1))
@@ -101,14 +117,14 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "whenframe"
 
-        def log_message(self, *args) -> None:  # quiet: searches are private
+        def log_message(self, *args: object) -> None:  # quiet: searches are private
             pass
 
-        def send(self, status: int, body: bytes, kind: str, extra: dict | None = None) -> None:
+        def send(self, status: int, body: bytes, kind: str, extra: dict[str, str] | None = None) -> None:
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", CACHING.get(kind.split(";")[0], "max-age=3600"))
+            self.send_header("Cache-Control", CACHING.get(kind.partition(";")[0], "max-age=3600"))
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -118,7 +134,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
         def fail(self, status: HTTPStatus) -> None:
             self.send(status, status.phrase.encode(), "text/plain; charset=utf-8")
 
-        def do_HEAD(self) -> None:  # noqa: N802
+        def do_HEAD(self) -> None:
             self.do_GET()
 
         def addressed_here(self) -> bool:
@@ -129,9 +145,10 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
             name = host[: host.find("]") + 1] if host.startswith("[") else host.split(":")[0]
             return name in LOCAL_NAMES
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             if not self.addressed_here():
-                return self.fail(HTTPStatus.FORBIDDEN)
+                self.fail(HTTPStatus.FORBIDDEN)
+                return
             url = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
@@ -157,15 +174,16 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
                 self.fail(HTTPStatus.BAD_REQUEST)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the browser moved on
-            except Exception as e:  # noqa: BLE001 - one request failing must not stop the server
-                print(f"whenframe: {url.path} failed: {e!r}", file=sys.stderr, flush=True)
+            except Exception:  # one request failing must not stop the server
+                log.exception("%s failed", url.path)
                 with contextlib.suppress(OSError):
                     self.fail(HTTPStatus.INTERNAL_SERVER_ERROR)
 
         def video(self, video: int) -> None:
             path = app.paths().get(video)
             if path is None or not Path(path).is_file():
-                return self.fail(HTTPStatus.NOT_FOUND)
+                self.fail(HTTPStatus.NOT_FOUND)
+                return
             size = Path(path).stat().st_size
             kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
             start, end = 0, size - 1
@@ -175,7 +193,8 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
                 start = int(first) if first else max(size - int(last), 0)
                 end = int(last) if first and last else size - 1
                 if start > end or start >= size:
-                    return self.send(416, b"", kind, {"Content-Range": f"bytes */{size}"})
+                    self.send(416, b"", kind, {"Content-Range": f"bytes */{size}"})
+                    return
                 end = min(end, size - 1)
             self.send_response(206 if ranged else 200)
             self.send_header("Content-Type", kind)
@@ -196,14 +215,14 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(library: Library, host: str = "127.0.0.1", port: int = 8765, config: SearchConfig | None = None,
-          links: list | None = None) -> None:  # fmt: skip
+def make_server(
+    library: Library,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    config: SearchConfig | None = None,
+    links: list[MediaServer] | None = None,
+) -> ThreadingHTTPServer:
+    """The page's server on host:port, with the text model and the bank offsets loaded before the first visitor."""
     app = App(library, config, links)
-    app.searcher.search("warm up", k=1)  # loads the text model and the bank offsets before the first visitor
-    httpd = ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))
-    print(f"whenframe: searching {len(app.paths())} videos at http://{host}:{port} (Ctrl-C to stop)", flush=True)
-    try:
-        with contextlib.suppress(KeyboardInterrupt):
-            httpd.serve_forever()
-    finally:
-        httpd.server_close()
+    app.searcher.search("warm up", k=1)
+    return ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))

@@ -15,8 +15,10 @@ def library(folder: Path, model: str) -> Library:
 
 def test_a_search_uses_the_settings_of_its_librarys_model(tmp_path):
     spec = MODELS[MODEL]
-    assert chosen(library(tmp_path / "a", MODEL)) == (SpeechConfig(pad=spec.speech_pad),
-                                                      SoundConfig(weight=spec.sound_weight))  # fmt: skip
+    assert chosen(library(tmp_path / "a", MODEL)) == (
+        SpeechConfig(pad=spec.speech_pad),
+        SoundConfig(weight=spec.sound_weight),
+    )
     assert chosen(library(tmp_path / "b", "toy")) == (SpeechConfig(), SoundConfig())  # never tuned: the defaults
 
 

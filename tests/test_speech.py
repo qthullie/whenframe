@@ -20,9 +20,10 @@ def test_match_expression():
 def test_segment_and_frame_scores():
     db = sqlite3.connect(":memory:")
     db.executescript(speech.SCHEMA)
-    db.executemany("insert into speech (video_id, start, end, text) values (?, ?, ?, ?)",
-                   [(7, 2.0, 4.0, "now we chop the onions"), (7, 9.0, 10.0, "and fry them"),
-                    (8, 0.0, 3.0, "Chopping garlic")])  # fmt: skip
+    db.executemany(
+        "insert into speech (video_id, start, end, text) values (?, ?, ?, ?)",
+        [(7, 2.0, 4.0, "now we chop the onions"), (7, 9.0, 10.0, "and fry them"), (8, 0.0, 3.0, "Chopping garlic")],
+    )
     hits = speech.segment_scores(db, "chopped onions")
     assert sorted(h[4] for h in hits) == ["Chopping garlic", "now we chop the onions"]  # stemmed: chop, chopping
     best = max(hits, key=lambda h: h[3])

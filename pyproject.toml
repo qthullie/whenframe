@@ -34,11 +34,9 @@ Model = "https://huggingface.co/qthullie/whenframe"
 Changelog = "https://github.com/qthullie/whenframe/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-# kept for the install commands of earlier versions: OpenVINO is a dependency now
-fast = []
 # Whisper on the CPU, to search what is said (whenframe index --speech base)
 speech = ["faster-whisper>=1.1"]
-dev = ["pytest>=7", "ruff>=0.5", "onnx>=1.15"]
+dev = ["pytest>=7", "ruff>=0.5", "mypy>=2.4", "onnx>=1.15"]
 
 [project.scripts]
 whenframe = "whenframe.cli:main"
@@ -51,11 +49,30 @@ include = ["whenframe*"]
 
 [tool.setuptools.package-data]
 "whenframe.data" = ["*.npy", "*.onnx", "NOTICE"]
-whenframe = ["web/*.html"]
+whenframe = ["web/*.html", "py.typed"]
 
 [tool.ruff]
 line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+# BLE: a broad `except` is marked as meant; RUF100: no noqa comment outlives its reason
+select = ["E", "F", "I", "B", "UP", "ANN", "BLE", "C4", "G", "LOG", "PIE", "RET", "RUF100", "T20"]
+
+[tool.ruff.lint.flake8-annotations]
+mypy-init-return = true  # an __init__ whose arguments are typed returns None
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]  # fakes and fixtures stay short
+# the package logs; the command line and the scripts print
+"whenframe/cli.py" = ["T201"]
+"scripts/*" = ["T201"]
+
+[tool.mypy]
+files = ["whenframe"]
+strict = true
+
+[[tool.mypy.overrides]]
+# shipped without type information; faster-whisper is an optional dependency
+module = ["onnxruntime.*", "openvino.*", "faster_whisper.*"]
+ignore_missing_imports = true

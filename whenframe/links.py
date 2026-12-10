@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
-import sys
 import threading
+
+log = logging.getLogger(__name__)
 
 
 def path_pair(spec: str) -> tuple[str, str]:
@@ -21,9 +23,9 @@ def their_path(path: str, pairs: list[tuple[str, str]]) -> str:
     a Windows path here maps to the Linux path a container sees."""
     slashed = path.replace(os.sep, "/")
     for here, there in pairs:
-        here = here.replace(os.sep, "/").rstrip("/")
-        if slashed == here or slashed.startswith(here + "/"):
-            rest = slashed[len(here) :]
+        folder = here.replace(os.sep, "/").rstrip("/")
+        if slashed == folder or slashed.startswith(folder + "/"):
+            rest = slashed[len(folder) :]
             return there.rstrip("/\\") + (rest.replace("/", "\\") if "\\" in there else rest)
     return path
 
@@ -40,11 +42,15 @@ class MediaServer:
         self._lock = threading.Lock()
         self._warned = False
 
+    def link(self, path: str) -> str | None:
+        """The page of this file on the server, if the server has it."""
+        raise NotImplementedError
+
     def their_path(self, path: str) -> str:
         return their_path(path, self.paths)
 
     def warn_once(self, err: Exception) -> None:
         """An unreachable server or a wrong key: the results come without links, and the user is told once."""
         if not self._warned:
-            print(f"whenframe: no links to {self.name} at {self.url}: {err}", file=sys.stderr, flush=True)
+            log.warning("no links to %s at %s: %s", self.name, self.url, err)
             self._warned = True

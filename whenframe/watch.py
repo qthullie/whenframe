@@ -12,14 +12,18 @@ for an unmounted disk or share, and nothing under it is forgotten.
 
 from __future__ import annotations
 
-import sys
+import functools
+import logging
+import os
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .library import Library
+from .library import Library, Video
 from .video import find_media
+
+log = logging.getLogger(__name__)
 
 SETTLE = 60.0  # seconds a file has to stay unchanged before it is indexed
 EVERY = 300.0  # seconds between two passes
@@ -39,8 +43,13 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 class Watcher:
-    def __init__(self, library: Library, folders: Iterable[str | Path], settle: float = SETTLE,
-                 report: Callable[[str, Path, str], None] | None = None):  # fmt: skip
+    def __init__(
+        self,
+        library: Library,
+        folders: Iterable[str | Path],
+        settle: float = SETTLE,
+        report: Callable[[str, Path, str], None] | None = None,
+    ):
         self.library = library
         self.roots = [Path(f).resolve() for f in folders]
         self.settle = settle
@@ -67,8 +76,8 @@ class Watcher:
                 result.forgotten.append(p)
                 self.report("forgotten", p, "")
             now = time.time()
-            for p in find_media([root], photos=self.library.settings.photos):
-                p = p.resolve()
+            for found in find_media([root], photos=self.library.settings.photos):
+                p = found.resolve()
                 try:
                     if not self.library.needs_work(p):
                         continue
@@ -80,11 +89,11 @@ class Watcher:
                     continue
                 if self._failed.get(p) == (st.st_size, st.st_mtime):
                     continue
-                self.library.add_many([p], lambda path, video, err, st=st: self._done(result, path, video, err, st))
+                self.library.add_many([p], functools.partial(self._done, result, st=st))
         self.library.compact_if_needed()
         return result
 
-    def _done(self, result: Pass, path: Path, video, err, st) -> None:
+    def _done(self, result: Pass, path: Path, video: Video | None, err: Exception | None, st: os.stat_result) -> None:
         if err:
             self._failed[path] = (st.st_size, st.st_mtime)
             result.failed.append(path)
@@ -100,7 +109,6 @@ class Watcher:
         while True:
             try:
                 self.sync()
-            except Exception as e:  # noqa: BLE001
-                print(f"whenframe: a pass over {', '.join(map(str, self.roots))} failed: {e}", file=sys.stderr,
-                      flush=True)  # fmt: skip
+            except Exception:
+                log.exception("a pass over %s failed", ", ".join(map(str, self.roots)))
             time.sleep(every)

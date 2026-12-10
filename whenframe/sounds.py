@@ -18,13 +18,20 @@ videos.
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+import numpy.typing as npt
+from tokenizers import Tokenizer
 
 from .encoder import OnnxRuntimeTower, OpenVinoTower, backend_name, fetch_files, normalize, ort_session
 from .video import read_audio
+
+if TYPE_CHECKING:
+    import onnxruntime as ort
 
 REPO = "Xenova/larger_clap_general"
 FILES = ("tokenizer.json", "onnx/audio_model.onnx", "onnx/text_model.onnx")
@@ -52,7 +59,7 @@ class SoundConfig:
     weight: float = 2.0  # of the standardised sound score, added to the frames' standardised score
 
 
-def _hz_to_mel(f: np.ndarray) -> np.ndarray:
+def _hz_to_mel(f: npt.ArrayLike) -> np.ndarray:
     """Slaney's mel scale: linear below 1 kHz, logarithmic above."""
     f = np.asarray(f, dtype=np.float64)
     mel = 3.0 * f / 200.0
@@ -60,7 +67,7 @@ def _hz_to_mel(f: np.ndarray) -> np.ndarray:
     return np.where(above, 15.0 + np.log(np.maximum(f, 1e-10) / 1000.0) * (27.0 / np.log(6.4)), mel)
 
 
-def _mel_to_hz(m: np.ndarray) -> np.ndarray:
+def _mel_to_hz(m: npt.ArrayLike) -> np.ndarray:
     m = np.asarray(m, dtype=np.float64)
     above = m >= 15.0
     return np.where(above, 1000.0 * np.exp(np.log(6.4) / 27.0 * (m - 15.0)), 200.0 * m / 3.0)
@@ -74,7 +81,8 @@ def mel_filters() -> np.ndarray:
     down = -slopes[:, :-2] / np.diff(edges)[:-1]
     up = slopes[:, 2:] / np.diff(edges)[1:]
     filters = np.maximum(0.0, np.minimum(down, up))
-    return filters * (2.0 / (edges[2:] - edges[:-2]))[None, :]
+    normalised: np.ndarray = filters * (2.0 / (edges[2:] - edges[:-2]))[None, :]
+    return normalised
 
 
 _FILTERS = mel_filters()
@@ -88,7 +96,8 @@ def log_mel(wave: np.ndarray) -> np.ndarray:
     frames = np.lib.stride_tricks.as_strided(x, (n, N_FFT), (x.strides[0] * HOP, x.strides[0]))
     power = np.abs(np.fft.rfft(frames * _WINDOW, n=N_FFT)) ** 2
     mel = np.maximum(1e-10, power @ _FILTERS)
-    return (10.0 * np.log10(mel)).astype(np.float32)
+    db: np.ndarray = (10.0 * np.log10(mel)).astype(np.float32)
+    return db
 
 
 def features(clip: np.ndarray) -> np.ndarray:
@@ -154,8 +163,14 @@ class Listener:
         return out
 
 
-def frame_scores(times: np.ndarray, ranges: dict[int, tuple[int, int]], video_ids: np.ndarray,
-                 starts: np.ndarray, cos: np.ndarray, length: float) -> np.ndarray:  # fmt: skip
+def frame_scores(
+    times: np.ndarray,
+    ranges: dict[int, tuple[int, int]],
+    video_ids: np.ndarray,
+    starts: np.ndarray,
+    cos: np.ndarray,
+    length: float,
+) -> np.ndarray:
     """For every row (frame), the best cosine of the windows around its middle; NaN where nothing was heard.
 
     A frame stands for the second after it; a window counts for it when the frame's
@@ -192,31 +207,30 @@ class Clap:
     """CLAP's two towers; the audio tower runs with OpenVINO by default, about four times faster."""
 
     def __init__(self, folder: str | Path | None = None, threads: int | None = None, backend: str | None = None):
-        from tokenizers import Tokenizer
-
         folder = Path(folder) if folder else fetch_files(REPO, FILES)
         self.backend = backend_name(backend)
         runtime = OpenVinoTower if self.backend == "openvino" else OnnxRuntimeTower
         self._audio = runtime(folder / "onnx" / "audio_model.onnx", "input_features", "audio_embeds", threads)
         self._text_path = folder / "onnx" / "text_model.onnx"
-        self._text = None
         self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._tokenizer.enable_truncation(77)
         self.dim = 512
 
     def encode_audio(self, clips: list[np.ndarray], batch: int = 8) -> np.ndarray:
         """Unit vectors (n, 512), one per clip of at most 10 seconds at 48 kHz."""
-        out = []
-        for i in range(0, len(clips), batch):
-            out.append(self._audio(np.stack([features(c) for c in clips[i : i + batch]])))
+        out = [self._audio(np.stack([features(c) for c in clips[i : i + batch]])) for i in range(0, len(clips), batch)]
         if not out:
             return np.zeros((0, self.dim), dtype=np.float32)
         return normalize(np.concatenate(out)).astype(np.float32)
 
+    @functools.cached_property
+    def _text(self) -> ort.InferenceSession:
+        """The text tower, loaded on first use: indexing only needs the audio tower."""
+        return ort_session(self._text_path)
+
     def encode_texts(self, texts: list[str]) -> np.ndarray:
         """Unit vectors (n, 512). One text at a time: the exported tower takes no attention mask."""
-        if self._text is None:
-            self._text = ort_session(self._text_path)
-        out = [self._text.run(["text_embeds"], {"input_ids": np.array([self._tokenizer.encode(t).ids])})[0]
-               for t in texts]  # fmt: skip
+        out = [
+            self._text.run(["text_embeds"], {"input_ids": np.array([self._tokenizer.encode(t).ids])})[0] for t in texts
+        ]
         return normalize(np.concatenate(out)).astype(np.float32)

@@ -26,7 +26,8 @@ are.
 1. The version in `whenframe/__init__.py` (the package reads it from there).
 2. Its entry in `CHANGELOG.md`, headed `## 0.2.0` with the version alone: the
    workflow refuses a tag without one.
-3. `ruff check .`, `ruff format --check .` and `pytest`, then commit, then:
+3. `ruff check .`, `ruff format --check .`, `mypy` and `pytest`, then commit,
+   then:
 
 ```bash
 git tag v0.2.0

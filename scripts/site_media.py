@@ -21,6 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUCKET = "https://multimedia-commons.s3-us-west-2.amazonaws.com/data"
+SMALL = (
+    "-an -map_metadata -1 -vf scale='min(640,iw)':-2 "  # no sound or metadata, 640 pixels wide at most
+    "-c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -movflags +faststart"  # plays as it downloads
+).split()
 
 
 def source(item: dict) -> str:
@@ -36,7 +40,7 @@ def download(url: str, dest: Path) -> None:
     tmp = dest.with_suffix(dest.suffix + ".part")
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:  # noqa: S310 (fixed host)
+            with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
                 while chunk := r.read(1 << 20):
                     f.write(chunk)
             tmp.replace(dest)
@@ -52,9 +56,8 @@ def shown(item: dict, original: Path, dest: Path) -> None:
         return
     tmp = dest.with_name(dest.stem + ".part" + dest.suffix)
     if item["kind"] == "video":
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(original), "-an", "-map_metadata", "-1",
-                        "-vf", "scale='min(640,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)], check=True)  # fmt: skip
+        cmd = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(original), *SMALL, str(tmp)]
+        subprocess.run(cmd, check=True)
     else:
         from PIL import Image, ImageOps
 

@@ -7,6 +7,7 @@ the computer: the translator is downloaded once, like the models.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import threading
@@ -65,8 +66,13 @@ def is_french(text: str) -> bool:
 class Translator:
     """An Opus-MT model as Xenova exports it to ONNX: tokenizer.json, config.json and onnx/ENCODER, onnx/DECODER."""
 
-    def __init__(self, folder: str | Path, encoder: str = "encoder_model.onnx", decoder: str = "decoder_model.onnx",
-                 threads: int | None = None):  # fmt: skip
+    def __init__(
+        self,
+        folder: str | Path,
+        encoder: str = "encoder_model.onnx",
+        decoder: str = "decoder_model.onnx",
+        threads: int | None = None,
+    ):
         folder = Path(folder)
         cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         self.start, self.eos, self.pad = cfg["decoder_start_token_id"], cfg["eos_token_id"], cfg["pad_token_id"]
@@ -100,8 +106,8 @@ class Translator:
                 if done.all():
                     break
             for row in words[:, 1:].tolist():
-                row = row[: row.index(self.eos)] if self.eos in row else row
-                out.append(self.tokenizer.decode([t for t in row if t != self.pad], skip_special_tokens=True))
+                said = row[: row.index(self.eos)] if self.eos in row else row
+                out.append(self.tokenizer.decode([t for t in said if t != self.pad], skip_special_tokens=True))
         return out
 
 
@@ -113,8 +119,12 @@ def fetch() -> Path:
     return folder
 
 
-_translator: Translator | None = None
-_lock = threading.Lock()
+_lock = threading.Lock()  # one translation at a time, and one download of the translator
+
+
+@functools.cache
+def _translator() -> Translator:
+    return Translator(fetch(), ENCODER, DECODER)
 
 
 def to_english(text: str) -> str:
@@ -122,9 +132,6 @@ def to_english(text: str) -> str:
     typed otherwise. The translator is downloaded the first time a description needs it."""
     if not is_french(text):
         return text
-    global _translator
     with _lock:
-        if _translator is None:
-            _translator = Translator(fetch(), ENCODER, DECODER)
-        out = _translator([text], batch=1)[0].strip()
+        out = _translator()([text], batch=1)[0].strip()
     return out or text

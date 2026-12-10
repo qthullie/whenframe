@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.request
+from typing import Any
 
 from .links import MediaServer
 
@@ -34,12 +35,16 @@ class Immich(MediaServer):
         self._ids: dict[str, tuple[str | None, float]] = {}  # their path -> (asset id or None, when asked)
         self._down_since = float("-inf")
 
-    def _post(self, endpoint: str, body: dict) -> dict:
-        req = urllib.request.Request(f"{self.url}{endpoint}", data=json.dumps(body).encode(), method="POST",
-                                     headers={"x-api-key": self.key, "Content-Type": "application/json",
-                                              "Accept": "application/json"})  # fmt: skip
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 (the user's own server)
-            return json.load(r)
+    def _post(self, endpoint: str, body: dict[str, object]) -> dict[str, Any]:
+        req = urllib.request.Request(
+            f"{self.url}{endpoint}",
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={"x-api-key": self.key, "Content-Type": "application/json", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as r:
+            answer: dict[str, Any] = json.load(r)  # as Immich sends it
+        return answer
 
     def _find(self, theirs: str) -> str | None:
         page = self._post("/api/search/metadata", {"originalPath": theirs, "size": MATCHES, "withDeleted": False})
