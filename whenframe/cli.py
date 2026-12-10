@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import ipaddress
 import json
+import logging
 import os
 import sys
 import threading
@@ -13,9 +14,12 @@ import time
 from pathlib import Path
 
 from . import __version__
+from .immich import Immich
+from .jellyfin import Jellyfin
 from .library import EarlierLibrary, Library, Settings
 from .links import path_pair
 from .search import HEARD, SearchConfig, Searcher, worth_showing
+from .server import make_server
 from .video import find_media, is_photo
 from .watch import EVERY, SETTLE, Watcher
 
@@ -176,19 +180,13 @@ def is_loopback(host: str) -> bool:
 
 
 def cmd_serve(args) -> int:
-    from .server import serve
-
     links = []
     if args.jellyfin:
-        from .jellyfin import Jellyfin
-
         key = api_key("jellyfin", "JELLYFIN_API_KEY", "Jellyfin: Dashboard, API Keys")
         if not key:
             return 2
         links.append(Jellyfin(args.jellyfin, key, args.jellyfin_path))
     if args.immich:
-        from .immich import Immich
-
         key = api_key("immich", "IMMICH_API_KEY", "Immich: Account Settings, API Keys")
         if not key:
             return 2
@@ -202,7 +200,11 @@ def cmd_serve(args) -> int:
     if args.watch:
         watcher = Watcher(lib, args.watch, settle=args.settle, report=print_event)
         threading.Thread(target=watcher.run, args=(args.every,), daemon=True).start()
-    serve(lib, args.host, args.port, search_config(args), links=links)
+    with make_server(lib, args.host, args.port, search_config(args), links=links) as httpd:
+        url = f"http://{args.host}:{args.port}"
+        print(f"whenframe: searching {len(lib.videos())} videos at {url} (Ctrl-C to stop)", flush=True)
+        with contextlib.suppress(KeyboardInterrupt):
+            httpd.serve_forever()
     return 0
 
 
@@ -215,6 +217,7 @@ def cmd_compact(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(format="whenframe: %(message)s")  # what the package warns about, on stderr
     ap = argparse.ArgumentParser(prog="whenframe", description="Find the moment you are looking for in your videos.")
     ap.add_argument("--version", action="version", version=f"whenframe {__version__}")
     ap.add_argument("--library", type=Path, default=default_library(), help="where the index lives")

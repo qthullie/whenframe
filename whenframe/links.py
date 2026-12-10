@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
-import sys
 import threading
+
+log = logging.getLogger(__name__)
 
 
 def path_pair(spec: str) -> tuple[str, str]:
@@ -46,5 +48,5 @@ class MediaServer:
     def warn_once(self, err: Exception) -> None:
         """An unreachable server or a wrong key: the results come without links, and the user is told once."""
         if not self._warned:
-            print(f"whenframe: no links to {self.name} at {self.url}: {err}", file=sys.stderr, flush=True)
+            log.warning("no links to %s at %s: %s", self.name, self.url, err)
             self._warned = True

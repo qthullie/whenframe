@@ -12,7 +12,7 @@ for an unmounted disk or share, and nothing under it is forgotten.
 
 from __future__ import annotations
 
-import sys
+import logging
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -20,6 +20,8 @@ from pathlib import Path
 
 from .library import Library
 from .video import find_media
+
+log = logging.getLogger(__name__)
 
 SETTLE = 60.0  # seconds a file has to stay unchanged before it is indexed
 EVERY = 300.0  # seconds between two passes
@@ -105,8 +107,6 @@ class Watcher:
         while True:
             try:
                 self.sync()
-            except Exception as e:  # noqa: BLE001
-                print(
-                    f"whenframe: a pass over {', '.join(map(str, self.roots))} failed: {e}", file=sys.stderr, flush=True
-                )
+            except Exception:
+                log.exception("a pass over %s failed", ", ".join(map(str, self.roots)))
             time.sleep(every)

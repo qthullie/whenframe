@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import mimetypes
 import subprocess
-import sys
 import threading
 import time
 from collections import OrderedDict
@@ -33,6 +33,8 @@ from urllib.parse import parse_qs, urlparse
 from .library import Library
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .video import QUIET, is_photo
+
+log = logging.getLogger(__name__)
 
 CHUNK = 1 << 20  # bytes of a video sent at a time
 THUMBNAILS = 512  # kept in memory
@@ -170,8 +172,8 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
                 self.fail(HTTPStatus.BAD_REQUEST)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the browser moved on
-            except Exception as e:  # noqa: BLE001 (one request failing must not stop the server)
-                print(f"whenframe: {url.path} failed: {e!r}", file=sys.stderr, flush=True)
+            except Exception:  # one request failing must not stop the server
+                log.exception("%s failed", url.path)
                 with contextlib.suppress(OSError):
                     self.fail(HTTPStatus.INTERNAL_SERVER_ERROR)
 
@@ -211,19 +213,14 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(
+def make_server(
     library: Library,
     host: str = "127.0.0.1",
     port: int = 8765,
     config: SearchConfig | None = None,
     links: list | None = None,
-) -> None:
+) -> ThreadingHTTPServer:
+    """The page's server on host:port, with the text model and the bank offsets loaded before the first visitor."""
     app = App(library, config, links)
-    app.searcher.search("warm up", k=1)  # loads the text model and the bank offsets before the first visitor
-    httpd = ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))
-    print(f"whenframe: searching {len(app.paths())} videos at http://{host}:{port} (Ctrl-C to stop)", flush=True)
-    try:
-        with contextlib.suppress(KeyboardInterrupt):
-            httpd.serve_forever()
-    finally:
-        httpd.server_close()
+    app.searcher.search("warm up", k=1)
+    return ThreadingHTTPServer((host, port), handler(app, local=host in ("localhost", "127.0.0.1", "::1")))

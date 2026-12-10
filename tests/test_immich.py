@@ -58,8 +58,8 @@ def test_a_file_immich_has_gets_its_page(immich):
     assert links.link("/srv/videos/b.mp4") is None and len(seen) == 2  # not asked again before ten minutes
 
 
-def test_a_wrong_key_gives_no_links(immich, capsys):
+def test_a_wrong_key_gives_no_links(immich, caplog):
     url, _ = immich
     links = Immich(url, "wrong")
     assert links.link("/mnt/media/a.mp4") is None
-    assert "no links to Immich" in capsys.readouterr().err
+    assert "no links to Immich" in caplog.text

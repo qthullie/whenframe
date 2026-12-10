@@ -59,4 +59,9 @@ target-version = "py310"
 
 [tool.ruff.lint]
 # BLE: a broad `except` is marked as meant; RUF100: no noqa comment outlives its reason
-select = ["E", "F", "I", "B", "UP", "BLE", "C4", "PIE", "RET", "RUF100"]
+select = ["E", "F", "I", "B", "UP", "BLE", "C4", "G", "LOG", "PIE", "RET", "RUF100", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+# the package logs; the command line and the scripts print
+"whenframe/cli.py" = ["T201"]
+"scripts/*" = ["T201"]

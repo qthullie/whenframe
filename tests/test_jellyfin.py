@@ -57,10 +57,10 @@ def test_links_through_the_path_mapping(jellyfin):
     assert seen[0][1]["Fields"] == "Path" and seen[0][1]["Recursive"] == "true"
 
 
-def test_a_wrong_key_or_no_server_gives_no_link(jellyfin, capsys):
+def test_a_wrong_key_or_no_server_gives_no_link(jellyfin, caplog):
     url, _ = jellyfin
     assert Jellyfin(url, "wrong").link("/media/garden.mp4") is None
-    assert "no links to Jellyfin" in capsys.readouterr().err
+    assert "no links to Jellyfin" in caplog.text
     assert Jellyfin("http://127.0.0.1:9", "secret").link("/media/garden.mp4") is None
 
 
