@@ -68,24 +68,16 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenfram
 - **Fits in a home server**: links each moment to the same video in
   [Jellyfin](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-jellyfin) or [Immich](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-immich).
 
-## Two events, in order
-
-OrderBench has 1,153 descriptions "A, then B" of two moments that follow each
-other in the same video, from the tuning videos of Charades-STA, DiDeMo and
-YouCook2. It checks two things: is the moment from A's start to B's end found
-first (overlap of at least half), and does the true order score above the
-reversed one ("B, then A") on the same video, where chance is 50 %.
-
-| | Moment found | Order right | Time per video |
-|---|---|---|---|
-| **whenframe** | **53.5 %** | **68.3 %** | **6 ms, CPU** |
-| Qwen3-VL-2B, asked for the seconds and for the order | 22.2 % | 64.4 % | 1.8 s, GPU |
-| CLIP-style search (the sentence's cosine to each frame) | 20.8 % | 50.7 % | 0.5 ms, CPU |
-
-These are tuning videos. The measure on test videos, with a protocol written
-beforehand, is under way.
-
 ## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/overview-dark.webp">
+    <img src="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/overview.webp" alt="Left, whenframe's real output on a sunset time-lapse: six of its frames; under them, what the order head sees in each second, 'the sun sets' high until about 14 s and 'the sky turns pink' rising from 12 s to its height at 24 s; whenframe places 'the sun sets, then the sky turns pink' from 5 to 25 s and scores the reverse order 0.2 against 5.3, while a CLIP-style search returns the same 0 to 28 s for both sentences, whose cosine is 0.99. Right, on test videos: OrderBench's 1,200 pairs, moment found 56.3 % against 23.3 % for a CLIP-style search and order right 66.4 % against 48.3 %, where chance is 50 %; finding a moment, the mean of four tests, 34.8 against 7.7. Below, the video's frames go through the image tower and the description's two clauses through the text tower; the order head reads both and places the moment that starts on the first clause and ends on the second, in 4.7 ms a video on a CPU" width="800">
+  </picture>
+  <br>
+  <sub>The example is whenframe's real output on <a href="https://www.flickr.com/videos/40518938@N00/5417090801/">Sunset In Santa Clarita - A Time-lapse</a>, by JefferyTurner, shared on Flickr under CC BY 2.0.</sub>
+</p>
 
 1. Frames are read at one a second and embedded by the model's image tower
    (PE core S/16, 8-bit, OpenVINO on the CPU). A frame that barely changed is
@@ -101,6 +93,57 @@ beforehand, is under way.
 
 The index takes at most 4 MB per hour of video.
 [Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
+
+## On test videos
+
+Measured on a separate computer, with the sets, the measures and the pass
+criteria written down before any test video was searched. Nothing was tuned
+after.
+
+### Finding a moment
+
+| Test, with its measure | **whenframe** | without the clips | PE core S/16 as released | CLIP-style search |
+|---|---|---|---|---|
+| DiDeMo: 3,902 descriptions over 979 videos, R@5 | **22.7** | 22.4 | 20.2 | 1.7 |
+| Charades-STA: 3,720 sentences, each in its video, R@1 | **41.6** | 41.1 | 41.2 | 21.1 |
+| YouCook2: 1,331 steps over 252 videos, speech added, R@5 | **22.8** | 21.3 | 22.5 | 0.8 |
+| UnAV-100: 262 videos, frames and sound, P@10 | **52.1** | 51.0 | 52.4 | 7.1 |
+| Mean | **34.8** | 33.9 | 34.1 | 7.7 |
+
+R@k: the right moment is among the first k found, overlapping it by at least
+half (IoU ≥ 0.5). P@10: share of the first ten moments found that fall inside
+an event of the label.
+
+whenframe is the tool as it ships: its model, each frame judged with the 4 s
+clips around it. The clips add 0.9 point on average and lower no test (sign test
+p = 0.017). Without them, whenframe's model and Meta's PE core S/16 as released,
+under the same search, are level (p = 0.14): the further training, on openly
+licensed videos only, gains on DiDeMo (p = 0.0002), and the other three
+differences are not significant. The CLIP-style search, on the frames of PE core
+S/16 as released, is what tools that index frames with CLIP do: the whole
+description's cosine to each frame, and each video's best window of 4 s or more.
+A search takes 22 to 69 ms (median) on four cores of a server CPU.
+
+### Two events, in order
+
+OrderBench pairs two described moments that follow each other in the same video,
+"A, then B": 400 pairs from the test videos of each of Charades-STA, DiDeMo and
+YouCook2, drawn by a fixed rule. It checks two things: is the moment from A's
+start to B's end found first (IoU ≥ 0.5), and does the true order score above
+the reversed one ("B, then A") on the same video, where chance is 50 %.
+
+| | Moment found | Order right |
+|---|---|---|
+| **whenframe** | **56.3 %** | **66.4 %** |
+| CLIP-style search, on the same frames | 23.3 % | 48.3 % |
+| Qwen3-VL-2B, asked for the seconds and for the order (tuning videos) | 22.2 % | 64.4 % |
+
+whenframe finds the moment where the CLIP-style search misses it on 486 pairs,
+and the other way round on 90; it gets the order right where the CLIP-style
+search gets it wrong on 420 pairs, and the other way round on 202. Its order
+head takes 4.7 ms a video (median) on the CPU. Qwen3-VL-2B took 1.8 s a video
+on a GPU; the test computer has none, so its figures are from the tuning
+videos.
 
 ## The model
 

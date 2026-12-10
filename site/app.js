@@ -271,7 +271,7 @@ function numbers(sum) {
   $("t-moment").textContent = pct(me.order);
   const rows = (key) => sum.systems.map((x) => [x.name, x[key], x.how, x.me]);
   const panels = [
-    { title: "Find the moment “A, then B”", sub: `OrderBench, ${sum.pairs} pairs: from A's start to B's end, ` +
+    { title: "Find the moment “A, then B”", sub: `OrderBench, ${sum.pairs.toLocaleString("en")} pairs: from A's start to B's end, ` +
       "found first in the video", rows: rows("moment") },
     { title: "Tell “A, then B” from “B, then A”", sub: "OrderBench: the true order scores above " +
       "the reversed one (chance: 50 %)", rows: rows("order") },
