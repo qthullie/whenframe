@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .encoder import MODELS, RELEASE5, download, model_folder
+from .encoder import MODELS, RELEASE5, download, model_folder, normalize
 
 HEADS = 4  # attention heads of the head's transformer
 LAYERS = 2
@@ -61,7 +61,8 @@ def window_scores(o: np.ndarray, prior: np.ndarray, w: np.ndarray | None = None)
 
     def at(x: np.ndarray, j: int) -> np.ndarray:
         i = np.minimum(np.floor(x).astype(np.int64), t - 1)
-        return cum[i, j] + (x - i) * phase[i, j]
+        total: np.ndarray = cum[i, j] + (x - i) * phase[i, j]
+        return total
 
     if k == 1:
         inside = (at(e, 0) - at(s, 0)) / (e - s)
@@ -72,7 +73,8 @@ def window_scores(o: np.ndarray, prior: np.ndarray, w: np.ndarray | None = None)
             one = (at(m, 0) - at(s, 0)) / (m - s)
             two = (at(e, 1) - at(m, 1)) / (e - m)
             inside = np.maximum(inside, (one + two) / 2)
-    return start[w[:, 0]] + end[w[:, 1] - 1] + inside + prior[w[:, 1] - w[:, 0] - 1]
+    scores: np.ndarray = start[w[:, 0]] + end[w[:, 1] - 1] + inside + prior[w[:, 1] - w[:, 0] - 1]
+    return scores
 
 
 def best_window(o: np.ndarray, prior: np.ndarray, grid: int = GRID) -> tuple[int, int, float]:
@@ -85,8 +87,8 @@ def best_window(o: np.ndarray, prior: np.ndarray, grid: int = GRID) -> tuple[int
     else:
         step = math.ceil(t / grid)
         points = np.unique(np.r_[np.arange(0, t, step), t])
-        s, e = np.triu_indices(len(points), k=1)
-        coarse = np.stack([points[s], points[e]], -1)
+        i, j = np.triu_indices(len(points), k=1)
+        coarse = np.stack([points[i], points[j]], -1)
         s0, e0 = coarse[int(np.argmax(window_scores(o, prior, coarse)))]
         starts = np.arange(max(0, s0 - step), min(t - 1, s0 + step) + 1)
         ends = np.arange(max(1, e0 - step), min(t, e0 + step) + 1)
@@ -104,7 +106,7 @@ def focus(frames: np.ndarray, texts: np.ndarray, span: int = SPAN) -> slice:
     t = len(frames)
     if t <= span:
         return slice(0, t)
-    sims = _normalise(frames.astype(np.float32)) @ _normalise(texts.astype(np.float32)).T
+    sims = normalize(frames.astype(np.float32)) @ normalize(texts.astype(np.float32)).T
     best = np.lib.stride_tricks.sliding_window_view(sims, span, axis=0).max(-1).sum(-1)
     lo = int(np.argmax(best))
     seen = lo + np.argmax(sims[lo : lo + span], axis=0)  # each clause's best frame
@@ -112,18 +114,16 @@ def focus(frames: np.ndarray, texts: np.ndarray, span: int = SPAN) -> slice:
     return slice(lo, lo + span)
 
 
-def _normalise(x: np.ndarray) -> np.ndarray:
-    return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
-
-
 def _layer_norm(x: np.ndarray, g: np.ndarray, b: np.ndarray) -> np.ndarray:
     mu = x.mean(-1, keepdims=True)
     var = ((x - mu) ** 2).mean(-1, keepdims=True)
-    return (x - mu) / np.sqrt(var + 1e-5) * g + b
+    out: np.ndarray = (x - mu) / np.sqrt(var + 1e-5) * g + b
+    return out
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
-    return 0.5 * x * (1.0 + np.vectorize(math.erf, otypes=[np.float32])(x / math.sqrt(2.0)))
+    erf: np.ndarray = np.vectorize(math.erf, otypes=[np.float32])(x / math.sqrt(2.0))
+    return 0.5 * x * (1.0 + erf)
 
 
 class Head:
@@ -169,7 +169,7 @@ class Head:
     def outputs(self, videos: list[np.ndarray], texts: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
         """For each video's frames (t, d) at one a second, read together with the clauses' embeddings (K, d): the
         per-frame outputs (t, 2 + K) and the length prior of each length 1..t."""
-        q = _normalise(texts.astype(np.float32))
+        q = normalize(texts.astype(np.float32))
         n = max(len(f) for f in videos)
         width = self.w["slot"].shape[1]
         tokens = np.zeros((len(videos), self.k + n, width), np.float32)
@@ -177,7 +177,7 @@ class Head:
         tokens[:, : self.k] = self._linear("text", q) + self.w["slot"]
         pad[:, : self.k] = False
         for i, frames in enumerate(videos):
-            f = _normalise(frames.astype(np.float32))
+            f = normalize(frames.astype(np.float32))
             t, d = f.shape
             x = self._linear("frame", f) + self._linear("mix", f * q.mean(0) * d**0.5)
             x = x + self._linear("sims", 10 * (f @ q.T)) + sinusoid(t, width)

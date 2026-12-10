@@ -28,6 +28,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .library import Library
@@ -68,7 +69,7 @@ class App:
         videos, _, _ = self.library.snapshot()
         return {v.id: v.path for v in videos}
 
-    def search(self, query: str, k: int) -> dict:
+    def search(self, query: str, k: int) -> dict[str, Any]:
         t0 = time.perf_counter()
         with self.lock:  # one search at a time: the model and the cached arrays are shared
             hits = self.searcher.search(query, k=k)
@@ -119,7 +120,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
         def log_message(self, *args: object) -> None:  # quiet: searches are private
             pass
 
-        def send(self, status: int, body: bytes, kind: str, extra: dict | None = None) -> None:
+        def send(self, status: int, body: bytes, kind: str, extra: dict[str, str] | None = None) -> None:
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))

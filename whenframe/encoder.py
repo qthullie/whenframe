@@ -8,8 +8,10 @@ GitHub releases (models-4: the text tower, models-5: the image tower) and checke
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import importlib.util
+import math
 import os
 import sys
 import urllib.request
@@ -195,10 +197,8 @@ def _import_openvino() -> ModuleType:
     the openvino_telemetry package; when that package cannot be imported, OpenVINO
     uses a silent stub of its own instead.
     """
-    sys.modules.setdefault("openvino_telemetry", None)  # a None entry makes the import fail
-    import openvino
-
-    return openvino
+    sys.modules.setdefault("openvino_telemetry", None)  # type: ignore[arg-type]  # a None entry makes the import fail
+    return importlib.import_module("openvino")
 
 
 class OnnxRuntimeTower:
@@ -209,15 +209,17 @@ class OnnxRuntimeTower:
     def __init__(self, path: Path, input: str, output: str, threads: int | None):
         self._session = ort_session(path, threads)
         self._input, self._output = input, output
-        self.one_at_a_time = next(i for i in self._session.get_inputs() if i.name == input).shape[0] == 1
-        self.dim = next(o for o in self._session.get_outputs() if o.name == output).shape[-1]
+        self.one_at_a_time: bool = next(i for i in self._session.get_inputs() if i.name == input).shape[0] == 1
+        self.dim: int = next(o for o in self._session.get_outputs() if o.name == output).shape[-1]
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         if self.one_at_a_time:
-            return np.concatenate(
-                [self._session.run([self._output], {self._input: x[i : i + 1]})[0] for i in range(len(x))]
-            )
-        return self._session.run([self._output], {self._input: x})[0]
+            return np.concatenate([self._run(x[i : i + 1]) for i in range(len(x))])
+        return self._run(x)
+
+    def _run(self, x: np.ndarray) -> np.ndarray:
+        out: np.ndarray = self._session.run([self._output], {self._input: x})[0]
+        return out
 
 
 class OpenVinoTower:
@@ -233,14 +235,14 @@ class OpenVinoTower:
         core = ov.Core()
         model = core.read_model(str(path))
         batch = model.input(input).get_partial_shape()[0]
-        self.one_at_a_time = batch.is_static and batch.get_length() == 1
-        config = {"INFERENCE_NUM_THREADS": threads} if threads else {}
+        self.one_at_a_time: bool = batch.is_static and batch.get_length() == 1
+        config: dict[str, int | str] = {"INFERENCE_NUM_THREADS": threads} if threads else {}
         if self.one_at_a_time:
             config["PERFORMANCE_HINT"] = "THROUGHPUT"
         self._compiled = core.compile_model(model, "CPU", config)
         self._output = self._compiled.output(output)
-        self.dim = self._output.get_partial_shape()[-1].get_length()
-        self.precision = self._compiled.get_property("INFERENCE_PRECISION_HINT").get_type_name()  # bf16, f32
+        self.dim: int = self._output.get_partial_shape()[-1].get_length()
+        self.precision: str = self._compiled.get_property("INFERENCE_PRECISION_HINT").get_type_name()  # bf16, f32
         if self.one_at_a_time:
             requests = self._compiled.get_property("OPTIMAL_NUMBER_OF_INFER_REQUESTS")
             self._queue = ov.AsyncInferQueue(self._compiled, requests)
@@ -252,7 +254,8 @@ class OpenVinoTower:
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         if not self.one_at_a_time:
-            return self._compiled(x)[self._output]
+            out: np.ndarray = self._compiled(x)[self._output]
+            return out
         self._out.clear()
         for i in range(len(x)):
             self._queue.start_async({0: x[i : i + 1]}, i)
@@ -260,9 +263,13 @@ class OpenVinoTower:
         return np.concatenate([self._out[i] for i in range(len(x))])
 
 
+Tower = OnnxRuntimeTower | OpenVinoTower
+
+
 def normalize(x: np.ndarray) -> np.ndarray:
     """Each row scaled to unit length."""
-    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+    unit: np.ndarray = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+    return unit
 
 
 class Encoder:
@@ -278,8 +285,6 @@ class Encoder:
         self.backend = backend_name(backend)
         folder = Path(folder) if folder else fetch(self.spec)
         self._vision_path = folder / self.spec.vision_file
-        self._vision = None
-        self._text = None
         self._text_path = folder / self.spec.text_file
         self._threads = threads
         self._tokenizer = Tokenizer.from_file(str(folder / self.spec.tokenizer_file))
@@ -293,16 +298,19 @@ class Encoder:
     def size(self) -> int:
         return self.spec.image_size
 
-    @property
-    def images(self) -> OnnxRuntimeTower | OpenVinoTower:
+    @functools.cached_property
+    def images(self) -> Tower:
         """The image tower, loaded on first use: searching only needs the text tower."""
-        if self._vision is None:
-            self._vision = self._tower(
-                self._vision_path, self.spec.image_input, self.spec.image_output, self.backend == "openvino"
-            )
-        return self._vision
+        openvino = self.backend == "openvino"
+        return self._tower(self._vision_path, self.spec.image_input, self.spec.image_output, openvino)
 
-    def _tower(self, path: Path, input: str, output: str, openvino: bool) -> OnnxRuntimeTower | OpenVinoTower:
+    @functools.cached_property
+    def _text_tower(self) -> Tower:
+        """The text tower, loaded on first use: only a search needs it."""
+        openvino = self.backend == "openvino" and self.spec.text_openvino
+        return self._tower(self._text_path, self.spec.text_input, self.spec.text_output, openvino)
+
+    def _tower(self, path: Path, input: str, output: str, openvino: bool) -> Tower:
         # a tower exported for OpenVINO (.xml) runs with it whatever the backend
         runtime = OpenVinoTower if openvino or path.suffix == ".xml" else OnnxRuntimeTower
         return runtime(path, input, output, self._threads)
@@ -322,20 +330,13 @@ class Encoder:
         return np.array([e.ids for e in self._tokenizer.encode_batch(texts)], dtype=self.spec.text_dtype)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
-        if self._text is None:  # only needed at query time
-            self._text = self._tower(
-                self._text_path,
-                self.spec.text_input,
-                self.spec.text_output,
-                self.backend == "openvino" and self.spec.text_openvino,
-            )
-        return normalize(self._text(self.tokenize(texts)))
+        return normalize(self._text_tower(self.tokenize(texts)))
 
     @property
     def dim(self) -> int:
         return self.images.dim
 
-    def probability(self, cos: np.ndarray) -> np.ndarray:
-        """The model's estimate that a frame matches the text."""
+    def probability(self, cos: float) -> float:
+        """The model's estimate that a frame matches the text, from their cosine."""
         z = self.spec.logit_scale * cos + self.spec.logit_bias
-        return 1.0 / (1.0 + np.exp(-z))
+        return 1.0 / (1.0 + math.exp(-z))

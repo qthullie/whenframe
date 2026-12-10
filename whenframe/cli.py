@@ -11,6 +11,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
@@ -317,7 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     for server in ("jellyfin", "immich"):
         if getattr(args, f"{server}_path", None) and not getattr(args, server):
             ap.error(f"--{server}-path needs --{server}")
-    return args.fn(args)
+    command: Callable[[argparse.Namespace], int] = args.fn
+    return command(args)
 
 
 if __name__ == "__main__":

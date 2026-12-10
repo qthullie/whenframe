@@ -62,6 +62,7 @@ def iter_frames(
     frame_bytes = size * size * 3
     done = 0
     with tempfile.TemporaryFile() as err, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err) as proc:
+        assert proc.stdout is not None  # stdout=PIPE
         while True:
             buf = proc.stdout.read(frame_bytes * chunk)
             n = len(buf) // frame_bytes
@@ -143,7 +144,7 @@ def read_photo(path: str | Path, size: int = 224) -> np.ndarray:
 def find_media(paths: list[str | Path], photos: bool = True) -> list[Path]:
     """The videos under these folders or among these files, and the photos too unless photos=False."""
     kinds = VIDEO_EXTENSIONS | PHOTO_EXTENSIONS if photos else VIDEO_EXTENSIONS
-    found = []
+    found: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
             found.extend(f for f in sorted(p.rglob("*")) if f.suffix.lower() in kinds and f.is_file())

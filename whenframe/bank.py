@@ -35,7 +35,7 @@ def load(model: str) -> np.ndarray | None:
     if name is None:
         return None
     with resources.files("whenframe.data").joinpath(name).open("rb") as f:
-        bank = np.load(f).astype(np.float32)
+        bank: np.ndarray = np.load(f).astype(np.float32)
     bank.flags.writeable = False
     return bank
 

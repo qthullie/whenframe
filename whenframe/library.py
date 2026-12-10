@@ -22,6 +22,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -125,12 +126,13 @@ class Library:
         self.db.executescript(SCHEMA + speech.SCHEMA + sounds.SCHEMA)
         self._transcriber = transcriber  # speech.Transcriber, made when first needed
         self._listener = listener  # sounds.Listener, made when first needed
-        self._heard = None  # (video ids, window starts, embeddings) of every window, loaded at the first search
+        # (video ids, window starts, embeddings) of every window heard, loaded at the first search
+        self._heard: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
         self._lock = threading.RLock()
         self._encoders = dict(encoders or {})
         if encoder is not None:
             self._encoders[self.settings.models[0]] = encoder
-        self._cache = None
+        self._cache: Snapshot | None = None
         self.generation = 0  # counts the changes to the frame files: a search's cached corrections follow it
 
     def enable_speech(self, size: str) -> None:
@@ -297,7 +299,9 @@ class Library:
         sizes = list(dict.fromkeys(e.size for e in encoders))  # one decode per input size
         streams = [iter_frames(path, s.fps, size) for size in sizes]
         repeats = RepeatFilter(s.dedup, s.max_gap) if s.dedup > 0 else None
-        embs, kept_times, seen = {m: [] for m in s.models}, [], 0
+        kept_embs: dict[str, list[np.ndarray]] = {m: [] for m in s.models}
+        kept_times: list[np.ndarray] = []
+        seen = 0
         try:
             for chunks in zip(*streams, strict=False):
                 n = min(len(frames) for _, frames in chunks)
@@ -308,14 +312,14 @@ class Library:
                 keep = repeats(thumbnails(by_size[encoders[0].size])) if repeats else np.arange(n)
                 if len(keep):
                     for model, enc in zip(s.models, encoders, strict=True):
-                        embs[model].append(enc.encode_images(by_size[enc.size][keep]).astype(np.float16))
+                        kept_embs[model].append(enc.encode_images(by_size[enc.size][keep]).astype(np.float16))
                     kept_times.append(times[keep].astype(np.float32))
         finally:
             for stream in streams:
                 stream.close()
         if not seen:
             raise VideoError(f"{path}: no frame decoded")
-        embs = {m: np.concatenate(e) for m, e in embs.items()}
+        embs = {m: np.concatenate(e) for m, e in kept_embs.items()}
         times = np.concatenate(kept_times)
         return self._store(path, st, embs, times, info.duration or float(seen / s.fps))
 
@@ -405,7 +409,7 @@ class Library:
         rows = [np.arange(v.start, v.start + v.count) for v in videos]
         keep = np.concatenate(rows) if rows else np.zeros(0, dtype=np.int64)
         times = np.fromfile(self.folder / "times.f32", dtype=np.float32)
-        new = {}
+        new: dict[str, np.ndarray | None] = {}  # by file: the rows it keeps, or None to delete it
         for model in self.settings.models:
             emb, _ = self._arrays(model)
             new[f"frames.{model}.f16"] = np.ascontiguousarray(emb[keep])
@@ -424,7 +428,7 @@ class Library:
                 (self.folder / name).unlink()
             else:
                 (self.folder / f"{name}.tmp").replace(self.folder / name)
-        starts = np.concatenate([[0], np.cumsum([v.count for v in videos])[:-1]]) if videos else []
+        starts = np.cumsum([0, *(v.count for v in videos)])[:-1]  # each video's first row in the new files
         self.db.executemany(
             "update videos set start = ? where id = ?", [(int(s), v.id) for s, v in zip(starts, videos, strict=True)]
         )
@@ -489,7 +493,8 @@ class Library:
             done = np.concatenate([done, new])
         return done
 
-    def stats(self) -> dict:
+    def stats(self) -> dict[str, Any]:
+        """What the library holds, as `whenframe stats` and the page's /api/stats report it (JSON values)."""
         videos = self.videos()
         files = [*self.folder.glob("frames.*.f16"), self.folder / "times.f32"]
         return {

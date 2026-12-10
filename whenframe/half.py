@@ -28,7 +28,8 @@ def to_float32(x: np.ndarray) -> np.ndarray:
     """A float32 copy of a 2-D array; float16 goes through ONNX Runtime's Cast."""
     if x.dtype != np.float16 or x.ndim != 2 or len(x) == 0:
         return np.asarray(x, dtype=np.float32)
-    return _cast().run(None, {"half": np.ascontiguousarray(x)})[0]
+    out: np.ndarray = _cast().run(None, {"half": np.ascontiguousarray(x)})[0]
+    return out
 
 
 @functools.cache

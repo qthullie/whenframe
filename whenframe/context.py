@@ -60,16 +60,16 @@ class Clips:
         n = len(self.a_clip)
         if not n:
             return np.zeros(self.count, np.float32)
-        clip, row, gap, weight = [], [], [], []
+        clips, rows, gaps, weights = [], [], [], []
         for o in range(int(np.bincount(self.a_clip).max())):  # the pairs of a clip's seconds o apart
             i = np.flatnonzero(self.a_clip[: n - o] == self.a_clip[o:])
-            clip.append(self.a_clip[i])
-            row.append(self.a_row[i])
-            gap.append(self.a_row[i + o] - self.a_row[i])
-            weight.append((1 if o == 0 else 2) * self.a_weight[i] * self.a_weight[i + o])
-        row, gap = np.concatenate(row), np.concatenate(gap)
+            clips.append(self.a_clip[i])
+            rows.append(self.a_row[i])
+            gaps.append(self.a_row[i + o] - self.a_row[i])
+            weights.append((1 if o == 0 else 2) * self.a_weight[i] * self.a_weight[i + o])
+        row, gap = np.concatenate(rows), np.concatenate(gaps)
         dots = near_dots(emb, int(gap.max()) + 1, block)
-        square = np.bincount(np.concatenate(clip), np.concatenate(weight) * dots[gap, row], minlength=self.count)
+        square = np.bincount(np.concatenate(clips), np.concatenate(weights) * dots[gap, row], minlength=self.count)
         return np.sqrt(np.maximum(square, 0)).astype(np.float32)
 
 

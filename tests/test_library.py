@@ -1,5 +1,6 @@
 """The indexing and search path end to end, on tiny generated videos and a toy encoder."""
 
+import math
 import shutil
 import subprocess
 from dataclasses import replace
@@ -35,7 +36,7 @@ class ToyEncoder:
         return x / np.linalg.norm(x, axis=1, keepdims=True)
 
     def probability(self, cos):
-        return 1 / (1 + np.exp(-10 * (cos - 0.5)))
+        return 1 / (1 + math.exp(-10 * (cos - 0.5)))
 
 
 def make_video(path, segments):

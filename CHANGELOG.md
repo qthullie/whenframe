@@ -16,6 +16,7 @@ All notable changes to whenframe.
   `whenframe` shows them on stderr as before. Code that runs the server itself
   calls `whenframe.server.make_server`, which returns the server, in place of
   `serve`.
+- `Encoder.probability` reads one cosine and returns a float.
 
 ### Removed
 
