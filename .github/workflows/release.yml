@@ -1,9 +1,10 @@
 name: Release
 
-# A tag v0.1.0 publishes version 0.1.0: the package on PyPI, a GitHub release with the
-# changelog and the image on ghcr.io. docs/RELEASING.md says what has to be set up first.
-# Run by hand with the tag of a version already pushed, it finishes that version's release:
-# what is already published is left as it is.
+# A tag v0.1.0 publishes version 0.1.0: the package on PyPI, then a GitHub release with the
+# changelog and the image on ghcr.io. Each is a job of its own, with only the permissions it
+# needs, so that one failing leaves the others as they are and can be run again alone.
+# docs/RELEASING.md says what has to be set up first. Run by hand with the tag of a version
+# already pushed, it finishes that version's release: what is already published is left as it is.
 
 on:
   push:
@@ -14,38 +15,77 @@ on:
         description: "the tag of a version already pushed, as v0.3.0"
         required: true
 
+permissions: {}
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    environment: pypi
     permissions:
-      contents: write  # the GitHub release
-      id-token: write  # PyPI's trusted publishing: no token stored anywhere
-      packages: write  # the image on ghcr.io
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false  # no job pushes with git
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: The tag is the package's version
+        id: version
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' whenframe/__init__.py)
           test "v$version" = "$TAG" || { echo "tag $TAG, package $version"; exit 1; }
           grep -q "^## $version$" CHANGELOG.md || { echo "no changelog entry for $version"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build
         run: |
           python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/whenframe/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write  # PyPI's trusted publishing: no token stored anywhere
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
       - name: Publish on PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true  # a release finished by hand: its files are already there
+
+  github-release:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false  # no job pushes with git
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
       - name: GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,6 +93,20 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then echo "release $TAG already there"; exit 0; fi
           awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
           gh release create "$TAG" dist/* --title "whenframe $VERSION" --notes-file notes.md
+
+  image:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false  # no job pushes with git
       - name: Image on ghcr.io
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}

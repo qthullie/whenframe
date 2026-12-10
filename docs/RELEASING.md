@@ -1,8 +1,10 @@
 # Releasing
 
 A version is published by pushing its tag: `.github/workflows/release.yml`
-then builds the package, publishes it on PyPI, creates the GitHub release with
-the changelog's entry and pushes the image to ghcr.io.
+then builds the package and publishes it on PyPI, and once it is there creates
+the GitHub release with the changelog's entry and pushes the image to ghcr.io.
+Each of these is a job of its own: one that fails leaves the others as they
+are.
 
 ## Once, before the first release
 
@@ -40,7 +42,11 @@ lines of the README and of docs/TUTORIAL.md can become
 
 ## A release that stopped halfway
 
-Actions, Release, "Run workflow", with the version's tag (`v0.3.0`): the
+Once what stopped it is fixed (the image's access to its package, say), "Re-run
+failed jobs" on the tag's run runs the jobs that failed, and those alone.
+
+A tag pushed before the jobs were split, or whose run is gone, is finished
+from Actions, Release, "Run workflow", with the version's tag (`v0.3.0`): the
 workflow builds that tag again and finishes its release. What is already
 published is left as it is: the files already on PyPI, and the GitHub
 release if it exists.
