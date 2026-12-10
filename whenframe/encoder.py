@@ -15,6 +15,8 @@ import sys
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING
 
 # ONNX Runtime 1.29 sends usage telemetry to Microsoft unless told not to; nothing should leave the machine
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
@@ -22,6 +24,9 @@ os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
+
+if TYPE_CHECKING:
+    import openvino as ov
 
 
 @dataclass(frozen=True)
@@ -183,7 +188,7 @@ def backend_name(name: str | None = None) -> str:
     return "openvino" if importlib.util.find_spec("openvino") else "onnxruntime"
 
 
-def _import_openvino():
+def _import_openvino() -> ModuleType:
     """OpenVINO, without the usage report its model converter sends to Google Analytics on import.
 
     `import openvino` loads openvino.tools.ovc, which sends an "import" event through
@@ -242,7 +247,7 @@ class OpenVinoTower:
             self._queue.set_callback(self._done)
             self._out: dict[int, np.ndarray] = {}
 
-    def _done(self, request, i: int) -> None:
+    def _done(self, request: ov.InferRequest, i: int) -> None:
         self._out[i] = request.get_tensor(self._output).data.copy()
 
     def __call__(self, x: np.ndarray) -> np.ndarray:

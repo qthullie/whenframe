@@ -35,7 +35,7 @@ class Jellyfin(MediaServer):
         self._server = ""
         self._loaded = float("-inf")
 
-    def _get(self, endpoint: str, **params) -> dict:
+    def _get(self, endpoint: str, **params: str | int) -> dict:
         query = urllib.parse.urlencode(params)
         req = urllib.request.Request(
             f"{self.url}{endpoint}?{query}", headers={"Authorization": f'MediaBrowser Token="{self.key}"'}

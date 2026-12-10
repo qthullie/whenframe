@@ -31,6 +31,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .library import Library
+from .links import MediaServer
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .video import QUIET, is_photo
 
@@ -54,9 +55,9 @@ def thumbnail(path: str, at: float, width: int = 480) -> bytes:
 
 
 class App:
-    def __init__(self, library: Library, config: SearchConfig | None = None, links: list | None = None):
+    def __init__(self, library: Library, config: SearchConfig | None = None, links: list[MediaServer] | None = None):
         self.library = library
-        self.links = links or []  # objects with a name and link(path) -> url | None, e.g. jellyfin.Jellyfin
+        self.links = links or []  # Jellyfin, Immich: where each moment's file can also be opened
         self.searcher = Searcher(library, config)
         self.lock = threading.Lock()
         self.thumbs: OrderedDict[tuple[int, float], bytes] = OrderedDict()
@@ -115,7 +116,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "whenframe"
 
-        def log_message(self, *args) -> None:  # quiet: searches are private
+        def log_message(self, *args: object) -> None:  # quiet: searches are private
             pass
 
         def send(self, status: int, body: bytes, kind: str, extra: dict | None = None) -> None:
@@ -218,7 +219,7 @@ def make_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     config: SearchConfig | None = None,
-    links: list | None = None,
+    links: list[MediaServer] | None = None,
 ) -> ThreadingHTTPServer:
     """The page's server on host:port, with the text model and the bank offsets loaded before the first visitor."""
     app = App(library, config, links)

@@ -30,10 +30,10 @@ from . import bank as qbank
 from . import context, order, sounds, translate
 from .encoder import MODELS
 from .half import BLOCK, to_float32
-from .library import Library, Video
+from .library import Library, Snapshot, Video
 from .moments import Span, on_grid, smooth, spans, windows
 from .sounds import SoundConfig
-from .speech import SpeechConfig
+from .speech import Segment, SpeechConfig
 from .speech import frame_scores as frame_speech
 
 
@@ -215,7 +215,7 @@ class Searcher:
         spec = MODELS.get(self.models[0])
         return spec.context if spec is not None else 0.0
 
-    def in_context(self, ranking: np.ndarray, raw: dict[str, np.ndarray], snapshot) -> np.ndarray:
+    def in_context(self, ranking: np.ndarray, raw: dict[str, np.ndarray], snapshot: Snapshot) -> np.ndarray:
         """The ranking scores mixed with those of the clips around each frame (context.py). The clips of a state of
         the library are laid out once, when it is first searched."""
         alpha = self.context_weight()
@@ -252,7 +252,9 @@ class Searcher:
             return span.peak
         return span.peak + self.config.contrast * (span.peak - span.floor)
 
-    def speech_scores(self, query: str, ranking: np.ndarray, videos, times) -> tuple[np.ndarray, list]:
+    def speech_scores(
+        self, query: str, ranking: np.ndarray, videos: list[Video], times: np.ndarray
+    ) -> tuple[np.ndarray, list[Segment]]:
         """What speech adds to each frame's ranking score, and the matching segments."""
         if not self.library.has_speech():
             return np.zeros_like(ranking), []
@@ -261,7 +263,9 @@ class Searcher:
         said = frame_speech(times, _rows_of(videos), hits, cfg)
         return cfg.weight * said, hits
 
-    def sound_scores(self, query: str, videos, times, heard: np.ndarray | None = None) -> np.ndarray:
+    def sound_scores(
+        self, query: str, videos: list[Video], times: np.ndarray, heard: np.ndarray | None = None
+    ) -> np.ndarray:
         """For each frame, CLAP's score of the window around it, standardised over the library (0 without sound).
         `heard` gives CLAP's cosine of every window instead of embedding the query (tests)."""
         if not self.library.has_sounds():
@@ -350,7 +354,7 @@ class Searcher:
         hits.sort(key=lambda h: -h.score)
         return [self._with_quote(h, segments) for h in hits[:k]]
 
-    def _with_quote(self, hit: Hit, segments) -> Hit:
+    def _with_quote(self, hit: Hit, segments: list[Segment]) -> Hit:
         """The best matching segment said during the moment, if any."""
         pad = self.config.speech.pad
         near = [s for s in segments if s[0] == hit.video_id and s[1] <= hit.end + pad and s[2] >= hit.start - pad]

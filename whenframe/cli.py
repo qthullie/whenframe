@@ -16,8 +16,8 @@ from pathlib import Path
 from . import __version__
 from .immich import Immich
 from .jellyfin import Jellyfin
-from .library import EarlierLibrary, Library, Settings
-from .links import path_pair
+from .library import EarlierLibrary, Library, Settings, Video
+from .links import MediaServer, path_pair
 from .search import HEARD, SearchConfig, Searcher, worth_showing
 from .server import make_server
 from .video import find_media, is_photo
@@ -37,7 +37,7 @@ def clock(t: float) -> str:
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
-def open_library(args) -> Library:
+def open_library(args: argparse.Namespace) -> Library:
     """The library, created with the indexing options the first time; an existing one keeps its own."""
     overrides = {k: v for k, v in (("fps", args.fps), ("dedup", args.dedup)) if v is not None}
     if args.no_photos:
@@ -63,7 +63,7 @@ def open_library(args) -> Library:
     return lib
 
 
-def cmd_index(args) -> int:
+def cmd_index(args: argparse.Namespace) -> int:
     lib = open_library(args)
     paths = find_media(args.paths, photos=lib.settings.photos)
     todo = []
@@ -78,7 +78,7 @@ def cmd_index(args) -> int:
     t0 = time.time()
     failed = 0
 
-    def report(path, video, err):
+    def report(path: Path, video: Video | None, err: Exception | None) -> None:
         nonlocal failed
         if err:
             failed += 1
@@ -92,7 +92,7 @@ def cmd_index(args) -> int:
     return 1 if failed and failed == len(todo) else 0
 
 
-def existing_library(args) -> Library | None:
+def existing_library(args: argparse.Namespace) -> Library | None:
     """The library, for the commands that only read it; None, and a message, when there is none yet."""
     if not (Path(args.library) / "config.json").exists():
         print(f"no library in {args.library} yet: run `whenframe index <folder>` first", file=sys.stderr)
@@ -104,7 +104,7 @@ def existing_library(args) -> Library | None:
         return None
 
 
-def cmd_search(args) -> int:
+def cmd_search(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1
@@ -132,7 +132,7 @@ def cmd_search(args) -> int:
     return 0
 
 
-def cmd_stats(args) -> int:
+def cmd_stats(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1
@@ -150,11 +150,11 @@ def print_event(event: str, path: Path, detail: str) -> None:
     print(f"{time.strftime('%H:%M:%S')}  {event:<11} {path}" + (f"  ({detail})" if detail else ""), flush=True)
 
 
-def search_config(args) -> SearchConfig:
+def search_config(args: argparse.Namespace) -> SearchConfig:
     return SearchConfig(moments=args.moments, translate=not args.as_typed)
 
 
-def cmd_watch(args) -> int:
+def cmd_watch(args: argparse.Namespace) -> int:
     watcher = Watcher(open_library(args), args.folders, settle=args.settle, report=print_event)
     if args.once:
         watcher.sync()
@@ -179,8 +179,8 @@ def is_loopback(host: str) -> bool:
         return host == "localhost"
 
 
-def cmd_serve(args) -> int:
-    links = []
+def cmd_serve(args: argparse.Namespace) -> int:
+    links: list[MediaServer] = []
     if args.jellyfin:
         key = api_key("jellyfin", "JELLYFIN_API_KEY", "Jellyfin: Dashboard, API Keys")
         if not key:
@@ -208,7 +208,7 @@ def cmd_serve(args) -> int:
     return 0
 
 
-def cmd_compact(args) -> int:
+def cmd_compact(args: argparse.Namespace) -> int:
     lib = existing_library(args)
     if lib is None:
         return 1

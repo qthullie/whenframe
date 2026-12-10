@@ -191,7 +191,9 @@ class Head:
             out.append((o[i, :t], self._linear("length.2", _gelu(self._linear("length.0", feats)))[:, 0]))
         return out
 
-    def place_many(self, videos: list[tuple[np.ndarray, np.ndarray]], texts: np.ndarray):
+    def place_many(
+        self, videos: list[tuple[np.ndarray, np.ndarray]], texts: np.ndarray
+    ) -> list[tuple[float, float, float]]:
         """For each video's (frames, times), one a second: the best moment in seconds and its score, the videos read
         at once, each in the stretch of it where the clauses are seen (`focus`)."""
         parts = [focus(f, texts) for f, _ in videos]

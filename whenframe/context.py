@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 WIDTH = 4  # seconds
 BLOCK = 1 << 14  # rows of embeddings read at once
@@ -115,7 +116,7 @@ def clips_shift(clips: Clips, corrections: np.ndarray) -> np.ndarray:
     return clips.spread(clips.mean(corrections), len(corrections))
 
 
-def layout(times: np.ndarray, starts, counts, width: int = WIDTH) -> Clips:
+def layout(times: np.ndarray, starts: npt.ArrayLike, counts: npt.ArrayLike, width: int = WIDTH) -> Clips:
     """The clips of the videos whose frames are rows starts[i] .. starts[i] + counts[i] of `times` (seconds,
     increasing within a video), in one pass over the library (no loop over the videos)."""
     starts, counts = np.asarray(starts, np.int64), np.asarray(counts, np.int64)

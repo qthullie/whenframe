@@ -13,12 +13,13 @@ for an unmounted disk or share, and nothing under it is forgotten.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .library import Library
+from .library import Library, Video
 from .video import find_media
 
 log = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ class Watcher:
         self.library.compact_if_needed()
         return result
 
-    def _done(self, result: Pass, path: Path, video, err, st) -> None:
+    def _done(self, result: Pass, path: Path, video: Video | None, err: Exception | None, st: os.stat_result) -> None:
         if err:
             self._failed[path] = (st.st_size, st.st_mtime)
             result.failed.append(path)

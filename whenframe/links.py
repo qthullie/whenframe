@@ -42,6 +42,10 @@ class MediaServer:
         self._lock = threading.Lock()
         self._warned = False
 
+    def link(self, path: str) -> str | None:
+        """The page of this file on the server, if the server has it."""
+        raise NotImplementedError
+
     def their_path(self, path: str) -> str:
         return their_path(path, self.paths)
 

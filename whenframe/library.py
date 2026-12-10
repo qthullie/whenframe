@@ -31,6 +31,9 @@ from .encoder import MODEL, Encoder
 from .half import float32_copy, memory_budget
 from .video import RepeatFilter, VideoError, is_photo, iter_frames, probe, read_photo, thumbnails
 
+# what transcribes a video, given its path and duration: (start, end, text) of each stretch of speech
+Transcribe = Callable[[str, float], list[tuple[float, float, str]]]
+
 
 @dataclass
 class Settings:
@@ -58,6 +61,9 @@ class Video:
     duration: float
     start: int  # first row in the frame files
     count: int
+
+
+Snapshot = tuple[list[Video], dict[str, np.ndarray], np.ndarray]  # videos, {model: embeddings}, times
 
 
 # the models of whenframe before 0.2; a library indexed with them must be indexed again
@@ -94,8 +100,8 @@ class Library:
         settings: Settings | None = None,
         encoder: Encoder | None = None,
         encoders: dict[str, Encoder] | None = None,
-        transcriber=None,
-        listener=None,
+        transcriber: Transcribe | None = None,
+        listener: sounds.Listener | None = None,
     ):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -144,13 +150,13 @@ class Library:
         (self.folder / "config.json").write_text(json.dumps(asdict(settings), indent=1), encoding="utf-8")
 
     @property
-    def listener(self):
+    def listener(self) -> sounds.Listener:
         if self._listener is None:
             self._listener = sounds.Listener()
         return self._listener
 
     @property
-    def transcriber(self):
+    def transcriber(self) -> Transcribe:
         if self._transcriber is None:
             self._transcriber = speech.Transcriber(self.settings.speech)
         return self._transcriber
@@ -257,7 +263,7 @@ class Library:
             ).fetchone()
         return Video(*row)
 
-    def speech_hits(self, query: str) -> list[tuple[int, float, float, float, str]]:
+    def speech_hits(self, query: str) -> list[speech.Segment]:
         """Segments of speech matching the query (speech.segment_scores)."""
         with self._lock:
             return speech.segment_scores(self.db, query)
@@ -443,7 +449,7 @@ class Library:
         times = np.fromfile(self.folder / "times.f32", dtype=np.float32)
         return emb, times
 
-    def snapshot(self):
+    def snapshot(self) -> Snapshot:
         """(videos, {model: embeddings}, times), loaded once and reused until the library changes.
 
         The embeddings are copied into memory as float32 when they fit in half.memory_budget(),

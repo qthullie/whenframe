@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import subprocess
 import tempfile
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,7 +46,9 @@ def probe(path: str | Path) -> VideoInfo:
     return VideoInfo(duration)
 
 
-def iter_frames(path: str | Path, fps: float = 1.0, size: int = 224, chunk: int = 256, seconds: float | None = None):
+def iter_frames(
+    path: str | Path, fps: float = 1.0, size: int = 224, chunk: int = 256, seconds: float | None = None
+) -> Generator[tuple[np.ndarray, np.ndarray], None, None]:
     """Frames at a fixed rate, squashed to size x size as the encoder expects, `chunk` at a time.
 
     Yields (times, frames): times in seconds, frames as uint8 (n, size, size, 3).
