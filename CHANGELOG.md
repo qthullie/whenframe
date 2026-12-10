@@ -17,7 +17,7 @@ All notable changes to whenframe.
   (sign test p = 0.004). A search over 1,000 videos takes 9 ms instead of 8;
   over 20,000 (880 hours), 107 ms instead of 66, after a first search that lays
   out the library's clips (0.1 s and 2.7 s). `SearchConfig(context=0)` turns
-  it off. The page in the browser does the same.
+  it off. Both pages in the browser, the demo and your own videos, do the same.
 
 ### Added
 
