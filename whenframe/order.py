@@ -190,10 +190,6 @@ class Head:
             out.append((o[i, :t], self._linear("length.2", _gelu(self._linear("length.0", feats)))[:, 0]))
         return out
 
-    def scores(self, frames: np.ndarray, texts: np.ndarray) -> np.ndarray:
-        """Every window's score (windows(t)), for frames (t, d) at one a second and the clauses' embeddings (K, d)."""
-        return window_scores(*self.outputs([frames], texts)[0])
-
     def place_many(self, videos: list[tuple[np.ndarray, np.ndarray]], texts: np.ndarray):
         """For each video's (frames, times), one a second: the best moment in seconds and its score, the videos read
         at once, each in the stretch of it where the clauses are seen (`focus`)."""
@@ -204,10 +200,6 @@ class Head:
             s, e, score = best_window(o, prior)
             out.append((float(times[p.start + s]), float(times[p.start + e - 1] + 1.0), score))
         return out
-
-    def place(self, frames: np.ndarray, texts: np.ndarray, times: np.ndarray) -> tuple[float, float, float]:
-        """The best moment, in seconds (frames at `times`, one a second), and its score."""
-        return self.place_many([(frames, times)], texts)[0]
 
 
 def each_second(times: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

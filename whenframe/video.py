@@ -73,14 +73,6 @@ def iter_frames(path: str | Path, fps: float = 1.0, size: int = 224, chunk: int 
             raise VideoError(f"{path}: {err.read().decode(errors='replace').strip() or 'ffmpeg failed'}")
 
 
-def sample_frames(path: str | Path, fps: float = 1.0, size: int = 224, seconds: float | None = None):
-    """All frames of `iter_frames` at once: (times, frames)."""
-    parts = list(iter_frames(path, fps, size, seconds=seconds))
-    if not parts:
-        return np.zeros(0), np.zeros((0, size, size, 3), dtype=np.uint8)
-    return np.concatenate([t for t, _ in parts]), np.concatenate([f for _, f in parts])
-
-
 def thumbnails(frames: np.ndarray) -> np.ndarray:
     """16x16 grey versions of the frames, float32 on the 0-255 scale."""
     n, h, w, _ = frames.shape
@@ -114,13 +106,6 @@ class RepeatFilter:
             else:
                 self._skipped += 1
         return np.asarray(keep, dtype=np.int64)
-
-
-def drop_repeats(frames: np.ndarray, threshold: float = 4.0, max_gap: int = 4) -> np.ndarray:
-    """Indices of the frames of a whole video that `RepeatFilter` keeps."""
-    if len(frames) == 0:
-        return np.zeros(0, dtype=np.int64)
-    return RepeatFilter(threshold, max_gap)(thumbnails(frames))
 
 
 def read_audio(path: str | Path, rate: int, start: float = 0.0, seconds: float | None = None) -> np.ndarray:

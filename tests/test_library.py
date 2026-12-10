@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from whenframe import Library, SearchConfig, Searcher, Settings
-from whenframe.video import RepeatFilter, drop_repeats, iter_frames, sample_frames, thumbnails
+from whenframe.video import RepeatFilter, iter_frames, thumbnails
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 
@@ -58,10 +58,21 @@ def videos(tmp_path):
     return tmp_path
 
 
+def read_all(path, **options):
+    """Every frame `iter_frames` reads, at once: (times, frames)."""
+    parts = list(iter_frames(path, **options))
+    return np.concatenate([t for t, _ in parts]), np.concatenate([f for _, f in parts])
+
+
+def kept_rows(frames, threshold, max_gap):
+    """The frames of a whole video that a RepeatFilter keeps."""
+    return RepeatFilter(threshold, max_gap)(thumbnails(frames))
+
+
 def test_sampling_and_repeats(videos):
-    times, frames = sample_frames(videos / "a.mp4", fps=1.0, size=32)
+    times, frames = read_all(videos / "a.mp4", fps=1.0, size=32)
     assert len(frames) == 15 and times[3] == 3.0
-    keep = drop_repeats(frames, threshold=4.0, max_gap=100)
+    keep = kept_rows(frames, threshold=4.0, max_gap=100)
     assert keep.tolist() == [0, 6, 9]  # grey, then red, then grey again
 
 
@@ -76,18 +87,18 @@ def test_onnx_runtime_telemetry_is_off_unless_asked_for():
 
 
 def test_reading_can_stop_early(videos):
-    times, frames = sample_frames(videos / "a.mp4", fps=1.0, size=32, seconds=5)
+    times, frames = read_all(videos / "a.mp4", fps=1.0, size=32, seconds=5)
     assert len(frames) == 5 and times[-1] == 4.0
 
 
 def test_frames_read_in_chunks_give_the_same_frames_and_choices(videos):
-    times, frames = sample_frames(videos / "a.mp4", fps=1.0, size=32)
+    times, frames = read_all(videos / "a.mp4", fps=1.0, size=32)
     repeats = RepeatFilter(threshold=4.0, max_gap=2)
     chunks = list(iter_frames(videos / "a.mp4", fps=1.0, size=32, chunk=4))
     assert [len(f) for _, f in chunks] == [4, 4, 4, 3]
     assert np.array_equal(np.concatenate([f for _, f in chunks]), frames)
     kept = np.concatenate([t[repeats(thumbnails(f))] for t, f in chunks])
-    assert kept.tolist() == times[drop_repeats(frames, threshold=4.0, max_gap=2)].tolist()
+    assert kept.tolist() == times[kept_rows(frames, threshold=4.0, max_gap=2)].tolist()
 
 
 def test_search_finds_the_right_video_and_moment(videos, tmp_path):
