@@ -8,7 +8,7 @@ RUN apt-get update \
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY whenframe ./whenframe
-RUN pip install --no-cache-dir ".[fast]" && rm -rf /src
+RUN pip install --no-cache-dir . && rm -rf /src
 
 # the index and the downloaded model live in /data, the videos are mounted read-only in /videos
 ENV WHENFRAME_LIBRARY=/data/library WHENFRAME_CACHE=/data/cache PYTHONUNBUFFERED=1

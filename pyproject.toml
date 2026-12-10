@@ -34,8 +34,6 @@ Model = "https://huggingface.co/qthullie/whenframe"
 Changelog = "https://github.com/qthullie/whenframe/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-# kept for the install commands of earlier versions: OpenVINO is a dependency now
-fast = []
 # Whisper on the CPU, to search what is said (whenframe index --speech base)
 speech = ["faster-whisper>=1.1"]
 dev = ["pytest>=7", "ruff>=0.5", "onnx>=1.15"]
