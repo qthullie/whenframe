@@ -34,7 +34,7 @@ class VideoInfo:
 def probe(path: str | Path) -> VideoInfo:
     entries = "stream=duration:format=duration"
     cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", entries, "-of", "json", str(path)]
-    out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
+    out = subprocess.run(cmd, capture_output=True, check=False, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise VideoError(f"{path}: {out.stderr.strip() or 'ffprobe failed'}")
     meta = json.loads(out.stdout)
@@ -116,7 +116,7 @@ def read_audio(path: str | Path, rate: int, start: float = 0.0, seconds: float |
     limit = ["-t", f"{seconds:.3f}"] if seconds is not None else []
     mono = ["-vn", "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"]  # one channel of float32 on stdout
     cmd = ["ffmpeg", *QUIET, "-ss", f"{start:.3f}", *limit, "-i", str(path), *mono]
-    run = subprocess.run(cmd, capture_output=True)
+    run = subprocess.run(cmd, capture_output=True, check=False)
     if run.returncode == 0:
         return np.frombuffer(run.stdout, dtype=np.float32)
     err = run.stderr.decode(errors="replace").strip()
@@ -133,7 +133,7 @@ def read_photo(path: str | Path, size: int = 224) -> np.ndarray:
     """A photo as a single frame (1, size, size, 3), squashed like video frames and turned as its EXIF says."""
     scale = f"scale={size}:{size}:flags=bilinear"
     cmd = ["ffmpeg", *QUIET, "-i", str(path), "-frames:v", "1", "-vf", scale, *RAW_RGB]
-    run = subprocess.run(cmd, capture_output=True)
+    run = subprocess.run(cmd, capture_output=True, check=False)
     n = size * size * 3
     if run.returncode != 0 or len(run.stdout) < n:
         raise VideoError(f"{path}: {run.stderr.decode(errors='replace').strip() or 'not a photo ffmpeg can read'}")

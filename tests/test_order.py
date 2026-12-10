@@ -31,7 +31,7 @@ def every_window(head: order.Head, frames: np.ndarray, texts: np.ndarray) -> np.
 
 
 def reference(weights: dict[str, np.ndarray], frames: np.ndarray, texts: np.ndarray) -> np.ndarray:
-    """The head as lab/compose.py trains it (PyTorch), for one video."""
+    """The head as PyTorch runs it in training, for one video."""
     torch = pytest.importorskip("torch")
     from torch import nn
 

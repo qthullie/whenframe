@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from test_library import ToyEncoder, make_video
@@ -50,7 +51,7 @@ def test_thumbnails_and_byte_ranges(server):
     video = lib.videos()[0]
     status, headers, jpeg = get(f"{base}/thumb?video={video.id}&t=7")
     assert status == 200 and jpeg[:2] == b"\xff\xd8" and headers["Content-Type"] == "image/jpeg"
-    data = open(video.path, "rb").read()
+    data = Path(video.path).read_bytes()
     status, headers, part = get(f"{base}/video?id={video.id}", {"Range": "bytes=10-109"})
     assert status == 206 and part == data[10:110] and headers["Content-Range"] == f"bytes 10-109/{len(data)}"
 

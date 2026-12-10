@@ -106,8 +106,8 @@ class Translator:
                 if done.all():
                     break
             for row in words[:, 1:].tolist():
-                row = row[: row.index(self.eos)] if self.eos in row else row
-                out.append(self.tokenizer.decode([t for t in row if t != self.pad], skip_special_tokens=True))
+                said = row[: row.index(self.eos)] if self.eos in row else row
+                out.append(self.tokenizer.decode([t for t in said if t != self.pad], skip_special_tokens=True))
         return out
 
 

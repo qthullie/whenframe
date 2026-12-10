@@ -172,7 +172,6 @@ class Library:
         """The first model's encoder."""
         return self.encoder_for(self.settings.models[0])
 
-    # ------------------------------------------------------------------ writing
     def _rows(self) -> int:
         f = self.folder / "times.f32"
         return f.stat().st_size // 4 if f.exists() else 0
@@ -433,7 +432,6 @@ class Library:
         self._cache = None
         self.generation += 1
 
-    # ------------------------------------------------------------------ reading
     def videos(self) -> list[Video]:
         with self._lock:
             rows = self.db.execute("select id, path, duration, start, count from videos order by start").fetchall()

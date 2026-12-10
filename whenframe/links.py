@@ -23,9 +23,9 @@ def their_path(path: str, pairs: list[tuple[str, str]]) -> str:
     a Windows path here maps to the Linux path a container sees."""
     slashed = path.replace(os.sep, "/")
     for here, there in pairs:
-        here = here.replace(os.sep, "/").rstrip("/")
-        if slashed == here or slashed.startswith(here + "/"):
-            rest = slashed[len(here) :]
+        folder = here.replace(os.sep, "/").rstrip("/")
+        if slashed == folder or slashed.startswith(folder + "/"):
+            rest = slashed[len(folder) :]
             return there.rstrip("/\\") + (rest.replace("/", "\\") if "\\" in there else rest)
     return path
 

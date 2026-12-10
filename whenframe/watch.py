@@ -12,6 +12,7 @@ for an unmounted disk or share, and nothing under it is forgotten.
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import time
@@ -75,8 +76,8 @@ class Watcher:
                 result.forgotten.append(p)
                 self.report("forgotten", p, "")
             now = time.time()
-            for p in find_media([root], photos=self.library.settings.photos):
-                p = p.resolve()
+            for found in find_media([root], photos=self.library.settings.photos):
+                p = found.resolve()
                 try:
                     if not self.library.needs_work(p):
                         continue
@@ -88,7 +89,7 @@ class Watcher:
                     continue
                 if self._failed.get(p) == (st.st_size, st.st_mtime):
                     continue
-                self.library.add_many([p], lambda path, video, err, st=st: self._done(result, path, video, err, st))
+                self.library.add_many([p], functools.partial(self._done, result, st=st))
         self.library.compact_if_needed()
         return result
 

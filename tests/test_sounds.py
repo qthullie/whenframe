@@ -128,7 +128,7 @@ def test_a_library_searches_what_is_heard(tmp_path):
     for name in ("a", "b"):
         lib.add(tmp_path / f"{name}.mp4")
     assert len(fake.calls) == 2 and lib.stats()["sound_windows"] == 14
-    ids, starts, emb = lib.sound_windows()
+    *_, emb = lib.sound_windows()
     heard = emb @ np.array([1.0, 0.0], np.float32)  # "a dog barking"
     search = Searcher(lib, SearchConfig(window=4.0))
     _, embs, _ = lib.snapshot()

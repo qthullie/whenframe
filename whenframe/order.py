@@ -3,8 +3,8 @@
 A text tower reads "A, then B" and "B, then A" alike (their cosine is about 0.99), so a search that matches one vector
 per description cannot tell them apart. The order head reads the video's frames with each clause embedded alone: the
 frames of a moment's first part must match A, those of its second part B. It was trained on DiDeMo's videos under CC
-BY or CC BY-SA and on clips the data engine described (Qwen3-VL-2B, Apache 2.0), so it is free to use; it runs here
-with numpy, on frames at one a second.
+BY or CC BY-SA and on clips described by Qwen3-VL-2B (Apache 2.0), so it is free to use; it runs here with numpy, on
+frames at one a second.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ RATIOS = np.linspace(0.15, 0.85, 8, dtype=np.float32)  # where the first clause 
 SPAN = 96
 GRID = 48  # a longer video's windows are first tried on a grid of this many points, then refined
 # "A, then B", "A and then B", "A. Then B", "A; after that B", ...
-SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.I)
+SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.IGNORECASE)
 
 
 def clauses(query: str) -> list[str] | None:
@@ -127,7 +127,7 @@ def _gelu(x: np.ndarray) -> np.ndarray:
 
 
 class Head:
-    """The order head's weights (as lab/compose.py's state dict names them) and its reading of videos."""
+    """The order head's weights, by their names in PyTorch, and its reading of videos."""
 
     def __init__(self, weights: dict[str, np.ndarray]):
         self.w = {n: np.asarray(v, np.float32) for n, v in weights.items()}

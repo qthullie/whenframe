@@ -51,7 +51,7 @@ def thumbnail(path: str, at: float, width: int = 480) -> bytes:
     seek = [] if is_photo(path) else ["-ss", f"{max(at, 0.0):.2f}"]
     jpeg = ["-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"]
     cmd = ["ffmpeg", *QUIET, *seek, "-i", path, "-frames:v", "1", *jpeg]
-    return subprocess.run(cmd, capture_output=True, timeout=THUMBNAIL_SECONDS).stdout
+    return subprocess.run(cmd, capture_output=True, check=False, timeout=THUMBNAIL_SECONDS).stdout
 
 
 class App:
@@ -123,7 +123,7 @@ def handler(app: App, local: bool = True) -> type[BaseHTTPRequestHandler]:
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", CACHING.get(kind.split(";")[0], "max-age=3600"))
+            self.send_header("Cache-Control", CACHING.get(kind.partition(";")[0], "max-age=3600"))
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()

@@ -148,6 +148,7 @@ class Searcher:
         # the clips of a state of the library: (its times, clips, their lengths, {strength: shift})
         self._clips: tuple[np.ndarray, context.Clips, np.ndarray, dict[float, np.ndarray]] | None = None
         self._english: dict[str, str] = {}
+        self._moments: tuple[tuple[int, int], str] | None = None  # (state of the library, kind of moments)
 
     def searched_as(self, query: str) -> str:
         """The description as it is searched: translated into English if it is taken for French (and the search
@@ -165,14 +166,12 @@ class Searcher:
             return self.config.moments
         videos, _, _ = self.library.snapshot()
         # read for every moment placed: worked out once for each state of the library
-        key = (getattr(self.library, "generation", None), len(videos))
-        cached = getattr(self, "_moments", None)
-        if key[0] is not None and cached is not None and cached[0] == key:
-            return cached[1]
-        lengths = [v.duration for v in videos if v.duration > 0]  # photos have none
-        kind = "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
-        self._moments = (key, kind)
-        return kind
+        key = (self.library.generation, len(videos))
+        if self._moments is None or self._moments[0] != key:
+            lengths = [v.duration for v in videos if v.duration > 0]  # photos have none
+            kind = "spans" if lengths and float(np.median(lengths)) > AUTO_SPANS else "windows"
+            self._moments = (key, kind)
+        return self._moments[1]
 
     def _tuned(self, model: str) -> tuple[float, float]:
         """The query bank's beta and strength for this model, as tuned for the kind of moments placed."""

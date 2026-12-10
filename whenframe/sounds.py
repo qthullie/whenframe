@@ -211,9 +211,7 @@ class Clap:
 
     def encode_audio(self, clips: list[np.ndarray], batch: int = 8) -> np.ndarray:
         """Unit vectors (n, 512), one per clip of at most 10 seconds at 48 kHz."""
-        out = []
-        for i in range(0, len(clips), batch):
-            out.append(self._audio(np.stack([features(c) for c in clips[i : i + batch]])))
+        out = [self._audio(np.stack([features(c) for c in clips[i : i + batch]])) for i in range(0, len(clips), batch)]
         if not out:
             return np.zeros((0, self.dim), dtype=np.float32)
         return normalize(np.concatenate(out)).astype(np.float32)
