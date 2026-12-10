@@ -6,6 +6,9 @@ All notable changes to whenframe.
 
 ### Added
 
+- **On ghcr.io**: the image of each release, built for x86-64:
+  `docker pull ghcr.io/qthullie/whenframe`. The README and the tutorial pull
+  it instead of building it.
 - **On Hugging Face**: the model's files and its card, with the test
   results, at [huggingface.co/qthullie/whenframe](https://huggingface.co/qthullie/whenframe).
 - **Type information.** The package is checked with mypy in strict mode and

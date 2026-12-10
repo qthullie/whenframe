@@ -43,11 +43,13 @@ whenframe search "le chien saute dans la piscine"        # French is translated 
 whenframe serve                                          # the same search in your browser
 ```
 
-Or in a container, serving the search page and keeping the index up to date:
+Or in a container, serving the search page and keeping the index up to date
+(the image is built for x86-64; on ARM, see [the tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#in-a-container)):
 
 ```bash
-docker build -t whenframe https://github.com/qthullie/whenframe.git
-docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data whenframe
+docker pull ghcr.io/qthullie/whenframe
+docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
+    ghcr.io/qthullie/whenframe
 ```
 
 ## What it does
