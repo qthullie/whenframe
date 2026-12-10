@@ -5,4 +5,4 @@ from .library import Library, Settings
 from .search import Hit, SearchConfig, Searcher
 
 __all__ = ["Encoder", "Hit", "Library", "SearchConfig", "Searcher", "Settings"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

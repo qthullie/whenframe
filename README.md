@@ -30,7 +30,7 @@ and what it learnt stays in the browser for your next visit. Descriptions in Eng
 On your computer, for a whole library, in any language:
 
 ```bash
-pip install git+https://github.com/qthullie/whenframe   # Python 3.10+ and ffmpeg
+pip install whenframe                                    # Python 3.10+ and ffmpeg
 whenframe index ~/Videos
 whenframe search "the dog jumps into the pool"
 whenframe search "a man opens the door, then sits down"   # two events, in this order

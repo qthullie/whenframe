@@ -2,7 +2,7 @@
 
 All notable changes to whenframe.
 
-## Unreleased
+## 0.3.0
 
 ### Changed
 
@@ -38,6 +38,8 @@ All notable changes to whenframe.
 
 ### Added
 
+- **On PyPI**: `pip install whenframe`, and `pip install "whenframe[speech]"`
+  to search what is said with Whisper.
 - **A picture when the link is shared.** Posted on LinkedIn, X, Slack or
   Discord, whenframe's address now shows the page as it opens, beside its
   name (`site/og.jpg`, 1200×630, in the page's Open Graph tags).

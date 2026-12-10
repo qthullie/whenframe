@@ -6,13 +6,13 @@ whenframe needs Python 3.10 or later and ffmpeg.
 
 ```bash
 # ffmpeg: apt install ffmpeg, brew install ffmpeg, or https://ffmpeg.org/download.html
-pip install git+https://github.com/qthullie/whenframe
+pip install whenframe
 ```
 
 One extra is worth adding, to search what is said:
 
 ```bash
-pip install "whenframe[speech] @ git+https://github.com/qthullie/whenframe"  # Whisper
+pip install "whenframe[speech]"  # Whisper
 ```
 
 The first run downloads the model, about 100 MB: its image tower (25 MB) and

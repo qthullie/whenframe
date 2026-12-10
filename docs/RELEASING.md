@@ -32,6 +32,6 @@ git push origin v0.2.0
 A version cannot be published twice on PyPI: a mistake found after the push
 is fixed by the next version.
 
-After the first release, the install lines of the README and of
-docs/TUTORIAL.md can become `pip install whenframe` (with `[speech]` as
-before) and `docker pull ghcr.io/qthullie/whenframe`.
+Once the image's package on ghcr.io is public (step 3 above), the Docker
+lines of the README and of docs/TUTORIAL.md can become
+`docker pull ghcr.io/qthullie/whenframe`.
