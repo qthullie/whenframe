@@ -14,11 +14,11 @@
   <a href="https://qthullie.github.io/whenframe/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site-dark.webp">
-      <img src="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site.webp" alt="The demo site: in someone's phone, 67 videos and 165 photos named VID_ and IMG_, 'a geyser shooting steam into the sky' finds the eruption, and the first moment plays its ten seconds; then 'a pipe band marching down the street' finds the parade, and 'fireworks over the water', typed in, is embedded in the browser and finds the fireworks" width="800">
+      <img src="https://raw.githubusercontent.com/qthullie/whenframe/main/docs/figures/site.webp" alt="whenframe's page in a browser: it opens on the search, 'a dog running in a field' already found in someone's phone; 'a cat playing with a toy', typed in, finds the cat, and its moment plays; sixteen videos dropped on the page are read in the browser, and the same words find the cat in them; 'fireworks explode, then smoke fills the sky' finds the two moments in order in them, and the moment plays" width="800">
     </picture>
   </a>
   <br>
-  <sub>Real videos and photos, shared on Flickr under CC BY 2.0 (YFCC100M; <a href="https://qthullie.github.io/whenframe/credits.html">credits</a>), searched in the browser.</sub>
+  <sub>Real videos and photos, shared on Flickr under CC BY 2.0 (YFCC100M; <a href="https://qthullie.github.io/whenframe/credits.html">credits</a>), searched in the browser; the reading of the dropped videos is shown 8 times faster.</sub>
 </p>
 
 ## Quickstart
