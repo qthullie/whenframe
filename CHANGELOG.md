@@ -6,6 +6,15 @@ All notable changes to whenframe.
 
 ### Changed
 
+- **Measured on test videos.** The README shows the tests' figures in place of
+  the tuning ones, measured with the sets, measures and pass criteria written
+  down before any test video was searched, and a figure of how whenframe reads
+  two events in order (`docs/figures/overview.webp`). On the four tests, the
+  mean is 34.8 for whenframe as it ships, 33.9 without the clips around each
+  frame (no test lower with them, sign test p = 0.017), 34.1 for PE core S/16
+  as released and 7.7 for a CLIP-style search. On OrderBench's 1,200 pairs of
+  test videos, whenframe finds the moment 56.3 % of the time and the order
+  66.4 %, against 23.3 % and 48.3 % for a CLIP-style search on the same frames.
 - **The page opens on the search.** whenframe's address lands on the search
   box, a suggestion's moments already found on someone's phone: about 4.4 MB
   to load, and no model until a description of your own is typed. Your own
