@@ -4,7 +4,7 @@ name: Site
 # downloaded here from YFCC100M's public copy and made smaller (scripts/site_media.py), kept in
 # the Actions cache, out of git; and with the model the pages run in the browser, also out of git: its text tower
 # (release models-4), for a visitor's description; its image tower and order head as onnxruntime-web runs them
-# (release models-5) and its query bank (whenframe/data), for a visitor's own videos (yours.html); and
+# (release models-5) and its query bank (whenframe/data), for a visitor's own videos; and
 # onnxruntime-web from npm, each checked against its SHA-256. Pages has to be turned on once, with "GitHub Actions" as
 # its source (Settings, Pages); until then configure-pages stops with "Get Pages site failed". While the
 # repository is private this job is skipped.

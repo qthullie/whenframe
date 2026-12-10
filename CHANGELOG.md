@@ -6,6 +6,13 @@ All notable changes to whenframe.
 
 ### Changed
 
+- **The page opens on the search.** whenframe's address lands on the search
+  box, a suggestion's moments already found on someone's phone: about 4.4 MB
+  to load, and no model until a description of your own is typed. Your own
+  videos are dropped on the same page; the search box then searches them, and
+  a switch goes back to someone's phone. The model's text tower and
+  onnxruntime-web are loaded once for both. The figures, the model and the
+  install come after the search. `yours.html` leads to the page.
 - **Each frame is judged with the seconds around it.** A frame's score is now
   mixed, half and half, with the scores of the clips of 4 seconds around it, a
   clip scored as the mean of its frames, after the temporal fusion of
@@ -17,12 +24,13 @@ All notable changes to whenframe.
   (sign test p = 0.004). A search over 1,000 videos takes 9 ms instead of 8;
   over 20,000 (880 hours), 107 ms instead of 66, after a first search that lays
   out the library's clips (0.1 s and 2.7 s). `SearchConfig(context=0)` turns
-  it off. Both pages in the browser, the demo and your own videos, do the same.
+  it off. The page in the browser does the same, on someone's phone and on your
+  own videos.
 
 ### Added
 
-- **Your own videos, in your browser** (site/yours.html): drop videos and
-  photos on the page, describe a moment, jump to it. The browser reads the
+- **Your own videos, in your browser**: drop videos and photos on the
+  page, describe a moment, jump to it. The browser reads the
   files and runs whenframe's model itself (onnxruntime-web, on the graphics
   card through WebGPU, else on the processor): nothing is uploaded, nothing is
   installed. It searches as the tool does: the same frames (one a second,

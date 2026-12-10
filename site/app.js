@@ -3,21 +3,24 @@
 // cosine minus its query-bank offset, mixed with the scores of the clips around each frame (search.js, as
 // whenframe/context.py); ten-second windows around a video's best frames, a photo as its own moment. The
 // suggestions were embedded by the tool; a description of the visitor's own is embedded here, by the model's text
-// tower (clip.js, onnxruntime-web), as the tool embeds it: it is downloaded the first time, and nothing is sent.
+// tower (runtime.js), as the tool embeds it: it is downloaded the first time, and nothing is sent. The page opens
+// on this library, a suggestion's moments shown; the visitor's own videos (yours.js) share the search box.
+import { textTower } from "./runtime.js";
 import { MODEL, inContext } from "./search.js";
+import { target } from "./target.js";
 
 const DATA = "data/", MEDIA = "media/";
 const HIDDEN_BELOW = 0.005;  // moments shown as "0 %" sure say nothing: left out, as the tool leaves them out
 const SHORTLIST = 64;  // files examined in detail, as the tool's search does
 const SHOWN = 24, GALLERY = 30;
+const FIRST = "a dog running in a field";  // the suggestion whose moments the page opens on
 const $ = (id) => document.getElementById(id);
+const active = () => target() === "demo";  // this library is the one the search box searches
 
 let meta, models, suggestions, rowsOf;
 let clipLibrary = null;  // the library as search.js reads it for the clips around each frame (null: rows not in order)
 let playing = null;  // the moment being played in the dialog, which stops at its end; null for a whole video
 let asked = 0;  // the latest description asked for: an older one embedded late is dropped
-let tower = null;  // the text tower, once its loading has started (a promise)
-let loading = null;  // what to do with the share of the tower downloaded, while it loads
 
 // float16 -> float32, through a table of the 65,536 values
 const F16 = new Float32Array(65536);
@@ -138,8 +141,11 @@ function showMoments(query, qs, embedded) {
   const hits = search(qs);
   const took = performance.now() - t0;
   const shown = hits.filter((h) => h.confidence >= HIDDEN_BELOW).slice(0, SHOWN);
-  $("status").textContent = `${shown.length} moments for “${query}”: ${meta.count.toLocaleString("en")} frames and ` +
-    `photos searched in ${Math.round(took)} ms, in your browser${by}.`;
+  $("status").textContent = shown.length
+    ? `${shown.length} moment${shown.length > 1 ? "s" : ""} for “${query}”: ${meta.count.toLocaleString("en")} ` +
+      `frames and photos searched in ${Math.round(took)} ms, in your browser${by}.`
+    : `Nothing on someone's phone matches “${query}” well enough (${meta.count.toLocaleString("en")} frames and ` +
+      `photos searched in ${Math.round(took)} ms${by}): try other words, or your own videos.`;
   shown.forEach((h, i) => {
     const item = meta.items[h.item];
     const c = card(h.row, item, item.kind === "video" ? `${clock(h.start)} – ${clock(h.end)}` : "photo",
@@ -211,78 +217,49 @@ $("moment").addEventListener("close", () => {
   $("m-photo").removeAttribute("src");
 });
 
-function pick(query) {
-  // a description from the list, one of the visitor's own (embedded here, when the page has a text tower), or none:
-  // the library
+function pick(query, { quiet = false } = {}) {
+  // a description from the list, one of the visitor's own (embedded here by the text tower), or none: the library.
+  // quiet: the page's own choice, kept out of its address
+  if (!active()) return;
   query = (query || "").trim().slice(0, 200);
   const known = suggestions.findIndex((s) => s === query);
-  const asking = known >= 0 || (query && meta.text_tower);
-  history.replaceState(null, "", asking ? `?q=${encodeURIComponent(query)}` : location.pathname);
-  document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.textContent === query));
-  if (meta.text_tower) $("q").value = query;
+  if (!quiet) {
+    const params = new URLSearchParams(location.search);  // its other settings (?cpu) kept
+    if (query) params.set("q", query);
+    else params.delete("q");
+    const search = params.toString();
+    history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+  }
+  document.querySelectorAll("#chips .chip").forEach((c) => c.classList.toggle("on", c.textContent === query));
+  $("q").value = query;
+  if (known >= 0) $("q").dataset.example = "1";  // someone's phone's suggestion, not the visitor's words
+  else delete $("q").dataset.example;
   asked++;
   if (known >= 0) showMoments(query, queriesOf(known), null);
-  else if (asking) ask(query, asked);
+  else if (query) ask(query, asked);
   else showLibrary();
-}
-
-async function download(url) {
-  // a file's bytes, telling `loading` the share received
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const total = Number(r.headers.get("content-length")) || 0;
-  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
-  const reader = r.body.getReader(), parts = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    if (loading) loading(Math.min(got / total, 1));
-  }
-  const out = new Uint8Array(got);
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
-}
-
-function textTower() {
-  // the model's text tower and onnxruntime-web, loaded once (the browser then keeps them); a failed load is
-  // tried again at the next description
-  if (!tower) {
-    tower = (async () => {
-      const [ort, clip] = await Promise.all([import("./ort/ort.wasm.min.mjs"), import("./clip.js")]);
-      ort.env.wasm.numThreads = 1;  // a page of GitHub Pages is not cross-origin isolated: one thread, as measured
-      ort.env.wasm.wasmPaths = new URL("ort/", location.href).href;
-      return clip.TextTower.load(ort, await download(meta.text_tower.onnx), meta.text_tower.merges);
-    })();
-    tower.catch(() => { tower = null; });
-  }
-  return tower;
 }
 
 async function ask(query, turn) {
   // the visitor's own description: embedded here by the text tower, then searched like the others
   $("results").replaceChildren();
-  const say = (text) => { if (turn === asked) $("status").textContent = text; };
-  const size = `${Math.round(meta.text_tower.mb)} MB`;
-  loading = (share) => say(`Downloading whenframe's model to embed your description here: ` +
-                           `${Math.round(100 * share)} % of ${size}, once.`);
+  const say = (text) => { if (turn === asked && active()) $("status").textContent = text; };
+  const size = meta.text_tower.mb * 1e6;
+  const loading = (got, total) => say(got >= (total || size)
+    ? "Starting whenframe's model in your browser…"
+    : `Downloading whenframe's model to embed your description here: ${Math.round((100 * got) / (total || size))} % ` +
+      `of ${Math.round(meta.text_tower.mb)} MB, once.`);
   say(`Embedding “${query}” in your browser…`);
   try {
-    const t = await textTower();
-    if (turn !== asked) return;
+    const t = await textTower(loading);
+    if (turn !== asked || !active()) return;
     say(`Embedding “${query}” in your browser…`);
     const t0 = performance.now();
     const v = await t.embed(query);
-    if (turn !== asked) return;
+    if (turn !== asked || !active()) return;
     showMoments(query, [v], Math.round(performance.now() - t0));
   } catch {
-    say("This browser could not run whenframe's model. The descriptions below work without it.");
+    say("This browser could not run whenframe's model; the suggested descriptions work without it.");
   }
 }
 
@@ -355,18 +332,14 @@ async function start() {
     clipLibrary = { items: rowsOf.map((rows) => ({ start: rows[0], count: rows.length })), times: meta.times,
                     emb: models[0].frames };
   }
-  if (meta.text_tower) {
-    $("ask").hidden = false;
-    $("privacy").hidden = false;
-    $("how").textContent = "Describe a moment in your own words, or pick one below:";
-    $("q").addEventListener("focus", () => textTower(), { once: true });  // loads while the visitor types
-  }
+  // the text tower loads while the visitor types
+  $("q").addEventListener("focus", () => textTower().catch(() => {}));
   const videos = meta.items.filter((x) => x.kind === "video");
   const minutes = Math.round(videos.reduce((t, x) => t + x.duration, 0) / 60);
   const years = meta.items.map((x) => x.taken.slice(0, 4)).sort();
-  $("what").textContent = `Someone's phone, ${years[0]}–${years[years.length - 1]}: ${videos.length} videos ` +
+  $("what").textContent = `someone's phone, ${years[0]}–${years[years.length - 1]}: ${videos.length} videos ` +
     `(${minutes} minutes) and ${meta.items.length - videos.length} photos`;
-  $("n-files").textContent = String(meta.items.length);
+  $("to-demo").textContent = `Someone's phone · ${meta.items.length}`;
   for (const text of suggestions) {
     const chip = el("button", "chip", text);
     chip.type = "button";
@@ -374,7 +347,8 @@ async function start() {
     $("chips").append(chip);
   }
   fetch(DATA + "summary.json").then((r) => r.json()).then(numbers).catch(() => {});
-  pick(new URLSearchParams(location.search).get("q"));
+  const wanted = new URLSearchParams(location.search).get("q");  // a description in the page's address
+  pick(wanted ?? (suggestions.includes(FIRST) ? FIRST : suggestions[0]), { quiet: wanted === null });
 }
 
 $("all").addEventListener("click", () => pick(null));
@@ -382,4 +356,7 @@ $("ask").addEventListener("submit", (e) => {
   e.preventDefault();
   pick($("q").value);
 });
+$("q").addEventListener("input", () => { delete $("q").dataset.example; });
+// back from the visitor's own videos: what the box holds, searched here
+document.addEventListener("whenframe:target", () => pick($("q").value));
 start();

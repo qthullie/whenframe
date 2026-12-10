@@ -7,7 +7,7 @@
 <p align="center">
   <b>Describe a moment, find it in your videos.</b><br>
   One small model, free for any use, commercial included. It runs on your CPU and understands "A, then B".<br>
-  <a href="https://qthullie.github.io/whenframe/yours.html"><b>Search your own videos in your browser</b></a>: nothing uploaded, nothing to install.
+  <a href="https://qthullie.github.io/whenframe/"><b>Try it in your browser</b></a>: describe a moment, or drop your own videos. Nothing uploaded, nothing to install.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 ## Quickstart
 
-Nothing to install: open [the page](https://qthullie.github.io/whenframe/yours.html) and drop your videos on it. Your
+Nothing to install: open [the page](https://qthullie.github.io/whenframe/) and drop your videos on it. Your
 browser reads them and runs the model itself, on your graphics card when it has WebGPU; nothing is sent anywhere,
 and what it learnt stays in the browser for your next visit. Descriptions in English.
 

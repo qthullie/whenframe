@@ -3,90 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>whenframe</title>
-<meta name="description" content="Describe a moment, and whenframe's model finds it in your videos and photos: the file, and the seconds where it happens, on your own computer, without a GPU. Free for any use, and it understands &ldquo;A, then B&rdquo;.">
+<title>whenframe — describe a moment, find it in your videos</title>
+<meta name="description" content="Describe a moment, and whenframe's model finds it in videos and photos, to the second: on this page, in your browser, on someone's phone or on your own videos (nothing is uploaded), or with the tool on your computer. Free for any use, and it understands &ldquo;A, then B&rdquo;.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
   :root {
     --page: #f6f6f3; --surface: #fcfcfb; --card: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
     --line: #e1e0d9; --accent: #2a78d6; --accent-soft: #e8f1fb; --shade: rgba(11, 11, 11, .55); --on-accent: #fff;
-    --mark: #2a78d6; --mark-other: #93928c; --base: #c9c8c1;
+    --mark: #2a78d6; --mark-other: #93928c; --base: #c9c8c1; --warn: #a15c00;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #121211; --surface: #1a1a19; --card: #1f1f1d; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
       --line: #2c2c2a; --accent: #3987e5; --accent-soft: #1c2a3b; --shade: rgba(0, 0, 0, .7); --on-accent: #fff;
-      --mark: #3987e5; --mark-other: #77766f; --base: #474745;
+      --mark: #3987e5; --mark-other: #77766f; --base: #474745; --warn: #e0a345;
       color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* the page searches one library at a time: someone's phone, or the visitor's own videos */
+  body[data-target="yours"] .demo-only, body:not([data-target="yours"]) .yours-only { display: none !important; }
   body { margin: 0; background: var(--page); color: var(--ink);
          font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: var(--accent); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-  header { padding: 32px 0 4px; }
+  header { padding: 22px 0 0; }
   .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .brand img { width: 40px; height: 40px; }
-  .brand h1 { font-size: 26px; margin: 0; letter-spacing: -.02em; line-height: 1.15; }
+  .brand img { width: 38px; height: 38px; }
+  .brand h1 { font-size: 24px; margin: 0; letter-spacing: -.02em; line-height: 1.15; }
   .brand > div { flex: 1 1 0; min-width: 0; }
-  .brand .tagline { margin: 2px 0 0; font-size: 15px; color: var(--ink2); }
+  .brand .tagline { margin: 1px 0 0; font-size: 15px; color: var(--ink2); }
   .brand nav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
   button { font: inherit; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
            padding: 9px 15px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:disabled { opacity: .5; cursor: default; border-color: var(--line); }
+  button.link { border: none; padding: 0; background: none; color: var(--accent); text-decoration: underline;
+                font: inherit; cursor: pointer; border-radius: 0; }
   .kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 650; color: var(--accent);
             margin: 0 0 6px; }
 
-  /* the opening */
-  .hero { padding: 26px 0 8px; }
-  .hero h2 { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 12px;
-             max-width: 820px; }
-  .lead { font-size: 18px; color: var(--ink2); max-width: 780px; margin: 0 0 18px; }
-  .cta { display: inline-block; margin: 0 0 18px; padding: 10px 16px; border-radius: 12px; background: var(--accent);
-         color: var(--on-accent); font-weight: 600; text-decoration: none; }
-  .cta:hover, .cta:focus-visible { filter: brightness(1.08); }
-  .cta span { font-weight: 400; opacity: .9; }
-  .demo h2, .model h2 { font-size: 22px; letter-spacing: -.01em; margin: 0 0 6px; }
-
-  /* the search */
-  .demo { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin: 26px 0; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
-  #ask { display: flex; gap: 8px; margin: 14px 0 4px; }
-  #q { flex: 1; min-width: 0; font: inherit; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
-       background: var(--card); color: var(--ink); }
+  /* the search, first */
+  .tool { padding: 4px 0 8px; }
+  #ask { display: flex; gap: 8px; margin: 18px 0 0; }
+  #q { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 12px 16px; border-radius: 12px;
+       border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   #q:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  #ask button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .privacy { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-  .chip { font-size: 14px; padding: 5px 11px; border-radius: 999px; background: var(--accent-soft); border: 1px solid transparent; }
+  #ask button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 17px;
+                padding: 10px 20px; }
+  .target { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0 0; font-size: 14px;
+            color: var(--ink2); }
+  .target button { font-size: 14px; padding: 4px 12px; border-radius: 999px; }
+  .target button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .where { margin: 12px 0 0; font-size: 14px; color: var(--ink2); }
+  .where code { font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .chip { font-size: 14px; padding: 5px 11px; border-radius: 999px; background: var(--accent-soft);
+          border: 1px solid transparent; }
   .chip:hover { border-color: var(--accent); }
-  #status { color: var(--muted); font-size: 14px; min-height: 22px; margin: 10px 0 0; }
-  .note { color: var(--ink2); font-size: 15px; margin: 4px 0; }
-  .note code { font-size: 13px; }
-  button.link { border: none; padding: 0; background: none; color: var(--accent); text-decoration: underline;
-                font: inherit; cursor: pointer; }
   .chip.on { background: var(--accent); color: var(--on-accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+  .drop { border: 2px dashed var(--line); border-radius: 14px; background: var(--surface); padding: 10px 16px;
+          margin: 12px 0 0; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop p { margin: 3px 0; color: var(--ink2); }
+  .drop p b { color: var(--ink); }
+  .drop .small { font-size: 14px; color: var(--muted); }
+  .drop button { font-size: 15px; padding: 4px 12px; margin-left: 4px; }
+  .drop button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .drop button.link { margin: 0; padding: 0; font-size: inherit; }
+  .status { margin: 6px 0 0; font-size: 14px; color: var(--ink2); }
+  .status:empty { display: none; }
+  .status.warn { color: var(--warn); }
+  .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #status { color: var(--muted); font-size: 14px; min-height: 22px; margin: 12px 0 0; }
+  .note { color: var(--ink2); font-size: 15px; margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer;
           text-align: left; padding: 0; color: inherit; font: inherit; }
   .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
   .card.unlikely { opacity: .5; }
   .card.unlikely:hover { opacity: 1; }
   .shot { position: relative; aspect-ratio: 4 / 3; background-repeat: no-repeat; background-size: 1000% 1000%; }
-  .when { position: absolute; left: 8px; bottom: 8px; background: var(--shade); color: #fff; font-size: 12px;
-          padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .card .pic { position: relative; aspect-ratio: 4 / 3; background: #000 center / contain no-repeat; }
+  .when, .card .pic span { position: absolute; left: 8px; bottom: 8px; background: var(--shade); color: #fff;
+                           font-size: 12px; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .card.missing .pic::after { content: "drop this file again to play it"; position: absolute; inset: 0 0 auto 0;
+                              background: var(--shade); color: #fff; font-size: 12px; padding: 4px 8px; }
   .rank { position: absolute; left: 8px; top: 8px; background: var(--accent); color: #fff; font-size: 12px;
           padding: 1px 7px; border-radius: 6px; }
   .meta { padding: 9px 12px 11px; }
-  .title { font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
-           overflow-wrap: anywhere; }
+  .title, .card .name { font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+                        overflow-wrap: anywhere; }
+  .card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .more-files { grid-column: 1 / -1; justify-self: center; }
-  .conf { color: var(--ink2); font-size: 13px; }
+  .conf, .card .sure { color: var(--ink2); font-size: 13px; }
+  .lib { margin-top: 18px; font-size: 14px; color: var(--ink2); display: flex; gap: 10px; align-items: center;
+         flex-wrap: wrap; }
+  .lib button { font-size: 13px; padding: 5px 10px; }
   dialog { border: none; border-radius: 16px; padding: 18px; background: var(--card); color: var(--ink); width: min(980px, 94vw); }
   dialog::backdrop { background: var(--shade); }
   dialog .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 12px; }
@@ -102,7 +120,12 @@
                       padding: 0 6px; border-radius: 5px; }
   .board .shot.best { outline: 3px solid var(--accent); outline-offset: -3px; }
 
-  /* the model */
+  /* why it works, below */
+  .hero { margin-top: 40px; padding: 30px 0 8px; border-top: 1px solid var(--line); }
+  .hero h2 { font-size: clamp(26px, 4.2vw, 40px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 12px;
+             max-width: 820px; }
+  .lead { font-size: 18px; color: var(--ink2); max-width: 780px; margin: 0 0 18px; }
+  .model h2 { font-size: 22px; letter-spacing: -.01em; margin: 0 0 6px; }
   .model { margin: 34px 0; }
   .model .intro { color: var(--ink2); max-width: 820px; font-size: 17px; margin: 0 0 18px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 0 0 18px; }
@@ -138,19 +161,21 @@
   details.table td, details.table th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line);
                                        font-weight: normal; }
   details.table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-  section.more { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 28px 0; }
+  section.more { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin: 28px 0; }
   .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
   .box h3 { margin: 0 0 8px; font-size: 16px; }
   .box p, .box li { color: var(--ink2); font-size: 15px; }
-  .box ul { margin: 8px 0 0; padding-left: 20px; }
-  .box li + li { margin-top: 8px; }
-  .box li b { color: var(--ink); }
   pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto;
         font-size: 13px; margin: 8px 0 0; }
   footer { color: var(--muted); font-size: 13px; padding: 24px 0 48px; border-top: 1px solid var(--line); }
   @media (max-width: 560px) {
     .board { grid-template-columns: repeat(5, 1fr); }
-    .brand nav { flex-basis: 100%; margin-left: 52px; }
+    .brand nav { flex-basis: 100%; margin-left: 50px; }
+    #ask button { padding: 10px 14px; }
+    /* on a phone the suggestions scroll sideways, so that the moments found show on the first screen */
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+    .chip { flex: none; }
+    .where .wide { display: none; }
   }
 </style>
 </head>
@@ -163,21 +188,52 @@
         <h1>whenframe</h1>
         <p class="tagline">Describe a moment, find it in your videos.</p>
       </div>
-      <nav><a href="yours.html">Your videos</a>
-           <a href="#model">The model</a>
+      <nav><a href="#model">The model</a>
            <a href="https://github.com/qthullie/whenframe">Code</a>
            <a href="https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md">Tutorial</a></nav>
     </div>
   </header>
 
+  <main class="tool">
+    <form id="ask">
+      <input id="q" type="search" maxlength="200" autocomplete="off" spellcheck="false" enterkeyhint="search"
+             placeholder="the cake arrives, then he blows out the candles" aria-label="Describe a moment">
+      <button type="submit">Search</button>
+    </form>
+    <div class="target" id="target" hidden>
+      <span>Search in</span>
+      <button type="button" id="to-yours"></button>
+      <button type="button" id="to-demo"></button>
+    </div>
+    <p class="where demo-only">Searching <span id="what">someone's phone</span><span class="wide">, its files named
+      as a phone names them (<code>VID_20140425_181116.mp4</code>)</span>. Pick a description or write your own, in
+      English; <button class="link" id="all" type="button">browse the files</button>.</p>
+    <div class="chips demo-only" id="chips"></div>
+    <div class="chips yours-only" id="y-chips" hidden></div>
+    <section class="drop" id="drop" aria-label="Your own videos">
+      <p><b>Your own videos:</b> drop them anywhere on this page, or
+        <button class="main" id="pick" type="button">choose files</button><button id="folder" type="button"
+        hidden>choose a folder</button><button id="reopen" type="button" hidden></button></p>
+      <p class="small">Your browser reads them itself: nothing is uploaded, nothing to install. No video at hand?
+        <button id="samples" type="button" class="link">Read 16 sample videos here</button> (30 MB, shared under
+        CC BY 2.0: <a href="credits.html">credits</a>).</p>
+      <input id="files" type="file" accept="video/*,image/*" multiple hidden>
+      <div class="status" id="y-status"></div>
+      <div class="progress" id="y-bar" hidden><div></div></div>
+    </section>
+    <div id="status" aria-live="polite"></div>
+    <div class="grid" id="results"></div>
+    <div class="lib yours-only" id="y-lib" hidden>
+      <span id="y-libtext"></span>
+      <button type="button" id="forget">Forget this library</button>
+    </div>
+  </main>
+
   <section class="hero" aria-labelledby="hero-title">
     <h2 id="hero-title">Describe a moment. whenframe's model finds it in your videos, to the second.</h2>
-    <p class="lead">whenframe searches with a model of its own, free for any use, on your computer's processor: no GPU,
-      and nothing sent anywhere. It finds the file, and the seconds where the moment happens. Below, it searches
-      <span id="n-files">232</span> real videos and photos from someone's phone in your browser, a description of your
-      own included.</p>
-    <a class="cta" href="yours.html">Search your own videos, in your browser <span>&mdash; nothing uploaded, nothing
-      to install</span></a>
+    <p class="lead">whenframe searches with a model of its own, free for any use: on this page, in your browser, and
+      with the tool, on your computer's processor. Nothing is sent anywhere. It finds the file, and the seconds where
+      the moment happens.</p>
     <div class="tiles">
       <div class="tile"><div class="label">Find &ldquo;A, then B&rdquo;</div><div class="value" id="t-video">…</div>
         <div class="sub">the moment from A's start to B's end, found first in the video</div></div>
@@ -188,34 +244,15 @@
     </div>
   </section>
 
-  <div class="demo">
-    <h2 id="what">Someone's phone</h2>
-    <p class="note">Real videos and photos, named as a phone names them (<code>VID_20140425_181116.mp4</code>):
-      searching the names finds nothing. <span id="how">Pick a description:</span> the search runs in your browser,
-      with whenframe's model, on what it indexed. Pick a moment to watch it, or
-      <button class="link" id="all" type="button">browse the library</button>.</p>
-    <form id="ask" hidden>
-      <input id="q" type="search" maxlength="200" autocomplete="off" spellcheck="false" enterkeyhint="search"
-             placeholder="a dog running in a field" aria-label="Describe a moment">
-      <button type="submit">Search</button>
-    </form>
-    <div class="chips" id="chips"></div>
-    <p class="privacy" id="privacy" hidden>A description of your own, in English, is embedded in your browser by
-      whenframe's model, its text tower downloaded the first time (65 MB): it is sent nowhere. (whenframe itself also takes
-      descriptions in French, translated on your computer.)</p>
-    <div id="status"></div>
-    <div class="grid" id="results"></div>
-  </div>
-
   <section class="model" id="model" aria-labelledby="model-title">
     <p class="kicker">The model</p>
     <h2 id="model-title">whenframe's model</h2>
     <p class="intro">Meta's Perception Encoder (PE core S/16) embeds one frame per second on your computer's
       processor, its image tower trained further by whenframe on 1,980 videos that their authors shared under CC BY or
-      CC BY-SA. Frames that match almost any text are marked down, and moments are ranked with the photos across the
-      whole library. For &ldquo;A, then B&rdquo;, a small order head reads the frames with both clauses and places the
-      moment that shows A first and B after it: a text tower reads &ldquo;A, then B&rdquo; and &ldquo;B, then A&rdquo;
-      alike.</p>
+      CC BY-SA. Frames that match almost any text are marked down, each frame is judged with the few seconds around
+      it, and moments are ranked with the photos across the whole library. For &ldquo;A, then B&rdquo;, a small order
+      head reads the frames with both clauses and places the moment that shows A first and B after it: a text tower
+      reads &ldquo;A, then B&rdquo; and &ldquo;B, then A&rdquo; alike.</p>
     <figure class="chart" id="chart">
       <figcaption>Two events in order: whenframe beside the other ways</figcaption>
       <p class="sub">OrderBench: 1,153 descriptions &ldquo;A, then B&rdquo; of two moments that follow each other, in
@@ -229,6 +266,12 @@
   </section>
 
   <section class="more">
+    <div class="box">
+      <h3>In your browser</h3>
+      <p>Videos dropped on this page are read by the page itself. It downloads whenframe's model and its runtime once
+        (about 130 MB, then kept by the browser) and runs them here, on your graphics card when the browser offers
+        WebGPU. What it learns about your videos, one vector a second, stays in this browser for your next visit.</p>
+    </div>
     <div class="box">
       <h3>Install</h3>
       <pre>pip install git+https://github.com/qthullie/whenframe
@@ -255,11 +298,10 @@ whenframe serve</pre>
   </section>
 
   <footer>
-    Videos and photos: shared on Flickr by their authors under CC BY 2.0 (YFCC100M), renamed, the videos shown
-    smaller and without their sound; <a href="credits.html">who took each one</a>. Model: whenframe's, from PE core S/16
-    (Meta), under Apache 2.0. The search runs in your browser with it, on frames embedded
-    beforehand; a description of your own is embedded there too, with onnxruntime-web (Microsoft, MIT).
-    whenframe is MIT-licensed.
+    Someone's phone: videos and photos shared on Flickr by their authors under CC BY 2.0 (YFCC100M), renamed, the
+    videos shown smaller and without their sound; <a href="credits.html">who took each one</a>. Model: whenframe's,
+    from PE core S/16 (Meta), under Apache 2.0, run in your browser by onnxruntime-web (Microsoft, MIT), on frames
+    embedded beforehand for someone's phone and here for your own videos. whenframe is MIT-licensed.
   </footer>
 </div>
 
@@ -275,6 +317,15 @@ whenframe serve</pre>
   <div class="caption" id="m-caption"></div>
 </dialog>
 
+<dialog id="player">
+  <div class="head">
+    <strong id="ptitle"></strong><span id="pwhen"></span>
+    <span class="actions"><button type="button" id="pclose">Close</button></span>
+  </div>
+  <div id="pbody"></div>
+</dialog>
+
 <script type="module" src="app.js"></script>
+<script type="module" src="yours.js"></script>
 </body>
 </html>
