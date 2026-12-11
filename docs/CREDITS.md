@@ -25,9 +25,9 @@
 
   Its teacher was PE core L/14 (Meta, Apache 2.0).
 - The order head (`pe-core-s16-240-open-order.npz`, models-5) is whenframe's
-  own work. It learnt from the same videos and from descriptions of their
-  three-second clips written by Qwen3-VL-2B-Instruct (Alibaba Cloud, Apache
-  2.0).
+  own work. It learnt from the same videos: from the moments that their DiDeMo
+  and TEMPO descriptions mark, and from descriptions of their three-second
+  clips written by Qwen3-VL-2B-Instruct (Alibaba Cloud, Apache 2.0).
 - The query bank holds the text tower's embeddings of DiDeMo training
   descriptions (BSD 2-Clause); see
   [whenframe/data/NOTICE](https://github.com/qthullie/whenframe/blob/main/whenframe/data/NOTICE).
@@ -47,8 +47,9 @@
 
 ## Measurements
 
-The tuning videos of Charades-STA, YouCook2 and UnAV-100 were used for
-measurements only, and no video of them is redistributed:
+Charades-STA, YouCook2 and UnAV-100 were used for measurements only, on their
+tuning and test videos, as were DiDeMo's tuning and test videos. No video of
+them is redistributed:
 
 - Charades-STA: Gao et al., *TALL*, ICCV 2017, on Charades: Sigurdsson et al.,
   ECCV 2016;
@@ -68,4 +69,6 @@ measurements only, and no video of them is redistributed:
 ## Licence
 
 The code is under the MIT licence. The model's files are under Apache 2.0, with
-the notices in their release.
+the notices in their release. OrderBench's own files are under the MIT licence;
+the annotations it reads stay under their datasets' terms. The demo's videos
+and photos stay under CC BY 2.0.

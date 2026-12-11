@@ -61,8 +61,8 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
   the first before the second. Other video search tools embed the sentence as
   one vector, and that vector is almost the same for "B, then A".
 - **Runs on a CPU, fast**: a 100 MB download. A search takes 9 ms over 1,000
-  videos and 107 ms over 20,000 videos (880 hours). Nothing leaves your
-  computer.
+  videos and 107 ms over 20,000 videos (880 hours) on a desktop CPU. Nothing
+  leaves your computer.
 - **Or in a web page**: the same model, the same search and the same order head
   run in the browser (onnxruntime-web): drop videos, describe a moment, jump to it.
 - **Free to use**: the code is under MIT. The model is under Apache 2.0, and it
@@ -150,7 +150,8 @@ read is the one whose best window scores higher: "A, then B" or "B, then A".
 
 Measured on a separate computer, with the sets, the measures and the pass
 criteria written down before any test video was searched. Nothing was tuned
-after.
+after. The same test sets served in several rounds, so earlier results did
+steer which ideas were tried next.
 
 ### Finding a moment
 
@@ -214,10 +215,11 @@ it learnt from is:
   further on the 1,980 DiDeMo videos that their authors published on Flickr
   under CC BY or CC BY-SA, with their DiDeMo and TEMPO descriptions (BSD
   2-Clause). Its teacher was PE core L/14 (Apache 2.0);
-- the order head learnt from the same videos. Qwen3-VL-2B (Apache 2.0)
-  described their clips three seconds at a time, which gives thousands of
-  ordered pairs with no human label. A loss makes the true order outscore the
-  reversed one.
+- the order head learnt from the same videos: from the moments that DiDeMo
+  and TEMPO annotators described, and from their clips described three seconds
+  at a time by Qwen3-VL-2B (Apache 2.0), which give thousands more ordered
+  pairs with no human label. A loss makes the true order outscore the reversed
+  one.
 
 The videos are not redistributed. Their authors are credited in
 [the release](https://github.com/qthullie/whenframe/releases/tag/models-5), and
@@ -226,10 +228,33 @@ the licences of every component are listed in
 The model's files and its card are also on
 [Hugging Face](https://huggingface.co/qthullie/whenframe).
 
+## Citing
+
+[CITATION.cff](https://github.com/qthullie/whenframe/blob/main/CITATION.cff)
+gives whenframe's citation (GitHub shows it as "Cite this repository"). In
+BibTeX:
+
+```bibtex
+@software{whenframe,
+  author  = {Thulliez, Quentin},
+  title   = {whenframe: describe a moment, find it in your videos},
+  url     = {https://github.com/qthullie/whenframe},
+  version = {0.3.0},
+  year    = {2026}
+}
+```
+
 ## Licence
 
-The code is under the MIT licence. The model's files are under Apache 2.0, with
-the notices in their release.
+- The code is under the MIT licence
+  ([LICENSE](https://github.com/qthullie/whenframe/blob/main/LICENSE)).
+- The model's files are under Apache 2.0, with the notices in
+  [their release](https://github.com/qthullie/whenframe/releases/tag/models-5).
+- OrderBench's own files (the list of pairs, the scripts and the predictions)
+  are under the MIT licence. The annotations it reads stay under their
+  datasets' terms; Charades is for non-commercial research.
+- The demo's videos and photos stay under CC BY 2.0, credited to their authors
+  on [the site](https://qthullie.github.io/whenframe/credits.html).
 
 A library indexed by whenframe before 0.2 used other models: index its videos
 again into a new library.

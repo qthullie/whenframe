@@ -23,7 +23,9 @@ are.
 
 ## Each release
 
-1. The version in `whenframe/__init__.py` (the package reads it from there).
+1. The version in `whenframe/__init__.py` (the package reads it from there),
+   and `version` and `date-released` in `CITATION.cff`, with the version in
+   the README's BibTeX.
 2. Its entry in `CHANGELOG.md`, headed `## 0.2.0` with the version alone: the
    workflow refuses a tag without one.
 3. `ruff check .`, `ruff format --check .`, `mypy` and `pytest`, then commit,

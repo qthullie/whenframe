@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "qthullie" }]
+authors = [{ name = "Quentin Thulliez" }]
 keywords = ["video search", "moment retrieval", "self-hosted", "open model", "temporal order", "clap", "whisper"]
 classifiers = [
     "Development Status :: 4 - Beta",

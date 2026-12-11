@@ -6,6 +6,8 @@ All notable changes to whenframe.
 
 ### Added
 
+- **CITATION.cff**: how to cite whenframe, which GitHub shows as "Cite this
+  repository", and a BibTeX entry in the README.
 - **The scores in equations**, in the README's "How it works": a frame's
   score with the query bank's offset, the clips around it, and the order
   head's tokens and window score.
@@ -37,6 +39,15 @@ All notable changes to whenframe.
   calls `whenframe.server.make_server`, which returns the server, in place of
   `serve`.
 - `Encoder.probability` reads one cosine and returns a float.
+- **The author's name** in the package's metadata: Quentin Thulliez.
+- **What the order head learnt from**, in the README and the credits: the
+  moments that DiDeMo and TEMPO annotators described, as well as the clips
+  described by Qwen3-VL-2B.
+- **The licences apart**, in the README: the code, the model, OrderBench and
+  the demo's media.
+- **The tests**: the README says that the same test sets served in several
+  rounds, and the site's OrderBench chart adds the two clauses searched apart,
+  as the README's table does.
 
 ### Removed
 
