@@ -60,8 +60,8 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
 - **Understands order**: "someone cooks, then they eat" is read as two events,
   the first before the second. Other video search tools embed the sentence as
   one vector, and that vector is almost the same for "B, then A".
-- **Runs on a CPU, fast**: a 100 MB download. A search takes 16 ms over 1,000
-  videos and 100 ms over 20,000 videos (880 hours). Nothing leaves your
+- **Runs on a CPU, fast**: a 100 MB download. A search takes 9 ms over 1,000
+  videos and 107 ms over 20,000 videos (880 hours). Nothing leaves your
   computer.
 - **Or in a web page**: the same model, the same search and the same order head
   run in the browser (onnxruntime-web): drop videos, describe a moment, jump to it.
@@ -98,7 +98,8 @@ docker run -d -p 8765:8765 -v /srv/videos:/videos:ro -v whenframe:/data \
    both clauses and places the moment whose start shows the first and whose
    end shows the second.
 
-The index takes at most 4 MB per hour of video.
+The index takes 3.2 to 3.8 MB per hour of video on the test sets, 5.7 MB
+when the sound track is embedded too.
 [Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
 
 ## On test videos
@@ -142,15 +143,23 @@ the reversed one ("B, then A") on the same video, where chance is 50 %.
 | | Moment found | Order right |
 |---|---|---|
 | **whenframe** | **56.3 %** | **66.4 %** |
-| CLIP-style search, on the same frames | 23.3 % | 48.3 % |
+| the two clauses searched apart, CLIP-style, on the same frames | 49.7 % | 56.7 % |
+| CLIP-style search of the whole sentence, on the same frames | 23.3 % | 48.3 % |
 | Qwen3-VL-2B, asked for the seconds and for the order (tuning videos) | 22.2 % | 64.4 % |
 
 whenframe finds the moment where the CLIP-style search misses it on 486 pairs,
 and the other way round on 90; it gets the order right where the CLIP-style
-search gets it wrong on 420 pairs, and the other way round on 202. Its order
-head takes 4.7 ms a video (median) on the CPU. Qwen3-VL-2B took 1.8 s a video
-on a GPU; the test computer has none, so its figures are from the tuning
-videos.
+search gets it wrong on 420 pairs, and the other way round on 202. Searching
+the two clauses apart, each for its best window, is a stronger baseline:
+whenframe still finds more moments (255 pairs against 176, sign test
+p = 0.0002) and more orders (261 against 144, p = 6e-9). Its order head takes
+4.7 ms a video (median) on the CPU. Qwen3-VL-2B took 1.8 s a video on a GPU;
+the test computer has none, so its figures are from the tuning videos.
+
+OrderBench is public:
+[orderbench/](https://github.com/qthullie/whenframe/tree/main/orderbench)
+rebuilds its 1,200 pairs from the datasets' own annotation files and scores
+any method's predictions.
 
 ## The model
 

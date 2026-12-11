@@ -6,6 +6,12 @@ All notable changes to whenframe.
 
 ### Added
 
+- **OrderBench** in `orderbench/`: the 1,200 pairs "A, then B" of the README's
+  test, as video names and rows of the datasets' own annotation files, which a
+  script downloads at pinned revisions, checks and turns into phrases and
+  moments; a scorer for any method's predictions; and the predictions of
+  whenframe's order head, of a CLIP-style search of the whole sentence and of
+  the two clauses searched apart, with the script that makes them.
 - **On ghcr.io**: the image of each release, built for x86-64:
   `docker pull ghcr.io/qthullie/whenframe`. The README and the tutorial pull
   it instead of building it.
@@ -17,6 +23,11 @@ All notable changes to whenframe.
 
 ### Changed
 
+- **The README's sizes and times are 0.3.0's.** The index takes 3.2 to 3.8 MB
+  per hour of video on the test sets, 5.7 MB with the sound track's
+  embeddings, where the README said at most 4 MB; a search takes 9 ms over
+  1,000 videos and 107 ms over 20,000. OrderBench's table adds the two clauses
+  searched apart.
 - **Warnings go through `logging`.** A media server out of reach, a request
   or a watch pass that failed (with its traceback) are logged by the package;
   `whenframe` shows them on stderr as before. Code that runs the server itself
