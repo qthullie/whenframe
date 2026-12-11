@@ -102,6 +102,50 @@ The index takes 3.2 to 3.8 MB per hour of video on the test sets, 5.7 MB
 when the sound track is embedded too.
 [Tutorial](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md).
 
+### The scores
+
+A frame $`f`$ scores against a description $`q`$ by their cosine, less its
+offset: how well the frame matches any description, measured once when it is
+indexed against a bank $`B`$ of 4,096 descriptions ($`\beta = 20`$,
+$`\lambda = 0.5`$).
+
+```math
+s(q,f) = \cos(q,f) - \lambda\,\mathrm{off}(f),
+\qquad
+\mathrm{off}(f) = \frac{1}{\beta}\,\log \frac{1}{|B|} \sum_{b \in B} e^{\beta \cos(b,f)}
+```
+
+Each frame is then judged with the clips of 4 s around it, each clip scored
+the same way on the mean of its frames; $`\bar c(f)`$ is the mean of their
+scores, weighted by a triangle that peaks at each clip's middle
+($`\alpha = 0.5`$).
+
+```math
+\mathrm{score}(q,f) = (1-\alpha)\,s(q,f) + \alpha\,\bar c(f)
+```
+
+For "A, then B", each clause is embedded alone; $`Q`$ holds the two unit
+embeddings and $`\bar q`$ their mean. The order head turns the frame
+$`f_t`$ of each second into a token ($`d = 512`$):
+
+```math
+x_t = W_1 f_t + W_2\,(f_t \odot \bar q)\,\sqrt{d} + W_3\,(10\,Q f_t) + \mathrm{pos}(t)
+```
+
+A transformer reads the tokens and gives each second a start, an end and a
+phase for each clause. A window $`[s, e)`$ scores
+
+```math
+\mathrm{start}_s + \mathrm{end}_{e-1}
++ \max_{r}\ \frac{1}{2}\Big(\overline{\mathrm{phase}_A}\,[s,\, m_r) + \overline{\mathrm{phase}_B}\,[m_r,\, e)\Big)
++ \mathrm{prior}(e - s),
+\qquad m_r = s + r\,(e - s)
+```
+
+where the bars are means over the seconds and $`r`$, where A gives way to B,
+takes 8 values from 0.15 to 0.85. The best window is the moment. The order
+read is the one whose best window scores higher: "A, then B" or "B, then A".
+
 ## On test videos
 
 Measured on a separate computer, with the sets, the measures and the pass

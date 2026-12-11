@@ -6,6 +6,9 @@ All notable changes to whenframe.
 
 ### Added
 
+- **The scores in equations**, in the README's "How it works": a frame's
+  score with the query bank's offset, the clips around it, and the order
+  head's tokens and window score.
 - **OrderBench** in `orderbench/`: the 1,200 pairs "A, then B" of the README's
   test, as video names and rows of the datasets' own annotation files, which a
   script downloads at pinned revisions, checks and turns into phrases and
