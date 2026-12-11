@@ -67,6 +67,7 @@ mypy-init-return = true  # an __init__ whose arguments are typed returns None
 # the package logs; the command line and the scripts print
 "whenframe/cli.py" = ["T201"]
 "scripts/*" = ["T201"]
+"orderbench/*" = ["T201"]
 
 [tool.mypy]
 files = ["whenframe"]
