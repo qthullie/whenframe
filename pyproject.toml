@@ -5,13 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "whenframe"
 dynamic = ["version"]
-description = "Find the moment you are looking for in your own videos, on your own machine, with a model free for any use."
+description = "Semantic search inside your videos: describe a moment and find the seconds where it happens, on your own CPU, with an open model free for any use."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Quentin Thulliez" }]
-keywords = ["video search", "moment retrieval", "self-hosted", "open model", "temporal order", "clap", "whisper"]
+keywords = [
+    "video search", "semantic search", "moment retrieval", "temporal grounding", "natural language search", "clip",
+    "self-hosted", "offline", "cpu", "openvino", "immich", "jellyfin", "open model", "temporal order", "whisper", "clap",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

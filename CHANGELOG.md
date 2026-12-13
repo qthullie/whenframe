@@ -25,14 +25,17 @@ All notable changes to whenframe.
 - **Type information.** The package is checked with mypy in strict mode and
   ships a `py.typed` marker: code that uses it is type-checked against its
   annotations.
+- **Questions**, in the README: what whenframe adds next to Immich or
+  Jellyfin, the GPU, what leaves the computer, the languages, the files,
+  "A, then B" and commercial use.
 
 ### Changed
 
-- **The README's sizes and times are 0.3.0's.** The index takes 3.2 to 3.8 MB
-  per hour of video on the test sets, 5.7 MB with the sound track's
-  embeddings, where the README said at most 4 MB; a search takes 9 ms over
-  1,000 videos and 107 ms over 20,000. OrderBench's table adds the two clauses
-  searched apart.
+- **The sizes and times in the README and the tutorial are 0.3.0's.** The
+  index takes 3.2 to 3.8 MB per hour of video on the test sets, 5.7 MB with
+  the sound track's embeddings, where they said at most 4 MB; a search takes
+  9 ms over 1,000 videos and 107 ms over 20,000, and the order head 4.7 ms a
+  video. OrderBench's table adds the two clauses searched apart.
 - **Warnings go through `logging`.** A media server out of reach, a request
   or a watch pass that failed (with its traceback) are logged by the package;
   `whenframe` shows them on stderr as before. Code that runs the server itself
@@ -52,6 +55,10 @@ All notable changes to whenframe.
   Immich's media folder whole, mapped to `/data`, next to any external
   library. Uploads, with or without the storage template, and an external
   library open the right video or photo in Immich.
+- **Languages**, in the README: the tool reads descriptions in English and
+  translates French ones, where the quickstart said "in any language".
+- **The package's summary and keywords**, as PyPI shows them, and the
+  page's description for search engines.
 
 ### Removed
 

@@ -32,7 +32,7 @@ Nothing to install: open [the page](https://qthullie.github.io/whenframe/) and d
 browser reads them and runs the model itself, on your graphics card when it has WebGPU; nothing is sent anywhere,
 and what it learnt stays in the browser for your next visit. Descriptions in English.
 
-On your computer, for a whole library, in any language:
+On your computer, for a whole library, in English or French:
 
 ```bash
 pip install whenframe                                    # Python 3.10+ and ffmpeg
@@ -227,6 +227,46 @@ the licences of every component are listed in
 [credits](https://github.com/qthullie/whenframe/blob/main/docs/CREDITS.md).
 The model's files and its card are also on
 [Hugging Face](https://huggingface.co/qthullie/whenframe).
+
+## Questions
+
+**Does it replace Immich or Jellyfin?** No, it runs next to them. A search
+returns the seconds where the description happens inside each video, ranked
+across the library, and reads "A, then B" as two events in that order. Each
+moment links to the same video in
+[Jellyfin](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-jellyfin) or
+[Immich](https://github.com/qthullie/whenframe/blob/main/docs/TUTORIAL.md#next-to-immich).
+
+**Does it need a GPU?** No. The tool runs the model on the CPU, with OpenVINO:
+indexing took about 5.4 minutes of CPU time per hour of video, decoding
+included, on the test computer, and a search takes 9 ms over 1,000 videos on a
+desktop CPU. The web page uses the graphics card when the browser has WebGPU,
+and the processor otherwise.
+
+**Does anything leave my computer?** No video, description or index is sent
+anywhere. The tool downloads its model the first time (100 MB), and the
+translator, Whisper or CLAP the first time they are needed. Linked to Jellyfin
+or Immich, it asks your own server for each video's address. The web page reads
+the videos you drop on it in your browser.
+
+**Which languages?** English. A description in French is translated on your
+computer first; descriptions in other languages are searched as written.
+
+**Which files?** Videos in MP4, M4V, MOV, MKV, WebM, AVI, 3GP, MTS, M2TS, MPEG
+and WMV files, and photos in JPEG, PNG, WebP, HEIC, AVIF, TIFF and BMP files
+(HEIC and AVIF where ffmpeg can read them).
+
+**How does it read "A, then B"?** A description with "then" (or "and then",
+"after that", "afterwards", "puis", "ensuite") is split into its two clauses.
+The order head, a transformer of 2 million parameters, reads each video's
+frames with both and places the moment that starts with the first and ends with
+the second. On OrderBench's 1,200 pairs, it finds the moment 56.3 % of the
+time and gets the order right 66.4 % of the time, where chance is 50 %, in
+4.7 ms a video on a CPU.
+
+**Can I use it in a commercial product?** Yes. The code is under MIT, and the
+model under Apache 2.0, trained only on openly licensed videos and models (see
+[Licence](https://github.com/qthullie/whenframe#licence)).
 
 ## Citing
 

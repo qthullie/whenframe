@@ -43,11 +43,11 @@ as photos. `--no-photos`, the first time a library is indexed, keeps it to
 videos.
 
 The index lives in `~/.local/share/whenframe/library` (or `$WHENFRAME_LIBRARY`,
-or `whenframe --library DIR ...`). It takes at most 4 MB per hour of video. A
-search copies it into memory as float32, twice that size, when it fits in a
-quarter of the computer's memory (`WHENFRAME_MEMORY=2`, in gigabytes, sets
-another limit). A larger library is read from its files a block at a time,
-which the system caches as it can.
+or `whenframe --library DIR ...`). It takes 3.2 to 3.8 MB per hour of video on
+the test sets, 5.7 MB with `--sounds`. A search copies it into memory as
+float32, twice that size, when it fits in a quarter of the computer's memory
+(`WHENFRAME_MEMORY=2`, in gigabytes, sets another limit). A larger library is
+read from its files a block at a time, which the system caches as it can.
 
 ```bash
 whenframe stats      # what is indexed
@@ -148,7 +148,8 @@ tells them apart.
 
 The head is a small transformer (two layers, width 256) run with numpy. It
 reads at most 96 seconds around the frames that match the clauses best and
-takes about 6 ms per video, and only the videos that can be returned are read.
+takes 4.7 ms per video (median, on four cores of a server CPU); only the
+videos that can be returned are read.
 
 ### In French
 
