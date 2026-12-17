@@ -123,7 +123,8 @@ def _layer_norm(x: np.ndarray, g: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 def _gelu(x: np.ndarray) -> np.ndarray:
     erf: np.ndarray = np.vectorize(math.erf, otypes=[np.float32])(x / math.sqrt(2.0))
-    return 0.5 * x * (1.0 + erf)
+    out: np.ndarray = 0.5 * x * (1.0 + erf)
+    return out
 
 
 class Head:
@@ -141,7 +142,8 @@ class Head:
     def _linear(self, name: str, x: np.ndarray) -> np.ndarray:
         # as one 2-D product: numpy's stacked matmul with a transposed matrix runs far slower than BLAS
         w = self.w[f"{name}.weight"]
-        return (x.reshape(-1, x.shape[-1]) @ w.T + self.w[f"{name}.bias"]).reshape(*x.shape[:-1], w.shape[0])
+        out: np.ndarray = (x.reshape(-1, x.shape[-1]) @ w.T + self.w[f"{name}.bias"]).reshape(*x.shape[:-1], w.shape[0])
+        return out
 
     def _attention(self, p: str, x: np.ndarray, pad: np.ndarray) -> np.ndarray:
         """x (B, n, width); pad (B, n), True where a video has no frame: no token attends to those."""

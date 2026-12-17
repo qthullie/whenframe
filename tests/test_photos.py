@@ -56,6 +56,27 @@ def test_photos_are_found_unless_turned_off(media):
     assert [p.name for p in find_media([media / "red.jpg"], photos=False)] == []
 
 
+def test_immich_copies_are_left_out(tmp_path):
+    # an Immich media folder: the originals in upload/ and library/, its own copies elsewhere, each folder marked
+    immich = {
+        "upload/u/ab": ["1a2b.mp4"],
+        "library/admin/2024": ["IMG_0001.mp4"],
+        "thumbs/u/ab": ["1a2b_preview.jpeg", "1a2b_thumbnail.webp"],
+        "encoded-video/u/ab": ["1a2b.mp4"],
+        "profile/u": ["me.jpg"],
+        "backups": [],
+    }
+    for folder, files in immich.items():
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder.split("/")[0] / ".immich").touch()
+        for name in files:
+            (tmp_path / folder / name).touch()
+    (tmp_path / "trip" / "thumbs").mkdir(parents=True)  # a folder of one's own that happens to be called thumbs
+    (tmp_path / "trip" / "thumbs" / "beach.jpg").touch()
+    found = [p.relative_to(tmp_path).as_posix() for p in find_media([tmp_path])]
+    assert found == ["library/admin/2024/IMG_0001.mp4", "trip/thumbs/beach.jpg", "upload/u/ab/1a2b.mp4"]
+
+
 def test_photos_and_videos_are_searched_together(media):
     lib = Library(media / "lib", Settings(model="toy"), encoder=ToyEncoder())
     for p in find_media([media]):

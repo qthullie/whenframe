@@ -7,9 +7,10 @@ as raw RGB bytes, so nothing else in the package touches a codec.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,9 @@ import numpy as np
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".mts", ".m2ts", ".mpg", ".mpeg", ".wmv"}
 # read by ffmpeg as well; HEIC and HEIF only where ffmpeg was built to read them
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".tif", ".tiff", ".bmp"}
+# In its media folder, next to the originals in upload/ and library/, Immich keeps thumbnails, transcoded
+# videos, profile pictures and database backups, each folder marked by an .immich file: not worth indexing
+IMMICH_COPIES = frozenset({"thumbs", "encoded-video", "profile", "backups"})
 QUIET = ("-v", "error", "-nostdin")  # report errors only, and leave stdin alone
 RAW_RGB = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-")  # frames as RGB bytes on stdout
 
@@ -141,13 +145,20 @@ def read_photo(path: str | Path, size: int = 224) -> np.ndarray:
     return np.frombuffer(run.stdout[:n], dtype=np.uint8).reshape(1, size, size, 3)
 
 
+def _files(folder: Path) -> Iterator[Path]:
+    """The files under a folder, except in the folders where Immich keeps its own copies."""
+    for here, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not (d in IMMICH_COPIES and os.path.isfile(os.path.join(here, d, ".immich")))]
+        yield from (Path(here, name) for name in files)
+
+
 def find_media(paths: list[str | Path], photos: bool = True) -> list[Path]:
     """The videos under these folders or among these files, and the photos too unless photos=False."""
     kinds = VIDEO_EXTENSIONS | PHOTO_EXTENSIONS if photos else VIDEO_EXTENSIONS
     found: list[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
-            found.extend(f for f in sorted(p.rglob("*")) if f.suffix.lower() in kinds and f.is_file())
+            found.extend(sorted(f for f in _files(p) if f.suffix.lower() in kinds and f.is_file()))
         elif p.is_file() and p.suffix.lower() in kinds:
             found.append(p)
     return found

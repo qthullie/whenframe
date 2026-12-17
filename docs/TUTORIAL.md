@@ -214,21 +214,30 @@ library on the same folder.
 
 ## Next to Immich
 
-If the videos and photos are also in an Immich server (uploaded, or in an
-external library), `serve` can link each moment to its page there:
+If the videos and photos are also in an Immich server, `serve` can link each
+moment to its page there. Immich keeps what is uploaded to it in its media
+folder (`UPLOAD_LOCATION` in its `.env`, mounted at `/data` in its
+`docker-compose.yml`), and reads an external library from the folders mounted
+into its container:
 
 ```bash
 export IMMICH_API_KEY=...         # Immich: Account Settings, API Keys (asset.read)
-whenframe serve --host 0.0.0.0 --watch /srv/photos \
-    --immich http://192.168.1.10:2283 --immich-path /srv/photos=/mnt/media
+whenframe serve --host 0.0.0.0 --watch /srv/immich/library /srv/photos \
+    --immich http://192.168.1.10:2283 \
+    --immich-path /srv/immich/library=/data --immich-path /srv/photos=/mnt/media
 ```
 
-`--immich-path HERE=THERE` works as for Jellyfin: Immich in its container
-usually sees the files under another path. Immich finds them by that path;
-the player of the search page then shows "Open in Immich", which opens the
-video or photo in Immich's viewer. Written from Immich's API documentation
-(version 1.140) and tested against a stand-in server, not against a running
-Immich.
+Here `/srv/immich/library` is `UPLOAD_LOCATION`, and `/srv/photos` is mounted
+at `/mnt/media` for an external library. `--immich-path HERE=THERE` works as
+for Jellyfin: it gives the path under which Immich sees each file, which is
+how whenframe finds the file in Immich. Watch the media folder whole: whenframe
+leaves out the thumbnails, transcoded videos and backups that Immich keeps
+there, and follows the files that Immich's storage template moves from
+`upload/` to `library/`. The player of the search page then shows "Open in
+Immich", which opens the video or photo in Immich's viewer, in a browser
+signed in to Immich. Tested with Immich 3.4.3: uploads, with and without the
+storage template, and an external library, with file names that repeat
+across folders or hold accents, spaces and `%`.
 
 ## In a container
 

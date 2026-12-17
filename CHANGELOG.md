@@ -48,11 +48,26 @@ All notable changes to whenframe.
 - **The tests**: the README says that the same test sets served in several
   rounds, and the site's OrderBench chart adds the two clauses searched apart,
   as the README's table does.
+- **The tutorial's Immich section**, tested against Immich 3.4.3: index
+  Immich's media folder whole, mapped to `/data`, next to any external
+  library. Uploads, with or without the storage template, and an external
+  library open the right video or photo in Immich.
 
 ### Removed
 
 - The `fast` extra, empty since OpenVINO became a dependency in 0.2.0:
   `pip install whenframe` installs everything the search needs.
+
+### Fixed
+
+- **A new install works again.** tokenizers 1.0 dropped the methods the
+  encoders call (`encode`, `enable_truncation`, `enable_padding`): with it,
+  `pip install whenframe` gave a whenframe that failed at the first index or
+  search. tokenizers is now held below 1.0.
+- **Immich's own copies are left out.** In Immich's media folder, the
+  thumbnails, transcoded videos, profile pictures and database backups (the
+  folders Immich marks with an `.immich` file) are no longer indexed. They
+  came back as photos next to the originals, without a link to Immich.
 
 ## 0.3.0
 

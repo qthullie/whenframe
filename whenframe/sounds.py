@@ -64,13 +64,15 @@ def _hz_to_mel(f: npt.ArrayLike) -> np.ndarray:
     f = np.asarray(f, dtype=np.float64)
     mel = 3.0 * f / 200.0
     above = f >= 1000.0
-    return np.where(above, 15.0 + np.log(np.maximum(f, 1e-10) / 1000.0) * (27.0 / np.log(6.4)), mel)
+    out: np.ndarray = np.where(above, 15.0 + np.log(np.maximum(f, 1e-10) / 1000.0) * (27.0 / np.log(6.4)), mel)
+    return out
 
 
 def _mel_to_hz(m: npt.ArrayLike) -> np.ndarray:
     m = np.asarray(m, dtype=np.float64)
     above = m >= 15.0
-    return np.where(above, 1000.0 * np.exp(np.log(6.4) / 27.0 * (m - 15.0)), 200.0 * m / 3.0)
+    out: np.ndarray = np.where(above, 1000.0 * np.exp(np.log(6.4) / 27.0 * (m - 15.0)), 200.0 * m / 3.0)
+    return out
 
 
 def mel_filters() -> np.ndarray:
