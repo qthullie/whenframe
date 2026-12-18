@@ -279,7 +279,7 @@ BibTeX:
   author  = {Thulliez, Quentin},
   title   = {whenframe: describe a moment, find it in your videos},
   url     = {https://github.com/qthullie/whenframe},
-  version = {0.3.0},
+  version = {0.3.1},
   year    = {2026}
 }
 ```

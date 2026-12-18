@@ -13,8 +13,8 @@ authors:
     family-names: Thulliez
     affiliation: Independent Researcher, France
     alias: qthullie
-version: 0.3.0
-date-released: 2026-12-10
+version: 0.3.1
+date-released: 2026-12-18
 license: MIT
 repository-code: https://github.com/qthullie/whenframe
 repository-artifact: https://pypi.org/project/whenframe/
