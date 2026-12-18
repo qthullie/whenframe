@@ -3,6 +3,11 @@ name: CI
 on:
   push:
   pull_request:
+  # once a month as well, with the newest versions of the dependencies: tokenizers 1.0 broke a new install of
+  # 0.3.0 between two pushes
+  schedule:
+    - cron: "37 5 3 * *"
+  workflow_dispatch:
 
 jobs:
   check:
