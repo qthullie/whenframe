@@ -167,7 +167,7 @@ R@k: the right moment is among the first k found, overlapping it by at least
 half (IoU ≥ 0.5). P@10: share of the first ten moments found that fall inside
 an event of the label.
 
-Since 0.3.1, moments in long videos are placed differently (see the
+Since 0.3.2, moments in long videos are placed differently (see the
 [CHANGELOG](CHANGELOG.md)). Of these four tests, only YouCook2's library holds
 long videos, so only its row changes. It was measured again, as a report, with
 nothing chosen on it: whenframe 23.7 (+0.9 points, 95 % interval by video
@@ -288,7 +288,7 @@ BibTeX:
   author  = {Thulliez, Quentin},
   title   = {whenframe: describe a moment, find it in your videos},
   url     = {https://github.com/qthullie/whenframe},
-  version = {0.3.1},
+  version = {0.3.2},
   year    = {2026}
 }
 ```

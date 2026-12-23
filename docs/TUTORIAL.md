@@ -259,7 +259,7 @@ docker run -d --name whenframe -p 8765:8765 -v /srv/videos:/videos:ro -v whenfra
     ghcr.io/qthullie/whenframe serve --host 0.0.0.0 --watch /videos --sounds
 ```
 
-Each release publishes the image, tagged with its version (`:0.3.1`) and
+Each release publishes the image, tagged with its version (`:0.3.2`) and
 `latest`: `docker pull` fetches a newer one, and the container is then created
 again. The image is built for x86-64. On another processor (a Raspberry Pi,
 say), build it from the repository and give `whenframe` as the image's name:

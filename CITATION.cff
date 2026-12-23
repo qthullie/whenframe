@@ -14,8 +14,8 @@ authors:
     affiliation: Independent Researcher, France
     alias: qthullie
     orcid: "https://orcid.org/0009-0004-7761-2897"
-version: 0.3.1
-date-released: 2026-12-18
+version: 0.3.2
+date-released: 2026-12-23
 license: MIT
 repository-code: https://github.com/qthullie/whenframe
 repository-artifact: https://pypi.org/project/whenframe/
