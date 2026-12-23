@@ -31,7 +31,7 @@ from . import context, order, sounds, translate
 from .encoder import MODELS
 from .half import BLOCK, to_float32
 from .library import Library, Snapshot, Video
-from .moments import Span, on_grid, smooth, spans, windows
+from .moments import Span, flat, on_grid, smooth, spans, windows
 from .sounds import SoundConfig
 from .speech import Segment, SpeechConfig
 from .speech import frame_scores as frame_speech
@@ -54,6 +54,9 @@ class SearchConfig:
     alpha: float = 0.6  # where a span stops, between the video's floor (0) and the peak (1)
     contrast: float = 0.0  # weight of (peak - floor) in the ranking score
     min_length: float = 10.0
+    # a video whose smoothed curve peaks less than this many standard deviations above its median gets one moment,
+    # the whole video: nothing in it stands out (0: never)
+    flat: float = 1.2
     # used when the library is transcribed, and when its sound tracks are embedded; None: as chosen with the
     # library's model on the tuning sets (chosen, below)
     speech: SpeechConfig | None = None
@@ -243,7 +246,10 @@ class Searcher:
         if self.moments == "windows":
             return windows(t, v, video.duration, c.window, c.per_video, 1.0 / self.library.settings.fps)
         grid, values = on_grid(t, v, video.duration, c.step)
-        return spans(grid, smooth(values, c.sigma), c.step, c.alpha, c.per_video, c.min_length)
+        curve = smooth(values, c.sigma)
+        if flat(curve, c.flat):  # nothing stands out: the whole video, scored as its first span would be
+            return [Span(0.0, float(video.duration), float(curve.max()), float(np.median(curve)))]
+        return spans(grid, curve, c.step, c.alpha, c.per_video, c.min_length)
 
     def rank_score(self, span: Span) -> float:
         if self.moments == "windows":

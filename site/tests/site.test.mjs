@@ -93,6 +93,13 @@ test("spans are moments.spans' on the curve moments.smooth smooths", () => {
   });
 });
 
+test("a video whose curve stands out nowhere is one moment, the whole video (moments.flat)", () => {
+  const times = Float32Array.from({ length: 100 }, (_, i) => i);
+  const most = Float32Array.from(times, (t) => (t < 70 ? 1 : 0)), some = Float32Array.from(times, (t) => (t >= 40 && t < 70 ? 1 : 0));
+  assert.deepEqual(spansOf(times, most, 100).map((s) => [s.start, s.end]), [[0, 100]]);
+  assert.ok(spansOf(times, some, 100)[0].start >= 30);
+});
+
 test("each frame's score is mixed with the clips around it as context.fuse mixes it", () => {
   const { lib, q } = toyLibrary();
   const { ranking } = scores(lib, q, 0.5);

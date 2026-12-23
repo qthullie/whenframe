@@ -27,11 +27,23 @@ All notable changes to whenframe.
   to 20.5 % (not significant, [−5.6, +1.4]); that measure was not part of the
   guard set in advance.
 
-The README's test results were measured with 0.3.1 and are not measured
-again here: the smoothing changes the moments of YouCook2's and UnAV-100's long
-videos, and the split changes the pairs of OrderBench whose A or B already holds
-a connective (on the tuning sets: none of Charades-STA's, 5 % of DiDeMo's, 3 %
-of YouCook2's).
+- **The whole video when nothing stands out.** In a library of long videos, a
+  video whose smoothed scores peak less than 1.2 standard deviations above their
+  median gets one moment, the whole video (`SearchConfig.flat`): the description
+  holds over most of it, so no part of it stands out. The page in the browser
+  does the same. Chosen on tuning data (ActivityNet Captions' training split;
+  YouCook2's tuning third as a guard: a step in its own video 30.4 → 29.6, the
+  search over the library 20.5 → 20.4), then tested once on 500 more videos of
+  val_2 never used before: a sentence placed in its own video at IoU ≥ 0.5,
+  15.9 → 20.1 % (+4.2 points, [+2.7, +5.7]); the right moment among the first
+  five of the library, 11.0 → 14.3 % ([+2.1, +4.6]).
+
+The README's test results were measured with 0.3.1. These changes act only in
+libraries of long videos and on descriptions with more than one connective. Of
+the four tests, only YouCook2's library holds long videos (290 s median;
+UnAV-100's, Charades-STA's and DiDeMo's videos last 30 to 34 s and get windows).
+The comma rule reads one of DiDeMo's 4,021 test descriptions differently.
+OrderBench gives each pair's two clauses itself.
 
 ## 0.3.1
 

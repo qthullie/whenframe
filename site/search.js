@@ -15,8 +15,9 @@ export const MODEL = {
 export const WINDOW = 10.0, PER_VIDEO = 3, SHORTLIST = 64, HIDDEN_BELOW = 0.005;
 // a library whose videos last more than a minute (the median) gets moments of their own length (moments.spans):
 // a grid of half seconds, the scores smoothed over 4 s (SIGMA cells), a moment stopping where the score falls below
-// 60 % of the way from the video's median to the peak, at least 10 s
-const AUTO_SPANS = 60.0, STEP = 0.5, SIGMA = 8.0, ALPHA = 0.6, MIN_LENGTH = 10.0;
+// 60 % of the way from the video's median to the peak, at least 10 s; the whole video when its curve peaks less
+// than FLAT standard deviations above its median (moments.flat)
+const AUTO_SPANS = 60.0, STEP = 0.5, SIGMA = 8.0, ALPHA = 0.6, MIN_LENGTH = 10.0, FLAT = 1.2;
 
 // An .npy file of float16 or float32 values as {data: Float32Array, shape}
 export function npy(buffer) {
@@ -251,6 +252,9 @@ export function spansOf(times, values, duration) {
   }
   const curve = smooth(held, SIGMA);
   const floor = median(curve), free = curve.map(() => true), out = [];
+  const top = curve.reduce((a, b) => Math.max(a, b), -Infinity), mean = curve.reduce((a, b) => a + b, 0) / curve.length;
+  const sd = Math.sqrt(curve.reduce((a, b) => a + (b - mean) ** 2, 0) / curve.length);
+  if (sd > 0 && (top - floor) / sd < FLAT) return [{ start: 0, end: duration, peak: top }];  // nothing stands out
   for (let m = 0; m < PER_VIDEO; m++) {
     let i = -1;
     curve.forEach((v, j) => { if (free[j] && (i < 0 || v > curve[i])) i = j; });

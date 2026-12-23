@@ -95,9 +95,10 @@ whenframe serve --moments spans
 ```
 
 A moment lasts 10 seconds around the frames that match best (windows), or as
-long as the frames keep matching (spans). By default (`--moments auto`), a
-library whose median video lasts more than a minute gets spans, and one of
-shorter clips gets windows.
+long as the frames keep matching (spans). When a description holds over most
+of a long video, so that no part of it stands out, the moment is the whole
+video. By default (`--moments auto`), a library whose median video lasts more
+than a minute gets spans, and one of shorter clips gets windows.
 
 ## Keep the library up to date
 

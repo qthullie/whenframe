@@ -11,6 +11,8 @@ video's background (its median) and the peak:
 
 so a sharp peak gives a short moment and a plateau a long one, without a fixed
 window. Further moments come from the next peaks once the first is masked out.
+When nothing stands out (`flat`: the peak is less than a few standard
+deviations above the median), the whole video is the moment.
 
 `windows` is the simpler alternative: moments of a fixed length around the
 best frames. On DiDeMo it places moments at least as well.
@@ -48,6 +50,13 @@ def smooth(values: np.ndarray, sigma: float) -> np.ndarray:
     k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
     k /= k.sum()
     return np.convolve(np.pad(values, r, mode="edge"), k, mode="valid")
+
+
+def flat(curve: np.ndarray, level: float) -> bool:
+    """Whether nothing in the curve stands out: its peak is less than `level` standard deviations above its
+    median."""
+    sd = float(curve.std()) if len(curve) else 0.0
+    return sd > 0 and (float(curve.max()) - float(np.median(curve))) / sd < level
 
 
 def spans(

@@ -115,6 +115,17 @@ def test_search_finds_the_right_video_and_moment(videos, tmp_path):
     assert Searcher(lib).search("blue", k=1)[0].path.endswith("c.mp4")
 
 
+def test_a_video_where_the_description_holds_almost_throughout_is_one_moment(tmp_path):
+    make_video(str(tmp_path / "red.mp4"), [("grey", 2), ("red", 10)])
+    lib = Library(tmp_path / "lib", Settings(model="toy"), encoder=ToyEncoder())
+    lib.add(tmp_path / "red.mp4")
+    config = SearchConfig(moments="spans", step=0.5, sigma=0.0, alpha=0.5, min_length=1.0)
+    hits = Searcher(lib, config).search("red", k=3)
+    assert [(h.start, h.end) for h in hits] == [(0.0, lib.videos()[0].duration)]
+    hits = Searcher(lib, replace(config, flat=0.0)).search("red", k=3)
+    assert hits[0].start >= 1.0 and len(hits) > 1  # without the rule: spans around the red part
+
+
 def test_the_query_bank_marks_down_frames_that_match_everything(videos, tmp_path):
     lib = Library(tmp_path / "lib", Settings(model="toy"), encoder=ToyEncoder())
     for name in ("a", "b", "c"):

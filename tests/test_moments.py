@@ -1,7 +1,7 @@
 import numpy as np
 
 from whenframe.encoder import MODEL
-from whenframe.moments import on_grid, smooth, spans, windows
+from whenframe.moments import flat, on_grid, smooth, spans, windows
 
 
 def test_on_grid_holds_each_value_until_the_next_sample():
@@ -118,3 +118,11 @@ def test_the_default_smoothing_keeps_a_moment_whole_across_a_short_dip():
     (smoothed,) = spans(grid, smooth(curve, SearchConfig().sigma), step=0.5, alpha=0.6, count=1, min_length=1.0)
     assert (raw.start, raw.end) == (20.0, 29.5)  # stops at the dip
     assert smoothed.start <= 21.0 and smoothed.end >= 39.0  # covers the event
+
+
+def test_a_curve_is_flat_when_what_matches_covers_most_of_the_video():
+    grid = np.arange(0.0, 100.0, 0.5)
+    most = np.where(grid < 70, 1.0, 0.0)  # the median is the high level: nothing stands above it
+    some = np.where((grid >= 40) & (grid < 70), 1.0, 0.0)  # a third of the video stands out
+    assert flat(most, 1.2) and not flat(some, 1.2)
+    assert not flat(np.zeros(10), 1.2) and not flat(most, 0.0)
