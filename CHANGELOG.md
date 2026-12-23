@@ -2,6 +2,19 @@
 
 All notable changes to whenframe.
 
+## Unreleased
+
+### Changed
+
+- **"A then B, then C".** A description with more than one connective (then,
+  after that, afterwards, puis, ensuite) was searched as a single event. It is
+  now split at the connective after a comma, when only one is, and placed by
+  the order head; the page in the browser does the same. Tested once on 500
+  videos of ActivityNet Captions' val_2 split never used before, whose pairs
+  "A, then B" (739) often hold a "then" in A or B: moment placed at IoU ≥ 0.5,
+  30.6 → 37.4 % (+6.8 points, 95 % interval by video [+4.7, +8.9]); video among
+  the first five, 74.4 → 76.7 % ([+1.2, +3.6]).
+
 ## 0.3.1
 
 ### Added

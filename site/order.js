@@ -8,10 +8,20 @@ export const GRID = 48;  // a longer stretch's windows are first tried on a grid
 const RATIOS = Array.from({ length: 8 }, (_, i) => Math.fround(0.15 + (0.7 * i) / 7));  // where the first clause may end
 // "A, then B", "A and then B", "A. Then B", "A; after that B", ...
 const SPLIT = /\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+/i;
+// the same after a comma (or ; or .): where a description with more than one is split
+const AFTER_COMMA = /\s*[,;.]\s*(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+/gi;
 
-// The two clauses of a description of two events in order, or null when it is not one.
+// The two clauses of a description of two events in order, or null when it is not one. A description with more than
+// one connective is split at the one after a comma, when only one is ("he talks then plays, then he bows").
 export function clauses(query) {
-  const parts = query.trim().split(SPLIT).map((p) => p.trim().replace(/[.,;!]+$/, ""));
+  const q = query.trim(), clean = (p) => p.trim().replace(/[.,;!]+$/, "");
+  let parts = q.split(SPLIT).map(clean);
+  if (parts.length > 2) {
+    const found = [...q.matchAll(AFTER_COMMA)];
+    if (found.length !== 1) return null;
+    const cut = found[0];
+    parts = [clean(q.slice(0, cut.index)), clean(q.slice(cut.index + cut[0].length))];
+  }
   return parts.length === 2 && parts.every(Boolean) ? parts : null;
 }
 

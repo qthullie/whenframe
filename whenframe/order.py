@@ -27,11 +27,21 @@ SPAN = 96
 GRID = 48  # a longer video's windows are first tried on a grid of this many points, then refined
 # "A, then B", "A and then B", "A. Then B", "A; after that B", ...
 SPLIT = re.compile(r"\s*(?:[,;.]\s*)?(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.IGNORECASE)
+# the same after a comma (or ; or .): where a description with more than one is split
+AFTER_COMMA = re.compile(r"\s*[,;.]\s*(?:and\s+)?\b(?:then|after that|afterwards|puis|ensuite)\b[,]?\s+", re.IGNORECASE)
 
 
 def clauses(query: str) -> list[str] | None:
-    """The two clauses of a description of two events in order, or None when it is not one."""
-    parts = [p.strip().rstrip(".,;!") for p in SPLIT.split(query.strip())]
+    """The two clauses of a description of two events in order, or None when it is not one. A description with more
+    than one connective is split at the one after a comma, when only one is ("he talks then plays, then he bows")."""
+    query = query.strip()
+    parts = [p.strip().rstrip(".,;!") for p in SPLIT.split(query)]
+    if len(parts) > 2:
+        found = list(AFTER_COMMA.finditer(query))
+        if len(found) != 1:
+            return None
+        cut = found[0]
+        parts = [query[: cut.start()].strip().rstrip(".,;!"), query[cut.end() :].strip().rstrip(".,;!")]
     if len(parts) != 2 or not all(parts):
         return None
     return parts

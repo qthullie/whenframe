@@ -258,6 +258,8 @@ and WMV files, and photos in JPEG, PNG, WebP, HEIC, AVIF, TIFF and BMP files
 
 **How does it read "A, then B"?** A description with "then" (or "and then",
 "after that", "afterwards", "puis", "ensuite") is split into its two clauses.
+With more than one of them, it is split at the one after a comma, if only one
+is ("he talks then plays, then he bows").
 The order head, a transformer of 2 million parameters, reads each video's
 frames with both and places the moment that starts with the first and ends with
 the second. On OrderBench's 1,200 pairs, it finds the moment 56.3 % of the

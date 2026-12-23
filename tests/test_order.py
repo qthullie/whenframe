@@ -14,6 +14,10 @@ from whenframe import order
         ("a dog jumps", None),
         ("then", None),
         ("a, then b, then c", None),  # two clauses only: the head reads two phases
+        ("a dog runs then jumps then sits", None),  # no connective after a comma: no split to prefer
+        # more than one connective, only one after a comma: split there
+        ("a man talks then plays the guitar, then he bows", ["a man talks then plays the guitar", "he bows"]),
+        ("she cooks and then eats. Then she sleeps", ["she cooks and then eats", "she sleeps"]),
     ],
 )
 def test_clauses(query, expected):

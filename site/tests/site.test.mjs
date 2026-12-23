@@ -18,6 +18,9 @@ test("clauses split as order.clauses does", () => {
   assert.equal(clauses("a dog jumps"), null);
   assert.equal(clauses("then"), null);
   assert.equal(clauses("a, then b, then c"), null);
+  assert.equal(clauses("a dog runs then jumps then sits"), null);
+  assert.deepEqual(clauses("a man talks then plays the guitar, then he bows"), ["a man talks then plays the guitar", "he bows"]);
+  assert.deepEqual(clauses("she cooks and then eats. Then she sleeps"), ["she cooks and then eats", "she sleeps"]);
 });
 
 test("focus reads the stretch order.focus reads", () => {
