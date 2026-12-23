@@ -167,6 +167,13 @@ R@k: the right moment is among the first k found, overlapping it by at least
 half (IoU ≥ 0.5). P@10: share of the first ten moments found that fall inside
 an event of the label.
 
+Since 0.3.1, moments in long videos are placed differently (see the
+[CHANGELOG](CHANGELOG.md)). Of these four tests, only YouCook2's library holds
+long videos, so only its row changes. It was measured again, as a report, with
+nothing chosen on it: whenframe 23.7 (+0.9 points, 95 % interval by video
+[−1.0, +2.9]), and 23.4 without the clips. PE core S/16 as released was not
+measured again, because whenframe does not ship it.
+
 whenframe is the tool as it ships: its model, each frame judged with the 4 s
 clips around it. The clips add 0.9 point on average and lower no test (sign test
 p = 0.017). Without them, whenframe's model and Meta's PE core S/16 as released,

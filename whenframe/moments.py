@@ -11,8 +11,8 @@ video's background (its median) and the peak:
 
 so a sharp peak gives a short moment and a plateau a long one, without a fixed
 window. Further moments come from the next peaks once the first is masked out.
-When nothing stands out (`flat`: the peak is less than a few standard
-deviations above the median), the whole video is the moment.
+When nothing stands out (`flat`: the peak is less than about one standard
+deviation above the median), the whole video is the moment.
 
 `windows` is the simpler alternative: moments of a fixed length around the
 best frames. On DiDeMo it places moments at least as well.

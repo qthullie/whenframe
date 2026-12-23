@@ -44,6 +44,11 @@ the four tests, only YouCook2's library holds long videos (290 s median;
 UnAV-100's, Charades-STA's and DiDeMo's videos last 30 to 34 s and get windows).
 The comma rule reads one of DiDeMo's 4,021 test descriptions differently.
 OrderBench gives each pair's two clauses itself.
+YouCook2's row was measured again with these changes, as a report (1,331 steps
+over 252 videos, speech added). R@5 went from 22.8 to 23.7 (+0.9 points, 95 %
+interval by video [−1.0, +2.9]), and without the clips from 21.3 to 23.4. The
+same measurement with 0.3.1 gave the published numbers exactly (22.84 and
+21.26).
 
 ## 0.3.1
 
