@@ -14,6 +14,24 @@ All notable changes to whenframe.
   "A, then B" (739) often hold a "then" in A or B: moment placed at IoU ≥ 0.5,
   30.6 → 37.4 % (+6.8 points, 95 % interval by video [+4.7, +8.9]); video among
   the first five, 74.4 → 76.7 % ([+1.2, +3.6]).
+- **Moments in long videos.** In a library whose videos last more than a
+  minute (median), each video's scores are smoothed over 4 s before its moments
+  are placed (`SearchConfig.sigma`, 8 cells of half a second; it was 0), so a
+  moment no longer stops at the first second that scores low; the page in the
+  browser does the same. Chosen among 32 settings on 500 videos of ActivityNet
+  Captions' training split, with YouCook2's tuning third as a guard (R1 at IoU
+  0.5: 30.4, unchanged). On the same test: a sentence placed in its own video
+  at IoU ≥ 0.5, 12.4 → 16.5 % (+4.2 points, [+2.9, +5.5]); the right moment
+  among the first five of the library, 9.4 → 12.1 % ([+1.4, +3.9]). On
+  YouCook2's tuning third, the right step among the first five went from 22.6
+  to 20.5 % (not significant, [−5.6, +1.4]); that measure was not part of the
+  guard set in advance.
+
+The README's test results were measured with 0.3.1 and are not measured
+again here: the smoothing changes the moments of YouCook2's and UnAV-100's long
+videos, and the split changes the pairs of OrderBench whose A or B already holds
+a connective (on the tuning sets: none of Charades-STA's, 5 % of DiDeMo's, 3 %
+of YouCook2's).
 
 ## 0.3.1
 

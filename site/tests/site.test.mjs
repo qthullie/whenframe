@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { bestWindow, clauses, focus } from "../order.js";
-import { eachSecond, halves, npy, scores, search } from "../search.js";
+import { eachSecond, halves, npy, scores, search, spansOf } from "../search.js";
 
 const grid = (rows, cols, f) => Float32Array.from({ length: rows * cols }, (_, k) => f(Math.floor(k / cols), k % cols));
 
@@ -78,6 +78,18 @@ test("moments are moments.windows', ranked across the videos", () => {
     assert.equal(lib.items[h.item].name, want[k][0]);
     assert.deepEqual([h.start, h.end], want[k].slice(1, 3));
     assert.ok(Math.abs(h.score - want[k][3]) < 1e-5);
+  });
+});
+
+test("spans are moments.spans' on the curve moments.smooth smooths", () => {
+  const times = Float32Array.from({ length: 120 }, (_, i) => i);
+  const values = Float32Array.from(times, (x) => 0.2 * Math.sin(0.09 * x) + 0.15 * Math.cos(0.031 * x + 1.0) + 0.05 * Math.sin(0.7 * x));
+  const want = [[0.0, 26.5, 0.1985651], [23.25, 33.25, 0.0955573], [81.5, 97.5, 0.0636276]];  // the package's, sigma 8
+  const got = spansOf(times, values, 120);
+  assert.equal(got.length, want.length);
+  got.forEach((s, k) => {
+    assert.deepEqual([s.start, s.end], want[k].slice(0, 2));
+    assert.ok(Math.abs(s.peak - want[k][2]) < 1e-6, `${s.peak} for ${want[k][2]}`);
   });
 });
 

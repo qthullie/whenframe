@@ -14,9 +14,9 @@ export const MODEL = {
 };
 export const WINDOW = 10.0, PER_VIDEO = 3, SHORTLIST = 64, HIDDEN_BELOW = 0.005;
 // a library whose videos last more than a minute (the median) gets moments of their own length (moments.spans):
-// a grid of half seconds, a moment stopping where the score falls below 60 % of the way from the video's median
-// to the peak, at least 10 s
-const AUTO_SPANS = 60.0, STEP = 0.5, ALPHA = 0.6, MIN_LENGTH = 10.0;
+// a grid of half seconds, the scores smoothed over 4 s (SIGMA cells), a moment stopping where the score falls below
+// 60 % of the way from the video's median to the peak, at least 10 s
+const AUTO_SPANS = 60.0, STEP = 0.5, SIGMA = 8.0, ALPHA = 0.6, MIN_LENGTH = 10.0;
 
 // An .npy file of float16 or float32 values as {data: Float32Array, shape}
 export function npy(buffer) {
@@ -227,14 +227,29 @@ function median(values) {
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 }
 
-// moments.on_grid then moments.spans: up to PER_VIDEO moments around the highest peaks of the video's curve
-function spansOf(times, values, duration) {
-  const last = times[times.length - 1] + STEP, end = Math.max(duration, last), grid = [], curve = [];
+// moments.smooth: Gaussian smoothing, sigma in grid cells, the edges padded with their own value
+function smooth(values, sigma) {
+  if (sigma <= 0 || values.length < 3) return values;
+  const r = Math.ceil(3 * sigma), k = [];
+  for (let j = -r; j <= r; j++) k.push(Math.exp(-0.5 * (j / sigma) ** 2));
+  const total = k.reduce((a, b) => a + b, 0), n = values.length;
+  return values.map((_, i) => {
+    let s = 0;
+    for (let j = -r; j <= r; j++) s += k[j + r] * values[Math.min(n - 1, Math.max(0, i + j))];
+    return s / total;
+  });
+}
+
+// moments.on_grid, moments.smooth then moments.spans: up to PER_VIDEO moments around the highest peaks of the
+// video's curve
+export function spansOf(times, values, duration) {
+  const last = times[times.length - 1] + STEP, end = Math.max(duration, last), grid = [], held = [];
   for (let g = 0, i = 0; g < end - 1e-9; g += STEP) {
     while (i + 1 < times.length && times[i + 1] <= g + 1e-6) i++;
     grid.push(g);
-    curve.push(values[i]);
+    held.push(values[i]);
   }
+  const curve = smooth(held, SIGMA);
   const floor = median(curve), free = curve.map(() => true), out = [];
   for (let m = 0; m < PER_VIDEO; m++) {
     let i = -1;

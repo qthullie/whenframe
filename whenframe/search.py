@@ -50,7 +50,7 @@ class SearchConfig:
     context: float | None = None  # replaces the model's tuned weight of the clips around each frame when set; 0: off
     # for "spans"
     step: float = 0.5  # seconds per grid cell
-    sigma: float = 0.0  # smoothing, in grid cells
+    sigma: float = 8.0  # smoothing of a video's curve before its spans are placed, in grid cells (4 s)
     alpha: float = 0.6  # where a span stops, between the video's floor (0) and the peak (1)
     contrast: float = 0.0  # weight of (peak - floor) in the ranking score
     min_length: float = 10.0

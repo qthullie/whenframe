@@ -106,3 +106,15 @@ def test_each_videos_best_score_is_the_highest_of_its_own_rows():
     videos = [Video(1, "b", 5.0, 20, 6), Video(0, "a", 3.0, 2, 4), Video(2, "c", 0.0, 9, 1), Video(3, "d", 9.0, 34, 6)]
     want = [scores[v.start : v.start + v.count].max() for v in videos]
     np.testing.assert_array_equal(video_best(scores, videos), want)
+
+
+def test_the_default_smoothing_keeps_a_moment_whole_across_a_short_dip():
+    from whenframe import SearchConfig
+
+    grid = np.arange(0.0, 60.0, 0.5)
+    curve = np.where((grid >= 20) & (grid < 40), 1.0, 0.0)
+    curve[(grid >= 29.5) & (grid < 30.5)] = 0.0  # one second of the event scores low
+    (raw,) = spans(grid, curve, step=0.5, alpha=0.6, count=1, min_length=1.0)
+    (smoothed,) = spans(grid, smooth(curve, SearchConfig().sigma), step=0.5, alpha=0.6, count=1, min_length=1.0)
+    assert (raw.start, raw.end) == (20.0, 29.5)  # stops at the dip
+    assert smoothed.start <= 21.0 and smoothed.end >= 39.0  # covers the event
